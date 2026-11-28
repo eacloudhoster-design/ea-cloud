@@ -55,6 +55,12 @@ async function seedBrokerServers() {
   }
 }
 
+// Queue control cannot accidentally start a second financial consumer on Render.
+if(process.env.EA_BOT_SESSION_CONTROL==='queue'&&process.env.EA_MT5_MANAGEMENT_ONLY!=='1'){
+ if(process.env.EA_SIGNAL_WORKER_MODE!=='external'||process.env.EA_OBSERVER_READINESS_SOURCE!=='controller'||process.env.MT5_PROVISIONING_CONSUMER!=='0'||process.env.EA_RELEASE_MODE!==undefined||process.env.PUBLIC_WEBSITE_ORIGIN!=='https://eacloudhoster.online')throw Error('DEMO_BOT_PRODUCER_PROFILE_INVALID');
+}
+logger.info({event:'bot_execution_configuration',managementOnly:process.env.EA_MT5_MANAGEMENT_ONLY==='1',sessionControl:process.env.EA_BOT_SESSION_CONTROL==='queue'?'queue':'legacy',signalConsumer:process.env.EA_SIGNAL_WORKER_MODE==='external'?'external':'local',controllerReadiness:process.env.EA_OBSERVER_READINESS_SOURCE==='controller',releaseProfileConfigured:process.env.EA_RELEASE_MODE!==undefined},'Bot execution configuration checked');
+
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {

@@ -1,0 +1,31 @@
+/** Dormant VPS queue consumer. Only an explicit bounded operator permit can boot it. */
+import {readFileSync,lstatSync} from 'node:fs';
+import {join} from 'node:path';
+const directory=process.env.CREDENTIALS_DIRECTORY;
+if(!directory||process.env.NODE_TLS_REJECT_UNAUTHORIZED==='0')throw Error('PRIVATE_COPY_CREDENTIALS_REQUIRED');
+const read=(name:string)=>readFileSync(join(directory,name),'utf8');
+const permit=JSON.parse(read('copy-authorization'));
+function gate(){
+ const path='/run/ea-cloud-execution-gate/state.json',m=lstatSync(path),parent=lstatSync('/run/ea-cloud-execution-gate');
+ const mirror=JSON.parse(readFileSync(path,'utf8')),now=Date.now()/1000;
+ if(permit.protocol!=='ea-copy-session-v1'||permit.confirmed!==true||!Number.isFinite(permit.issued_at)||!Number.isFinite(permit.expires_at)||permit.issued_at>now||permit.expires_at<=now||permit.expires_at-permit.issued_at>3600||!Array.isArray(permit.accounts)||!permit.accounts.length||m.isSymbolicLink()||parent.isSymbolicLink()||m.uid!==0||parent.uid!==0||((m.mode|parent.mode)&0o022)!==0||mirror.stops_active!==false||!Number.isFinite(mirror.observed_at)||!Number.isFinite(mirror.expires_at)||now<mirror.observed_at||now-mirror.observed_at>3||mirror.expires_at<=now||mirror.expires_at>mirror.observed_at+3)throw Error('COPY_SESSION_OR_EMERGENCY_GATE_CLOSED');
+}
+gate();
+const original=JSON.parse(read('backend.json'));const database=new URL(original.DATABASE_URL);database.searchParams.set('sslmode','verify-full');
+if(!['postgres:','postgresql:'].includes(database.protocol)||typeof original.SESSION_SECRET!=='string'||original.SESSION_SECRET.length<16)throw Error('ORIGINAL_COPY_BACKEND_REQUIRED');
+process.env.DATABASE_URL=database.href;process.env.SESSION_SECRET=original.SESSION_SECRET;
+process.env.OBSERVER_MT5_VPS_TOKEN=read('engine-router-token').trim();process.env.OBSERVER_MT5_VPS_URL='http://127.0.0.1:8004';
+process.env.OBSERVER_MT5_ACCOUNT_ASSIGNMENTS_FILE='/run/ea-engine-assignments/assignments.json';
+process.env.EA_SIGNAL_WORKER_MODE='local';
+process.env.COPY_ENGINE_RECEIVING_PERMIT_ACCOUNTS=JSON.stringify(permit.accounts);process.env.COPY_ENGINE_MULTI_ACCOUNT='1';delete process.env.EA_RELEASE_MODE;process.env.EA_MT5_MANAGEMENT_ONLY='0';
+const {receivingSessions}=await import('./observer-vps');
+const active=await receivingSessions();
+if(!active.length||active.some(v=>!permit.accounts.some((a:any)=>a.login===v.login&&a.server===v.server&&a.owner_id===v.owner_id)))throw Error('RECEIVING_SESSION_OUTSIDE_OPERATOR_PERMIT');
+gate();
+const {reconcileOnStartup,startWorker,stopWorker,drainWorker}=await import('./signal-worker');
+const {pool}=await import('@workspace/db');const {logger}=await import('./logger');
+let ending=false;let timer:ReturnType<typeof setInterval>;
+async function end(){if(ending)return;ending=true;clearInterval(timer);stopWorker();await drainWorker();await pool.end();process.exit(0);}
+process.on('SIGTERM',()=>void end());process.on('SIGINT',()=>void end());
+await reconcileOnStartup(logger);gate();startWorker(logger);
+timer=setInterval(()=>{try{gate()}catch{void end()}},500);

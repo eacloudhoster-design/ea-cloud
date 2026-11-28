@@ -1,7 +1,7 @@
 import {assistantEvent} from "@/lib/assistant-events";
 import {ApiRequestError,botActivationMessage,requestJson} from "@/lib/request";
 import {useEffect,useRef,useState} from "react";
-type View={running:boolean;requested:boolean;confirmed:boolean;error:string|null};
+type View={running:boolean;requested:boolean;confirmed:boolean;error:string|null;transitioning?:boolean};
 type Session={token:string;version:number;snapshot:View|null;queue:Promise<void>;pending:number;abort:AbortController};
 const unknown:View={running:false,requested:false,confirmed:false,error:null};
 /** Commands are serialized; only read-back/acknowledged backend evidence changes status. */
@@ -11,12 +11,18 @@ export function useBotStatus(token:string|null,enabled:boolean){
  const read=async(current:Session,value?:boolean):Promise<View>=>{
   const data=await requestJson("/api/app/trading-controls",{method:value===undefined?"GET":"PATCH",headers:{Authorization:`Bearer ${current.token}`,...(value===undefined?{}:{"Content-Type":"application/json"})},...(value===undefined?{}:{body:JSON.stringify({copyingEnabled:value})}),signal:current.abort.signal},20000);
   if(typeof data?.copyingEnabled!=="boolean" || (data.botRunning===true&&data.copyingEnabled!==true))throw Error("Unconfirmed backend state");
-  return {requested:data.copyingEnabled,running:data.botRunning===true,confirmed:data.copyingEnabled===false||typeof data.botRunning==="boolean",error:botActivationMessage(data.activation?.reason)};
+  return {requested:typeof data.copyingRequested==="boolean"?data.copyingRequested:data.copyingEnabled,transitioning:["start_requested","starting","stop_requested","stopping"].includes(data.executionSession?.state),running:data.botRunning===true,confirmed:data.copyingEnabled===false||typeof data.botRunning==="boolean",error:botActivationMessage(data.activation?.reason)};
  };
  const refresh=async(current:Session)=>{
   if(current.pending||session.current!==current)return;
   const version=++current.version;
-  try{const view=await read(current);if(session.current===current&&current.version===version&&!current.pending){current.snapshot=view;setState({...view,token:current.token,pending:false});}}
+  try{const view=await read(current);if(session.current===current&&current.version===version&&!current.pending){
+   const prior=current.snapshot;current.snapshot=view;setState({...view,token:current.token,pending:false});
+   if(prior?.transitioning&&!view.transitioning&&view.confirmed){
+    if(view.error)assistantEvent({type:"bot-failed",enabled:prior.requested,message:view.error});
+    else if(!view.requested||view.running)assistantEvent({type:"bot-saved",enabled:view.requested});
+   }
+  }}
   catch{if(session.current===current&&current.version===version&&!current.pending)setState(old=>({...old,confirmed:false,error:"Bot status could not be refreshed. Retry status before sending another command."}));}
  };
  useEffect(()=>{
@@ -24,7 +30,8 @@ export function useBotStatus(token:string|null,enabled:boolean){
   const current:Session={token,version:0,snapshot:null,queue:Promise.resolve(),pending:0,abort:new AbortController()};session.current=current;
   setState({...unknown,token,pending:false});void refresh(current);
   const visible=()=>{if(!document.hidden)void refresh(current);};
-  const timer=setInterval(visible,30000);window.addEventListener("focus",visible);document.addEventListener("visibilitychange",visible);
+  let lastPeriodic=Date.now();
+  const timer=setInterval(()=>{if(current.snapshot?.transitioning||Date.now()-lastPeriodic>=30000){lastPeriodic=Date.now();visible();}},5000);window.addEventListener("focus",visible);document.addEventListener("visibilitychange",visible);
   return()=>{clearInterval(timer);window.removeEventListener("focus",visible);document.removeEventListener("visibilitychange",visible);current.abort.abort();if(session.current===current)session.current=null;};
  },[token,enabled]);
  const setBotRunning=(requested:boolean)=>{
@@ -38,6 +45,7 @@ export function useBotStatus(token:string|null,enabled:boolean){
    try{
     const view=await read(current,requested);if(session.current!==current)return;current.snapshot=view;
     if(version===current.version){
+     if(view.transitioning){setState({...view,token:current.token,pending:false,error:view.error??"The execution controller is processing your request. Status will refresh automatically."});return;}
      const accepted=view.confirmed&&view.requested===requested&&(!requested||view.running);
      const message=view.error??(accepted?null:"The backend did not confirm the requested bot state. Refresh status.");
      setState({...view,token:current.token,pending:false,error:message});
