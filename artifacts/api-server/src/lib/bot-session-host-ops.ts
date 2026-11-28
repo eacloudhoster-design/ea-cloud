@@ -8,6 +8,10 @@ const id=input.id,owner=input.ownerId;
 const validOwner=()=>{if(!Number.isSafeInteger(owner)||owner<=0)throw Error('INVALID_HOST_COMMAND');};
 let result:any;
 switch(input.action){
+ case 'provision-once':{
+  const {expireQueuedProvisioning,processNextProvisioning,recoverAbandonedProvisioning}=await import('./mt5-provisioning-consumer');const {createDedicatedWorkerPort}=await import('./mt5-provisioning-port');
+  const port=createDedicatedWorkerPort();await expireQueuedProvisioning();await recoverAbandonedProvisioning(port);result=await processNextProvisioning(port);break;
+ }
  case 'poll':result=(await pool.query("SELECT c.id,c.owner_id,c.action,c.state FROM ea_bot_commands c JOIN ea_bot_runtime r ON r.command_id=c.id AND r.owner_id=c.owner_id WHERE c.state IN ('pending','claimed') ORDER BY CASE WHEN c.action='stop' THEN 0 ELSE 1 END,c.sequence LIMIT 64")).rows;break;
  case 'heartbeat':validOwner();await pool.query("UPDATE ea_bot_runtime SET updated_at=clock_timestamp() WHERE owner_id=$1 AND command_id=$2 AND state='active'",[owner,id]);result={updated:true};break;
  case 'watch':result=(await pool.query("SELECT r.owner_id,r.command_id,r.state,r.aliases,c.copying_enabled,extract(epoch FROM r.expires_at) expires_at FROM ea_bot_runtime r LEFT JOIN client_settings c ON c.client_id=r.owner_id WHERE r.state IN ('active','starting','stopping')")).rows;break;
