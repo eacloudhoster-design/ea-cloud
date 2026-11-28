@@ -1,0 +1,32 @@
+/** Authenticated intent only. The root controller remains the execution authority. */
+import {createHash,randomUUID} from 'node:crypto';
+import {pool} from '@workspace/db';
+import {readSessionCookie} from './browser-session';
+export function botSessionQueueEnabled(){return process.env.EA_BOT_SESSION_CONTROL==='queue';}
+export async function botSessionStatus(clientId:number){
+ const r=await pool.query('SELECT command_id,desired,state,error_code,expires_at,updated_at FROM ea_bot_runtime WHERE owner_id=$1',[clientId]);
+ const row=r.rows[0];return row?{commandId:row.command_id,desired:row.desired,state:row.state,errorCode:row.error_code,expiresAt:row.expires_at,updatedAt:row.updated_at}:null;
+}
+export async function queueBotSession(req:{headers:{cookie?:string};clientId:number},enabled:boolean,updates:Record<string,unknown>={}){
+ const token=readSessionCookie(req,'client');if(!token)throw Error('BOT_SESSION_REQUIRED');
+ const id=randomUUID(),hash=createHash('sha256').update(token).digest('hex'),db=await pool.connect();
+ try{
+  await db.query('BEGIN');
+  await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['ea-bot-owner:'+req.clientId]);
+  // A queued Start is not copying permission. Stop revokes preference immediately.
+  const names:Record<string,string>={lotMode:'lot_mode',fixedLotSize:'fixed_lot_size',riskPercent:'risk_percent',lotMultiplier:'lot_multiplier',maxDailyDrawdown:'max_daily_drawdown',maxOpenTrades:'max_open_trades',maxLotSize:'max_lot_size',symbolFilters:'symbol_filters'};
+  const entries=Object.entries(updates);if(entries.some(([k])=>!names[k]))throw Error('INVALID_BOT_SETTINGS');
+  const set=entries.map(([k],i)=>names[k]+'=$'+(i+2));
+  await db.query('UPDATE client_settings SET copying_enabled=false,updated_at=clock_timestamp()'+(set.length?','+set.join(','):'')+' WHERE client_id=$1',[req.clientId,...entries.map(([,v])=>v)]);
+  await db.query("INSERT INTO ea_bot_commands(id,owner_id,action,session_hash,state) VALUES($1,$2,$3,$4,'pending')",[id,req.clientId,enabled?'start':'stop',hash]);
+  await db.query("INSERT INTO ea_bot_runtime(owner_id,command_id,desired,state) VALUES($1,$2,$3,$4) ON CONFLICT(owner_id) DO UPDATE SET command_id=excluded.command_id,desired=excluded.desired,state=excluded.state,error_code=NULL,expires_at=NULL,updated_at=clock_timestamp()",[req.clientId,id,enabled,enabled?'start_requested':'stop_requested']);
+  await db.query('COMMIT');return {commandId:id,desired:enabled,state:enabled?'start_requested':'stop_requested'};
+ }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
+}
+
+export function botSessionActivation(session:any){
+ if(!session||!['blocked','held','expired'].includes(session.state))return null;
+ const reason:Record<string,string>={MENTOR_ALLOCATION_REQUIRED:'MENTOR_AUTHORIZATION_REQUIRED',EMERGENCY_STOP_ACTIVE:'EMERGENCY_STOP_ACTIVE',DEMO_APPROVAL_REQUIRED:'WORKER_EXECUTION_DISABLED',EXECUTION_RECOVERY_REQUIRED:'RECOVERY_HOLD',ACCOUNT_NOT_CONNECTED:'ACCOUNT_NOT_CONNECTED',OWNER_SESSION_UNAVAILABLE:'STATUS_UNAVAILABLE',OWNER_ENTITLEMENT_UNAVAILABLE:'STATUS_UNAVAILABLE'};
+ return {reason:reason[session.errorCode]??'WORKER_EXECUTION_DISABLED',error:session.state==='expired'?'The authorized demo session has expired.':'The execution controller could not authorize this session.',action:'Review the owner-approved session, account policy and safety state before starting again.'};
+}
+export function freshBotSession(session:any){return session?.state==='active'&&Number.isFinite(Date.parse(session.expiresAt))&&Date.parse(session.expiresAt)>Date.now()&&Number.isFinite(Date.parse(session.updatedAt))&&Date.now()-Date.parse(session.updatedAt)>=-5000&&Date.now()-Date.parse(session.updatedAt)<15000;}

@@ -1,3 +1,4 @@
+import {botSessionQueueEnabled,botSessionStatus,queueBotSession,botSessionActivation,freshBotSession} from "../lib/bot-session-queue";
 import {createDedicatedWorkerPort} from "../lib/mt5-provisioning-port";
 import {botActivationBlock} from "../lib/bot-activation";
 import {markProvisioningBound,queueProvisioning,provisioningBrokers} from "../lib/mt5-provisioning";
@@ -30,9 +31,10 @@ router.get("/app/trading-controls", requireClientAuth, async (req: any, res) => 
     }
     // Never expose the encrypted password in API responses.
     const { encryptedMt5Password: _omit, ...safe } = settings;
-    const activation=await botActivationBlock(req.clientId,settings,settings.copyingEnabled===true);
+    const session=botSessionQueueEnabled()?await botSessionStatus(req.clientId):null;
+    const activation=botSessionActivation(session)??await botActivationBlock(req.clientId,settings,settings.copyingEnabled===true);
     res.setHeader("Cache-Control","no-store");
-    res.json({...safe,copyingRequested:settings.copyingEnabled,botRunning:settings.copyingEnabled===true&&activation===null,activation});
+    res.json({...safe,copyingRequested:session?.desired??settings.copyingEnabled,botRunning:settings.copyingEnabled===true&&activation===null&&(!botSessionQueueEnabled()||freshBotSession(session)),activation,...(session?{executionSession:session}:{})});
   } catch (err) {
     req.log.error({ err }, "GetTradingControls error");
     res.status(500).json({ error: "Internal server error" });
@@ -62,6 +64,15 @@ router.patch("/app/trading-controls", requireClientAuth, async (req: any, res) =
     if (maxOpenTrades !== undefined) updates.maxOpenTrades = Number(maxOpenTrades);
     if (maxLotSize !== undefined) updates.maxLotSize = String(maxLotSize);
     if (symbolFilters !== undefined) updates.symbolFilters = String(symbolFilters);
+    if(botSessionQueueEnabled()&&typeof copyingEnabled==='boolean'){
+      if(copyingEnabled&&process.env.EA_MT5_MANAGEMENT_ONLY==='1'){
+        req.log.warn({event:'bot_activation_rejected',reason:'DEPLOYMENT_EXECUTION_DISABLED'},'Bot activation blocked by existing safety controls');
+        res.status(409).json({code:'EXECUTION_NOT_APPROVED',reason:'DEPLOYMENT_EXECUTION_DISABLED',error:'Trading is disabled in this deployment.',action:'An approved execution deployment is required.'});return;
+      }
+      const session=await queueBotSession(req,copyingEnabled,updates);
+      req.log.info({event:'bot_control_intent',command:copyingEnabled?'start':'stop',commandId:session.commandId},'Authenticated bot intent persisted');
+      res.setHeader('Cache-Control','no-store');res.status(202).json({copyingEnabled:false,copyingRequested:session.desired,botRunning:false,activation:null,executionSession:session});return;
+    }
     let approvedRevision:string|undefined;
     if (copyingEnabled !== undefined) {
       if(typeof copyingEnabled!=="boolean"){res.status(400).json({error:"copyingEnabled must be boolean"});return;}

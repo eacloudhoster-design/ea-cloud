@@ -9,7 +9,7 @@ export function createDedicatedWorkerPort():DedicatedWorkerPort{
  if((required!==undefined&&!["0","1"].includes(required))||(id!==undefined)!==(secret!==undefined)||(required==="1"&&(!id||!secret))||(id!==undefined&&secret!==undefined&&(url.protocol!=="https:"||! /^[\x21-\x7e]{1,1024}$/.test(id)||! /^[\x21-\x7e]{1,1024}$/.test(secret))))throw Error("PRIVATE_PROVISIONER_ACCESS_NOT_CONFIGURED");
  const access:Record<string,string>=id!==undefined&&secret!==undefined?{"CF-Access-Client-Id":id,"CF-Access-Client-Secret":secret}:{};
  if(url.username||url.password||url.search||url.hash||url.pathname!=="/"||(url.protocol!=="https:"&&!(url.protocol==="http:"&&url.hostname==="127.0.0.1")))throw Error("PRIVATE_PROVISIONER_ORIGIN_INVALID");
- return {async provisionDedicatedWorker(input){
+ return {async stopRetain(id){if(!/^[0-9a-f-]{36}$/i.test(id))throw Error('INVALID_STOP_REQUEST');const r=await fetch(new URL('/v1/provision/'+id+'/stop',url),{method:'POST',redirect:'error',headers:{...access,Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(46000)});const d:any=await r.json().catch(()=>null);if(!r.ok||d?.requestId!==id||d.state!=='stopped_retained'||d.resourcesDeleted!==false||d.executionEnabled!==false)throw Error('STOP_OUTCOME_UNCERTAIN');},async provisionDedicatedWorker(input){
   const {signal,...submitted}=input;
   if(!/^\d+$/.test(input.login)||!Number.isSafeInteger(Number(input.login))||Number(input.login)<=0)throw Error("PROVISIONER_REQUEST_INVALID");
   const body={...submitted,login:String(Number(input.login))};
