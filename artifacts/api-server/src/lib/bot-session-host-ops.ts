@@ -8,7 +8,7 @@ const id=input.id,owner=input.ownerId;
 const validOwner=()=>{if(!Number.isSafeInteger(owner)||owner<=0)throw Error('INVALID_HOST_COMMAND');};
 let result:any;
 switch(input.action){
- case 'poll':result=(await pool.query("SELECT c.id,c.owner_id,c.action,c.state FROM ea_bot_commands c JOIN ea_bot_runtime r ON r.command_id=c.id AND r.owner_id=c.owner_id WHERE c.state IN ('pending','claimed') ORDER BY c.sequence LIMIT 64")).rows;break;
+ case 'poll':result=(await pool.query("SELECT c.id,c.owner_id,c.action,c.state FROM ea_bot_commands c JOIN ea_bot_runtime r ON r.command_id=c.id AND r.owner_id=c.owner_id WHERE c.state IN ('pending','claimed') ORDER BY CASE WHEN c.action='stop' THEN 0 ELSE 1 END,c.sequence LIMIT 64")).rows;break;
  case 'heartbeat':validOwner();await pool.query("UPDATE ea_bot_runtime SET updated_at=clock_timestamp() WHERE owner_id=$1 AND command_id=$2 AND state='active'",[owner,id]);result={updated:true};break;
  case 'watch':result=(await pool.query("SELECT r.owner_id,r.command_id,r.state,r.aliases,c.copying_enabled,extract(epoch FROM r.expires_at) expires_at FROM ea_bot_runtime r LEFT JOIN client_settings c ON c.client_id=r.owner_id WHERE r.state IN ('active','starting','stopping')")).rows;break;
  case 'claim':{
@@ -25,15 +25,18 @@ switch(input.action){
   const policy=validateCopyPolicy(input.policy);if(policy.enabled!==true)throw Error('MENTOR_ALLOCATION_REQUIRED');
   if(input.apply===true){
    const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['ea-bot-policy:'+client.id]);
-    const old=await c.query('SELECT client_id FROM mentor_copy_policies WHERE client_id=$1 AND mentor_id=$2 FOR UPDATE',[client.id,access.mentorId]);if(old.rows.length)throw Error('EXISTING_POLICY_REVIEW_REQUIRED');
-    await c.query('INSERT INTO mentor_copy_policies(client_id,mentor_id,enabled,lot_mode,fixed_lot_size,allocation_percent,max_lot_size,max_exposure_lots,max_open_trades,max_daily_drawdown) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[client.id,access.mentorId,true,policy.lotMode,policy.fixedLotSize,policy.allocationPercent,policy.maxLotSize,policy.maxExposureLots,policy.maxOpenTrades,policy.maxDailyDrawdown]);
-    await c.query('INSERT INTO mentor_copy_policy_audit(client_id,mentor_id,action,snapshot) VALUES($1,$2,$3,$4)',[client.id,access.mentorId,'demo_session_approval',JSON.stringify(policy)]);
+    const old=await c.query('SELECT * FROM mentor_copy_policies WHERE client_id=$1 AND mentor_id=$2 FOR UPDATE',[client.id,access.mentorId]);
+    const fields:Record<string,string>={enabled:'enabled',lotMode:'lot_mode',fixedLotSize:'fixed_lot_size',allocationPercent:'allocation_percent',maxLotSize:'max_lot_size',maxExposureLots:'max_exposure_lots',maxOpenTrades:'max_open_trades',maxDailyDrawdown:'max_daily_drawdown'};
+    if(old.rows.length&&Object.entries(fields).some(([k,column])=>['enabled','lotMode'].includes(k)?old.rows[0][column]!==policy[k as keyof typeof policy]:Number(old.rows[0][column])!==Number(policy[k as keyof typeof policy])))throw Error('EXISTING_POLICY_REVIEW_REQUIRED');
+    if(!old.rows.length)await c.query('INSERT INTO mentor_copy_policies(client_id,mentor_id,enabled,lot_mode,fixed_lot_size,allocation_percent,max_lot_size,max_exposure_lots,max_open_trades,max_daily_drawdown) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[client.id,access.mentorId,true,policy.lotMode,policy.fixedLotSize,policy.allocationPercent,policy.maxLotSize,policy.maxExposureLots,policy.maxOpenTrades,policy.maxDailyDrawdown]);
+    await c.query('INSERT INTO mentor_copy_policy_audit(client_id,mentor_id,action,snapshot) VALUES($1,$2,$3,$4)',[client.id,access.mentorId,old.rows.length?'demo_session_renewal':'demo_session_approval',JSON.stringify(policy)]);
     await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
   }
   result={owner_id:client.id,mentor_id:access.mentorId,policyApplied:input.apply===true};break;
  }
+ case 'validate-active':
  case 'authorize':{
-  validOwner();const r=await pool.query("SELECT c.session_hash,c.created_at,s.credential_hash FROM ea_bot_commands c JOIN browser_sessions s ON s.token_hash=c.session_hash AND s.account_id=c.owner_id AND s.kind='client' WHERE c.id=$1 AND c.owner_id=$2 AND c.action='start' AND s.expires_at>now() AND s.absolute_expires_at>now() AND c.created_at>now()-interval '2 minutes'",[id,owner]);
+  validOwner();const r=await pool.query("SELECT c.session_hash,c.created_at,s.credential_hash FROM ea_bot_commands c JOIN browser_sessions s ON s.token_hash=c.session_hash AND s.account_id=c.owner_id AND s.kind='client' WHERE c.id=$1 AND c.owner_id=$2 AND c.action='start' AND s.expires_at>now() AND s.absolute_expires_at>now() AND ($3 OR c.created_at>now()-interval '2 minutes') AND (NOT $3 OR EXISTS(SELECT 1 FROM ea_bot_runtime r WHERE r.command_id=c.id AND r.owner_id=c.owner_id AND r.state='active' AND r.desired=true))",[id,owner,input.action==='validate-active']);
   const [client]=await db.select().from(appAccessTable).where(eq(appAccessTable.id,owner)).limit(1);
   if(!r.rows[0]||!client||r.rows[0].credential_hash!==createHash('sha256').update(client.password).digest('hex'))throw Error('OWNER_SESSION_UNAVAILABLE');
   const access=await resolveAppSessionAccess(client);if('code' in access)throw Error('OWNER_ENTITLEMENT_UNAVAILABLE');
