@@ -69,3 +69,12 @@ export async function processNextProvisioning(port:DedicatedWorkerPort){
 export async function expireQueuedProvisioning(){
  await pool.query("UPDATE mt5_provisioning_requests SET state='failed',error_code='REQUEST_EXPIRED',encrypted_password=NULL,updated_at=now() WHERE state='queued' AND expires_at<=now()");
 }
+/** Recover abandoned supervisor claims without replaying provisioning or deleting resources. */
+export async function recoverAbandonedProvisioning(port:DedicatedWorkerPort){
+ const stale=await pool.query("SELECT id FROM mt5_provisioning_requests WHERE state='provisioning' AND updated_at<now()-interval '10 minutes' ORDER BY updated_at LIMIT 32");
+ for(const row of stale.rows){
+  if(port.stopRetain)try{await port.stopRetain(row.id);}catch{/* An uncertain read-only resource stays for operator review. */}
+  await pool.query("WITH changed AS (UPDATE mt5_provisioning_requests SET state='review_required',error_code='PROVISIONING_OUTCOME_UNCERTAIN',encrypted_password=NULL,updated_at=now() WHERE id=$1 AND state='provisioning' AND updated_at<now()-interval '10 minutes' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,'review_required' FROM changed",[row.id]);
+ }
+ return stale.rows.length;
+}

@@ -100,3 +100,19 @@ An identical existing enabled mentor policy can now be reused for a new explicit
 The current acceptance request must consolidate the actual source/follower selections, original-owner session references, approved sizing and risk caps, exact symbols/maps, broker clocks, duration, terminal permissions, the global stop-clear window, and whether owners authorize demo acceptance trades and synchronization of existing source exposure. A protected unapproved input skeleton is prepared at `/root/ea-cloud-demo-approval.pending.json`; it is not a usable grant. Populate it only with genuine owner choices and reference protected cookie files rather than pasting credentials in chat. If multiple followers have different owners, obtain each owner's original session and explicit policy separately; do not infer a shared owner.
 
 Actual source-to-follower order acceptance remains unverified until this input is supplied. Empty journals and read-only broker connectivity do not prove copying. Service timer restart is verified; a disruptive full-VPS reboot, external alert destination and offsite repository acceptance have not been performed or fabricated.
+
+## Private read-only account enrollment consumer
+
+`ea-provisioning-intent-consumer.timer` now dispatches original authenticated queued provisioning requests from the existing database through the existing loopback provisioner (`127.0.0.1:10040`) and verifies broker status through the existing credential-bound relay (`127.0.0.1:8005`). It uses the original active database/session binding and protected local tokens; it introduces no public provisioning or execution ingress and does not grant financial SDK scopes. Render's `MT5_PROVISIONING_CONSUMER=0` remains correct: provisioning runs on the VPS.
+
+The hosted API must set `MT5_SELF_SERVICE_PROVISIONING=1` for explicitly requested account assignment and `MT5_LIVE_READONLY_ACCOUNTS=1` to accept explicitly selected live accounts in read-only mode. These flags never authorize live orders. Existing broker/role validation, original client licence checks, original mentor approval, ownership isolation, encrypted credential handling, private per-account terminal provisioning and fresh read-only broker proof remain authoritative. Each request is claimed once with PostgreSQL row locking; uncertain results enter review, not automatic order/provision replay.
+
+Abandoned `provisioning` claims older than the worker's bounded completion window (10 minutes) are stopped with resources retained where possible, moved to `review_required`, audited and stripped of the queued encrypted password. They are never requeued automatically. Other accounts and completed owner records are preserved. An empty queue is a safe non-financial installation check; it is not evidence that a new client's credentials were accepted by a broker.
+
+```bash
+systemctl status ea-provisioning-intent-consumer.timer --no-pager
+systemctl show ea-provisioning-intent-consumer.service -p Result -p ExecMainStatus
+journalctl -u ea-provisioning-intent-consumer.service -n 30 --no-pager
+```
+
+For rollback, disable only this new consumer timer with `systemctl disable --now ea-provisioning-intent-consumer.timer` and set `MT5_SELF_SERVICE_PROVISIONING=0` before removing its deployed code. Preserve requests, audit, account resources and encryption keys. Do not restart a request in `review_required` without resolving its retained provisioning outcome.
