@@ -8,7 +8,7 @@ import { Switch, Route, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ClientAuthProvider } from "./contexts/ClientAuthContext";
-import { useGetProfile, getGetProfileQueryKey } from "@workspace/api-client-react";
+import "./components/layout/MentorPortal.css";
 import { useAuth, usePortalRedirect } from "./contexts/AuthContext";
 import { Navbar } from "./components/layout/Navbar";
 import { Footer } from "./components/layout/Footer";
@@ -49,25 +49,14 @@ const queryClient = new QueryClient({
 });
 
 function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { token, user, isLoading, sessionError, retrySession } = useAuth();
+  const { user, isLoading, sessionError, retrySession } = useAuth();
   usePortalRedirect();
-  const { data: profile } = useGetProfile({ query: { queryKey: getGetProfileQueryKey(), enabled: !!token && !isLoading && !sessionError && !!user && ["approved", "active"].includes(user.status) && ["mentor", "admin"].includes(user.role) } });
-  const bgImage = profile?.backgroundImageUrl;
   if(sessionError)return <PortalLoading unavailable retry={retrySession} loginPath="/admin/login"/>;
   if(isLoading || !user || !["approved","active"].includes(user.status) || !["mentor","admin"].includes(user.role)) return <PortalLoading/>;
   return (
-    <div
-      className="min-h-screen text-white relative"
-      style={bgImage ? {
-        backgroundImage: `url(${bgImage})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundAttachment: "fixed",
-      } : { background: "#080810" }}
-    >
-      {bgImage && <div className="fixed inset-0 bg-[#080810]/80 backdrop-blur-[2px] pointer-events-none z-0" />}
+    <div className="ea-mentor-portal min-h-screen text-white relative">
       <AdminSidebar />
-      <main className="md:ml-56 min-h-screen relative z-10">{children}</main>
+      <main className="mentor-main md:ml-56 min-h-screen relative z-10">{children}</main>
     </div>
   );
 }

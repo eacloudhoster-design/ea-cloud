@@ -99,7 +99,7 @@ export default function AdminLicenses() {
               </div>
             </div>
             {error && <p className="text-red-400 text-xs">{error}</p>}
-            <Button onClick={handleGenerate} disabled={createMutation.isPending} className="w-full h-11 bg-gradient-to-r from-[#1a6bff] to-primary hover:opacity-90 text-white font-bold tracking-wider shadow-[0_0_20px_rgba(26,107,255,0.3)] gap-2">
+            <Button onClick={handleGenerate} disabled={createMutation.isPending} className="w-full h-11 mentor-primary-gradient hover:opacity-90 text-white font-bold tracking-wider shadow-[0_0_20px_rgba(220,0,43,0.3)] gap-2">
               {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Plus className="w-4 h-4" /> GENERATE KEY</>}
             </Button>
           </div>

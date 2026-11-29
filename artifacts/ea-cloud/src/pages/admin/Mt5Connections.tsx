@@ -235,7 +235,7 @@ export default function Mt5Connections() {
           <Button
             type="submit"
             disabled={submitting}
-            className="w-full mt-5 h-11 bg-gradient-to-r from-[#1a6bff] to-primary hover:opacity-90 disabled:opacity-50 text-white font-bold text-sm tracking-wider shadow-[0_0_24px_rgba(227,30,36,0.25)] transition-all duration-300 gap-2"
+            className="w-full mt-5 h-11 mentor-primary-gradient hover:opacity-90 disabled:opacity-50 text-white font-bold text-sm tracking-wider shadow-[0_0_24px_rgba(227,30,36,0.25)] transition-all duration-300 gap-2"
           >
             {submitting ? (
               <><Loader2 className="w-4 h-4 animate-spin" />Connecting…</>

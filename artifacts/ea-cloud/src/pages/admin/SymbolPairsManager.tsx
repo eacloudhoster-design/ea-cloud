@@ -69,15 +69,15 @@ export default function SymbolPairsManager() {
     <div className="mt-12">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#1a6bff]/15 border border-[#1a6bff]/30 flex items-center justify-center">
-            <Layers className="w-5 h-5 text-[#1a6bff]" />
+          <div className="w-9 h-9 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center">
+            <Layers className="w-5 h-5 text-primary" />
           </div>
           <div>
             <h2 className="text-xl font-bold text-white tracking-wide">Broker Symbol Variations</h2>
             <p className="text-white/40 text-sm mt-0.5">Map each trading pair to the broker-specific symbol names clients can choose from</p>
           </div>
         </div>
-        <Button onClick={openCreate} className="bg-[#1a6bff] hover:bg-[#1a6bff]/90 text-white gap-2 shadow-[0_0_20px_rgba(26,107,255,0.3)]">
+        <Button onClick={openCreate} className="bg-primary hover:bg-primary/90 text-white gap-2 shadow-[0_0_20px_rgba(220,0,43,0.3)]">
           <Plus className="w-4 h-4" /> New Pair
         </Button>
       </motion.div>
@@ -91,12 +91,12 @@ export default function SymbolPairsManager() {
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="w-full max-w-lg bg-[#0e0e1a] border border-white/10 rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
+              className="w-full max-w-lg mentor-modal border rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#1a6bff]/15 border border-[#1a6bff]/30 flex items-center justify-center">
-                    <Layers className="w-5 h-5 text-[#1a6bff]" />
+                  <div className="w-9 h-9 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center">
+                    <Layers className="w-5 h-5 text-primary" />
                   </div>
                   <div>
                     <h2 className="font-bold text-white">{editingId ? "Edit Pair" : "New Trading Pair"}</h2>
@@ -115,7 +115,7 @@ export default function SymbolPairsManager() {
                     value={form.pairName}
                     onChange={(e) => setForm((f) => ({ ...f, pairName: e.target.value }))}
                     placeholder="e.g. XAUUSD"
-                    className="bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-[#1a6bff]/50 font-mono"
+                    className="bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-primary/50 font-mono"
                   />
                   <p className="text-[11px] text-white/30 mt-1.5">The canonical name your signals use (matches the symbol in your trade signals).</p>
                 </div>
@@ -126,13 +126,13 @@ export default function SymbolPairsManager() {
                     value={form.variations}
                     onChange={(e) => setForm((f) => ({ ...f, variations: e.target.value }))}
                     placeholder="XAUUSDm, XAUUSD.m, XAUUSD"
-                    className="bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-[#1a6bff]/50 font-mono"
+                    className="bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-primary/50 font-mono"
                   />
                   <p className="text-[11px] text-white/30 mt-1.5">Comma-separated symbol names across brokers. Clients pick their broker's spelling from this list.</p>
                   {parseVariations(form.variations).length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-2.5">
                       {parseVariations(form.variations).map((v) => (
-                        <span key={v} className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1a6bff]/10 border border-[#1a6bff]/25 text-[11px] text-[#1a6bff]/80 font-mono">
+                        <span key={v} className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 border border-primary/25 text-[11px] text-primary/80 font-mono">
                           <Tag className="w-2.5 h-2.5" /> {v}
                         </span>
                       ))}
@@ -147,7 +147,7 @@ export default function SymbolPairsManager() {
                   </div>
                   <button
                     onClick={() => setForm((f) => ({ ...f, isActive: !f.isActive }))}
-                    className={`relative w-11 h-6 rounded-full transition-colors duration-200 ${form.isActive ? "bg-[#1a6bff]" : "bg-white/10"}`}
+                    className={`relative w-11 h-6 rounded-full transition-colors duration-200 ${form.isActive ? "bg-primary" : "bg-white/10"}`}
                   >
                     <span className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200 ${form.isActive ? "translate-x-5" : ""}`} />
                   </button>
@@ -160,7 +160,7 @@ export default function SymbolPairsManager() {
                 <Button variant="outline" onClick={closeForm} className="flex-1 border-white/10 text-white/60 hover:text-white hover:bg-white/5">
                   Cancel
                 </Button>
-                <Button onClick={handleSubmit} disabled={isSaving} className="flex-1 bg-[#1a6bff] hover:bg-[#1a6bff]/90 text-white shadow-[0_0_20px_rgba(26,107,255,0.2)]">
+                <Button onClick={handleSubmit} disabled={isSaving} className="flex-1 bg-primary hover:bg-primary/90 text-white shadow-[0_0_20px_rgba(220,0,43,0.2)]">
                   {isSaving ? "Saving..." : editingId ? "Update Pair" : "Create Pair"}
                 </Button>
               </div>
@@ -171,16 +171,16 @@ export default function SymbolPairsManager() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="w-6 h-6 border-2 border-[#1a6bff]/30 border-t-[#1a6bff] rounded-full animate-spin" />
+          <div className="w-6 h-6 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
         </div>
       ) : !pairs || pairs.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-center rounded-2xl border border-white/6 bg-white/2">
-          <div className="w-14 h-14 rounded-2xl bg-[#1a6bff]/10 border border-[#1a6bff]/20 flex items-center justify-center mb-3">
-            <Layers className="w-7 h-7 text-[#1a6bff]/60" />
+          <div className="w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-3">
+            <Layers className="w-7 h-7 text-primary/60" />
           </div>
           <h3 className="text-white font-semibold mb-1.5">No trading pairs yet</h3>
           <p className="text-white/40 text-sm mb-5 max-w-sm">Add a pair and its broker symbol variations so clients can map them to their own broker.</p>
-          <Button onClick={openCreate} className="bg-[#1a6bff] hover:bg-[#1a6bff]/90 text-white gap-2">
+          <Button onClick={openCreate} className="bg-primary hover:bg-primary/90 text-white gap-2">
             <Plus className="w-4 h-4" /> Add Your First Pair
           </Button>
         </div>
@@ -193,7 +193,7 @@ export default function SymbolPairsManager() {
                 key={p.id}
                 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
                 className={`relative rounded-2xl border p-5 transition-all duration-300 ${
-                  p.isActive ? "border-[#1a6bff]/20 bg-[#1a6bff]/3 hover:border-[#1a6bff]/40" : "border-white/6 bg-white/2 hover:border-white/12"
+                  p.isActive ? "border-primary/20 bg-primary/3 hover:border-primary/40" : "border-white/6 bg-white/2 hover:border-white/12"
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">

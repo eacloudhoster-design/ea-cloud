@@ -23,7 +23,7 @@ export function AdminSidebar() {
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
-      <div className="flex items-center gap-3 px-5 py-6 border-b border-white/5">
+      <div className="flex items-center gap-3 px-5 py-5 mentor-sidebar-divider">
         <img src={logo} alt="EA Cloud" className="w-9 h-9 rounded-full object-cover ring-1 ring-primary/40 shadow-[0_0_12px_rgba(227,30,36,0.4)]" />
         <div>
           <span className="text-sm font-bold text-white tracking-wide">EA CLOUD</span>
@@ -31,28 +31,25 @@ export function AdminSidebar() {
         </div>
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
         {navItems.map((item) => {
           const active = location === item.href || location.startsWith(item.href + "/");
           return (
-            <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}>
+            <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} onClick={() => setMobileOpen(false)}>
               <motion.div
                 whileHover={{ x: 4 }}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer group ${active
-                  ? "bg-primary/15 text-primary border border-primary/20 shadow-[0_0_12px_rgba(227,30,36,0.1)]"
-                  : "text-white/50 hover:text-white hover:bg-white/5"
-                }`}
+                className="mentor-nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium"
               >
-                <item.icon className={`w-4 h-4 flex-shrink-0 ${active ? "text-primary" : "text-white/40 group-hover:text-white"}`} />
+                <item.icon className="w-4 h-4 flex-shrink-0" />
                 {item.label}
-                {active && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-primary" />}
+                {active && <div className="mentor-nav-dot ml-auto w-1.5 h-1.5 rounded-full" />}
               </motion.div>
             </Link>
           );
         })}
       </nav>
 
-      <div className="px-3 py-4 border-t border-white/5">
+      <div className="px-3 py-3 mentor-sidebar-profile">
         <div className="flex items-center gap-3 px-3 py-2 mb-2">
           <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-xs font-bold text-primary">
             {user?.firstName?.[0] || "M"}
@@ -78,13 +75,13 @@ export function AdminSidebar() {
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex flex-col w-56 h-screen bg-[#0a0a12] border-r border-white/5 fixed left-0 top-0 z-40">
+      <aside className="hidden md:flex flex-col w-56 h-screen mentor-sidebar fixed left-0 top-0 z-40">
         <SidebarContent />
       </aside>
 
       {/* Mobile hamburger */}
-      <div className="md:hidden px-4 pt-4">
-        <button onClick={() => setMobileOpen(true)} className="block p-2 rounded-lg bg-white/5 border border-white/10 text-white">
+      <div className="mentor-mobile-bar md:hidden px-4 pt-4">
+        <button type="button" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} className="mentor-menu-button">
           <Menu className="w-5 h-5" />
         </button>
       </div>
@@ -97,9 +94,9 @@ export function AdminSidebar() {
             <motion.aside
               initial={{ x: -260 }} animate={{ x: 0 }} exit={{ x: -260 }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className="fixed left-0 top-0 w-56 h-screen bg-[#0a0a12] border-r border-white/5 z-50 md:hidden"
+              className="fixed left-0 top-0 w-56 h-screen mentor-sidebar z-50 md:hidden"
             >
-              <button onClick={() => setMobileOpen(false)} className="absolute top-4 right-4 p-1 text-white/40 hover:text-white">
+              <button type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="absolute top-4 right-4 p-1 text-white/60 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
               <SidebarContent />
