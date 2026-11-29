@@ -1,9 +1,35 @@
-import { Router } from "express";
-import { db, licensesTable, clientsTable, activityTable, usersTable } from "@workspace/db";
+import { Router, type Response } from "express";
+import { pool, db, licensesTable, clientsTable, activityTable, usersTable } from "@workspace/db";
 import { eq, count, and } from "drizzle-orm";
-import { requireAuth, type AuthRequest } from "../middlewares/auth";
+import { analyticsPeriod, portalAnalyticsQuery } from "../lib/portal-analytics";
+import { requireAuth, requireSuperAdmin, type AuthRequest } from "../middlewares/auth";
 
 const router = Router();
+
+async function sendAnalytics(req: AuthRequest, res: Response, mentorId: number | null) {
+  const period = analyticsPeriod(req.query.period ?? "30D");
+  if (!period) { res.status(400).json({ error: "Invalid analytics period" }); return; }
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const { rows } = await pool.query(portalAnalyticsQuery, [mentorId, period.hours, period.bucket]);
+    res.json(rows[0].analytics);
+  } catch (err) {
+    req.log.error({ err }, "Portal analytics unavailable");
+    res.status(503).json({ error: "Analytics temporarily unavailable" });
+  }
+}
+
+router.get("/dashboard/analytics", requireAuth, (req: AuthRequest, res) => {
+  if (req.userRole !== "mentor" && req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  return sendAnalytics(req, res, req.userId!);
+});
+
+router.get("/superadmin/dashboard/analytics", requireSuperAdmin, (req: AuthRequest, res) =>
+  sendAnalytics(req, res, null),
+);
 
 router.get("/dashboard", requireAuth, async (req: AuthRequest, res) => {
   try {
