@@ -11,7 +11,7 @@ class SDK:
  __version__='fixture';ACCOUNT_TRADE_MODE_DEMO=0;ACCOUNT_TRADE_MODE_REAL=2
  def __init__(self):self.calls=[];self.mode=2;self.auto=False
  def initialize(self,*args,**kw):self.calls.append('initialize');return True
- def account_info(self):return NS(login=10001,server='Fixture-Live',trade_mode=self.mode,currency='USD',balance=12,equity=11)
+ def account_info(self):return NS(login=10001,server='Fixture-Live',trade_mode=self.mode,currency='USD',balance=12,equity=11,profit=-2.5,leverage=500)
  def terminal_info(self):return NS(path=r'C:\blank',data_path=r'C:\blank',connected=True,trade_allowed=self.auto)
  def positions_get(self):return ()
  def orders_get(self):return ()
@@ -38,6 +38,8 @@ class Tests(unittest.TestCase):
   client=TestClient(create_app([b],'y'*48,lambda binding:snapshot))
   payload=dict(login=10001,server='Fixture-Live',password='FIXTURE');r=client.post('/observer/account-status',headers=headers,json=payload)
   self.assertEqual(r.status_code,200);self.assertEqual(r.json()['account_mode'],'live');self.assertFalse(r.json()['execution_enabled'])
+  self.assertEqual({key:r.json()[key] for key in ('balance','profit','leverage','currency')},
+                   dict(balance=12,profit=-2.5,leverage=500,currency='USD'))
   for path in ('/execute-trade','/observer/sync-position','/close-trade'):self.assertEqual(client.post(path,headers=headers,json={}).status_code,404)
   snapshot['account']['mode']='demo';self.assertEqual(client.post('/observer/account-status',headers=headers,json=payload).status_code,503)
 if __name__=='__main__':unittest.main()

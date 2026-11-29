@@ -1,13 +1,14 @@
 import {assistantEvent} from "@/lib/assistant-events";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ArrowRight, ChevronRight, Eye, EyeOff, Fingerprint, LockKeyhole, RotateCcw, Server, X } from "lucide-react";
+import { ArrowRight, ChevronRight, Eye, EyeOff, Fingerprint, LockKeyhole, RotateCcw, Server, Settings, X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import BrokerSelect from "@/components/mt5/BrokerSelect";
 import { brokers, detectBroker, validateMt5Preview } from "@/lib/brokers";
 import { connectMt5Account,readEngineStatus,disconnectMt5Account,readAccountAssignment,readAccountRequests } from "@/lib/mt5-engine";
 import {mt5AccountMessage} from "@/lib/mt5-account-messages";
 import BrokerLogo from "@/components/mt5/BrokerLogo";
+import ConnectedAccountCard from "@/components/mt5/ConnectedAccountCard";
 import FloatingField from "@/components/mt5/FloatingField";
 import "./MetaTraderTab.css";
 
@@ -30,14 +31,20 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
   const [saved, setSaved] = useState<SavedAccount | null>(null);
   const [savedError, setSavedError] = useState(false);
   const [engine,setEngine]=useState<any>(null);
+  const [engineSession, setEngineSession] = useState<string | null>(null);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [backgroundFailed, setBackgroundFailed] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const connectButton = useRef<HTMLButtonElement>(null);
+  const accountControls = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const broker = brokers.find(b=>b.id===selectedBroker) ?? detectBroker(server);
   const modalOpen = state !== "idle";
+  const verifiedAccount = clientToken && engineSession === clientToken
+    && engine?.connection?.verified === true && engine.account?.storedConnected !== false
+    && saved && /^\d+$/.test(saved.login) && String(engine.account?.login) === saved.login
+    && engine.account?.server === saved.server ? saved : null;
 
   useEffect(() => { setBackgroundFailed(false); }, [backgroundImage]);
   // Read-only restoration: a saved account is never treated as verified live auth.
@@ -48,7 +55,7 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
     setSavedError(false);
     setAssignment(null);
     const statusController=new AbortController();
-    if(clientToken && activeTab==="metatrader") void readEngineStatus(clientToken,statusController.signal).then(data=>{if(!cancelled){setEngine(data);if(data.account?.login&&data.account?.server)setSaved({login:String(data.account.login),server:data.account.server});}}).catch(()=>{if(!cancelled)setSavedError(true);});
+    if(clientToken && activeTab==="metatrader") void readEngineStatus(clientToken,statusController.signal).then(data=>{if(!cancelled){setEngine(data);setEngineSession(clientToken);if(data.account?.login&&data.account?.server)setSaved({login:String(data.account.login),server:data.account.server});}}).catch(()=>{if(!cancelled)setSavedError(true);});
     if(clientToken && activeTab==="metatrader") void readAccountRequests(clientToken,statusController.signal).then(jobs=>{
       if(cancelled)return;
       const pending=jobs.find((job:any)=>["queued","provisioning","awaiting_verification","review_required"].includes(job.state));
@@ -56,6 +63,15 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
     }).catch(()=>{});
     return () => { cancelled = true;statusController.abort(); };
   }, [clientToken, restoreAttempt,activeTab]);
+
+  useEffect(() => {
+    if (!verifiedAccount || activeTab !== "metatrader") return;
+    const refresh = () => {
+      if (!document.hidden) setRestoreAttempt(value => value + 1);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [verifiedAccount, activeTab]);
 
   const closeConnection = () => {
     controller.current?.abort();
@@ -115,7 +131,7 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
           const status=await readEngineStatus(clientToken!,abort.signal);
           if(abort.signal.aborted)return;
           if(status.connection?.verified!==true || String(status.account?.login)!==assignment!.login || status.account?.server!==assignment!.server || status.account?.broker!==assignment!.broker || status.connection?.mode!==job.accountMode)throw Error("Fresh account status unavailable");
-          setEngine(status);setSaved({login:assignment!.login,server:assignment!.server});setState("verified");setAssignment(null);requestKey.current=null;return;
+          setEngine(status);setEngineSession(clientToken);setSaved({login:assignment!.login,server:assignment!.server});setState("verified");setAssignment(null);requestKey.current=null;return;
         }
         if(!["queued","provisioning"].includes(job.state)){
           if(job.state==="awaiting_verification"){
@@ -143,20 +159,43 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
   return (
     <>
       {backgroundHost && createPortal(
-        <div className="mt5-screen mt5-background-layer" data-state={state}
+        <div className="mt5-screen mt5-background-layer" data-state={state} data-connected-card={!!verifiedAccount || undefined}
           style={{ "--mt5-accent": accentColor } as CSSProperties}>
           {!backgroundFailed && <img className="mt5-mentor-background" src={backgroundImage} alt="" onError={() => setBackgroundFailed(true)} />}
           <div className="mt5-background-shade" />
         </div>, backgroundHost)}
     <section className="mt5-screen" aria-label="MT5 Connections" data-state={state}
       style={{ "--mt5-accent": accentColor } as CSSProperties}>
-      <div className="mt5-content" inert={modalOpen}>
+      <div className="mt5-content" inert={modalOpen} data-connected-card={!!verifiedAccount || undefined}>
         <header className="mt5-topline"><span>EA CLOUD</span><p className="mt5-mentor-name">{eaName}</p></header>
-        <div className="mt5-intro">
+        {verifiedAccount ? (
+          <div className="mt5-connected-presentation">
+            <div className="mt5-connected-status">
+              <span role="status">MT5 Connected</span>
+              <button type="button" aria-label="Account settings" aria-controls="mt5-account-controls"
+                onClick={() => accountControls.current?.focus()}>
+                <Settings size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <ConnectedAccountCard
+              key={JSON.stringify([verifiedAccount.login, verifiedAccount.server])}
+              login={verifiedAccount.login}
+              server={verifiedAccount.server}
+              broker={engine.connection.broker ?? engine.account.broker}
+              artwork={backgroundImage}
+              balance={engine.connection.balance}
+              profit={engine.connection.profit}
+              leverage={engine.connection.leverage}
+              currency={engine.connection.currency}
+            />
+            <img className="mt5-connected-platform" src={mt5Logo} alt="MetaTrader 5" width="60" height="60" />
+            <h2>MT5 Login Details</h2>
+          </div>
+        ) : <div className="mt5-intro">
           <img className="mt5-platform-logo" src={mt5Logo} alt="MetaTrader 5" width="60" height="60" />
           <h2>Your Trading World</h2>
           <p>Your account. Your broker. One connection.</p>
-        </div>
+        </div>}
 
         <form className="mt5-form" onSubmit={connect}>
           <BrokerSelect value={selectedBroker} onChange={value=>{setSelectedBroker(value);requestKey.current=null;}} disabled={activeTab!=="metatrader"||modalOpen} />
@@ -180,9 +219,9 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
           {error && <p className="mt5-form-error" role="alert">{error}</p>}
           <button ref={connectButton} type="submit" className="mt5-connect-button"><span>Connect MT5</span><ArrowRight size={18} /></button>
         </form>
-        {(saved || savedError || assignment) && <aside className={`mt5-saved-account ${engine?.connection?.verified?"mt5-status-connected":"mt5-status-disconnected"}`}>
+        {(saved || savedError || assignment) && <aside ref={accountControls} id="mt5-account-controls" tabIndex={verifiedAccount ? -1 : undefined} aria-label={verifiedAccount ? "MT5 account settings" : undefined} className={`mt5-saved-account ${verifiedAccount?"mt5-status-connected":"mt5-status-disconnected"}`}>
           {assignment&&<><span>{assignment.state==="awaiting_verification"?"Confirm your account":["queued","provisioning"].includes(assignment.state??"")?"Connection pending":"Connection needs attention"}</span><p>#{assignment.login} <ChevronRight size={12} /> {assignment.server}</p><button type="button" onClick={()=>{setError("");setState("provisioning");}}>Check connection</button></>}
-          {saved ? <><span>{engine?.connection?.verified ? "Account connected" : "Account not connected"}</span><p>#{saved.login} <ChevronRight size={12} /> {saved.server}</p><small>{engine?.connection?.verified ? "Your MT5 account confirmed this connection." : "Refresh to check your connection."}</small><button type="button" onClick={()=>setRestoreAttempt(v=>v+1)}>Refresh status</button><button type="button" onClick={()=>{setLogin(saved.login);setServer(saved.server);setSelectedBroker(engine?.account?.broker||"");requestKey.current=null;setState("idle");}}>Reconnect</button><button type="button" onClick={async()=>{try{if(!clientToken)throw Error("Session required");await disconnectMt5Account(clientToken);setSaved(null);setEngine(null);setRestoreAttempt(v=>v+1);}catch{setError("Disconnect could not be confirmed.");}}}>Disconnect</button></> : !assignment ? <><p>Your account details are currently unavailable.</p><button type="button" onClick={() => setRestoreAttempt(v => v + 1)}>Retry loading details</button></> : null}
+          {saved ? <><span>{verifiedAccount ? "Account connected" : "Account not connected"}</span><p>#{saved.login} <ChevronRight size={12} /> {saved.server}</p><small>{verifiedAccount ? "Your MT5 account confirmed this connection." : "Refresh to check your connection."}</small><button type="button" onClick={()=>setRestoreAttempt(v=>v+1)}>Refresh status</button><button type="button" onClick={()=>{setLogin(saved.login);setServer(saved.server);setSelectedBroker(engine?.account?.broker||"");requestKey.current=null;setState("idle");}}>Reconnect</button><button type="button" onClick={async()=>{try{if(!clientToken)throw Error("Session required");await disconnectMt5Account(clientToken);setSaved(null);setEngine(null);setRestoreAttempt(v=>v+1);}catch{setError("Disconnect could not be confirmed.");}}}>Disconnect</button></> : !assignment ? <><p>Your account details are currently unavailable.</p><button type="button" onClick={() => setRestoreAttempt(v => v + 1)}>Retry loading details</button></> : null}
         </aside>}
       </div>
 
