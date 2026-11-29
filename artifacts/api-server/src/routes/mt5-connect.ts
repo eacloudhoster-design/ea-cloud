@@ -1,9 +1,9 @@
 import {selectedMentorAccount} from '../lib/mentor-source-account';
 import {linkOwnedAccount,selectOwnedAccount,disconnectOwnedAccount} from '../lib/mt5-account-inventory';
-import {markProvisioningBound} from "../lib/mt5-provisioning";
+import {ensureConnectionRequest,provisioningStatus,markProvisioningBound} from "../lib/mt5-provisioning";
 import {encryptMT5Password,decryptMT5Password} from "../lib/mt5-crypto";
 import {requireAuth} from "../middlewares/auth";
-import { readBoundAccount } from "../lib/mt5-account-status";
+import {accountBindingFailure, readBoundAccount } from "../lib/mt5-account-status";
 import { Router } from "express";
 import { db, mt5ConnectionsTable, usersTable,clientSettingsTable,pool } from "@workspace/db";
 import { eq, desc, and,ne,sql } from "drizzle-orm";
@@ -32,6 +32,10 @@ router.post("/admin/mt5/connect", requireAuth, async (req: any, res) => {
     }
 
     if(typeof password!=="string" || password.length>1024 || typeof server!=="string" || server.length>256 || !Number.isSafeInteger(loginNum)){res.status(400).json({error:"Invalid account credentials"});return;}
+    let account;
+    try{account=await readBoundAccount(loginNum,server,password,{kind:'mentor',id:req.userId});}
+    catch(e){const failure=accountBindingFailure(e);if(failure.code!=='ACCOUNT_NOT_ASSIGNED'){res.status(failure.status).json({code:failure.code,error:'Master account verification unavailable'});return;}
+     try{const provisioning=await ensureConnectionRequest({kind:'mentor',id:req.userId},{login:String(loginNum),server,password,broker:req.body.broker});res.status(202).json({status:'provisioning',connected:false,executionEnabled:false,provisioning});}catch{res.status(503).json({error:'Master account connection could not be prepared'});}return;}
     if(loginNum>2147483647){
       if(process.env.MT5_ACCOUNT_INVENTORY!=="1"){res.status(503).json({code:"ACCOUNT_MANAGEMENT_UNAVAILABLE",error:"Account inventory must be configured for this source login"});return;}
       const linked=await linkOwnedAccount({kind:"mentor",id:mentor.id},{login:String(loginNum),server,password,...(req.body.broker?{broker:req.body.broker}:{})});
@@ -39,9 +43,6 @@ router.post("/admin/mt5/connect", requireAuth, async (req: any, res) => {
       await markProvisioningBound({kind:"mentor",id:mentor.id},String(loginNum),server);
       res.setHeader("Cache-Control","no-store");res.json({status:"connected",id:linked.id,mt5Login:loginNum,server,balance:null,connectedAt:new Date().toISOString(),accountMode:linked.accountMode,executionEnabled:false});return;
     }
-    let account;
-    try {account=await readBoundAccount(loginNum,server,password,{kind:"mentor",id:req.userId});}
-    catch {res.status(422).json({error:"Provisioned demo mentor account verification unavailable",code:"MT5_BINDING_UNVERIFIED"});return;}
     if(req.body.broker!==undefined && req.body.broker!==account.broker){res.status(422).json({error:"Selected broker does not match verified account"});return;}
     if(account.role!=="mentor"){res.status(403).json({error:"A dedicated mentor-role worker is required"});return;}
     const saved=await db.transaction(async tx=>{
@@ -96,10 +97,13 @@ router.get("/admin/mt5/status",requireAuth,async(req:any,res)=>{
  res.setHeader("Cache-Control","no-store");if(!["mentor","superadmin"].includes(req.userRole)){res.status(403).json({error:"Forbidden"});return;}
  try{
   const row=await selectedMentorAccount(req.userId);
-  if(!row?.encryptedPassword){res.json({connected:false,verified:false,code:"MENTOR_ACCOUNT_NOT_CONFIGURED"});return;}
+  if(!row?.encryptedPassword){const pending=process.env.MT5_SELF_SERVICE_PROVISIONING==='1'?(await provisioningStatus({kind:'mentor',id:req.userId})).some(r=>['queued','provisioning'].includes(r.state)):false;res.json({connected:false,verified:false,connecting:pending,code:"MENTOR_ACCOUNT_NOT_CONFIGURED"});return;}
   const proof=await readBoundAccount(row.login,row.server,decryptMT5Password(row.encryptedPassword),{kind:"mentor",id:req.userId});
   if(proof.role!=="mentor"||(row.broker&&row.broker!==proof.broker)||(row.accountMode&&row.accountMode!==proof.account_mode))throw Error();
-  res.json({connected:true,verified:true,login:proof.login,server:proof.server,broker:proof.broker,accountMode:proof.account_mode,executionEnabled:false,workerExecutionEnabled:proof.execution_enabled,readOnly:proof.read_only,observedAt:new Date().toISOString()});
+  const {resolveAppSessionAccess}=await import('../lib/app-session-access');
+  const clients=(await pool.query("SELECT a.status,a.email,a.mentor_id AS \"mentorId\",a.license_key AS \"licenseKey\" FROM app_access a JOIN client_settings c ON c.client_id=a.id WHERE c.mt5_connected=true")).rows;
+  let connectedLicensedClients=0;for(const client of clients){const access=await resolveAppSessionAccess(client);if(!('code' in access)&&access.mentorId===req.userId)connectedLicensedClients++;}
+  res.json({connected:true,verified:true,id:row.id,maskedLogin:'•••'+String(proof.login).slice(-3),balance:proof.balance,equity:proof.equity,connectedLicensedClients,login:proof.login,server:proof.server,broker:proof.broker,accountMode:proof.account_mode,executionEnabled:false,workerExecutionEnabled:proof.execution_enabled,readOnly:proof.read_only,observedAt:new Date().toISOString()});
  }catch{res.status(503).json({connected:false,verified:false,code:"MENTOR_VERIFICATION_UNAVAILABLE"});}
 });
 router.post("/admin/mt5/disconnect",requireAuth,async(req:any,res)=>{
