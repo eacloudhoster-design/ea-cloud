@@ -149,7 +149,7 @@ export default function EAManager() {
               role="dialog"
               aria-modal="true"
               aria-label={editingId !== null ? "Edit EA" : "Create New EA"}
-              className="w-full max-w-lg bg-[#0e0e1a] border border-white/10 rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
+              className="w-full max-w-lg mentor-modal border rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
@@ -204,7 +204,7 @@ export default function EAManager() {
                           onClick={() => setForm(f => ({ ...f, symbol: toggleSymbol(f.symbol, sym) }))}
                           className={`py-2 px-1 rounded-lg text-[11px] font-semibold text-center transition-all border ${
                             isSelected
-                              ? "bg-[#1a6bff]/20 border-[#1a6bff]/60 text-[#1a6bff] shadow-[0_0_8px_rgba(26,107,255,0.25)]"
+                              ? "bg-primary/20 border-primary/60 text-primary shadow-[0_0_8px_rgba(220,0,43,0.25)]"
                               : "bg-white/3 border-white/8 text-white/30 hover:border-white/20 hover:text-white/60"
                           }`}
                         >
@@ -339,7 +339,7 @@ export default function EAManager() {
                 {/* Symbols row */}
                 <div className="flex flex-wrap gap-1.5 mb-3">
                   {syms.map(sym => (
-                    <div key={sym} className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1a6bff]/10 border border-[#1a6bff]/25 text-[11px] text-[#1a6bff]/80 font-medium">
+                    <div key={sym} className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 border border-primary/25 text-[11px] text-primary/80 font-medium">
                       <CircleDot className="w-2.5 h-2.5" />
                       {sym}
                     </div>
