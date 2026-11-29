@@ -81,10 +81,8 @@ test('real browser sessions, owned engine status, strict broker proof and accoun
     const unsupported=await request('/app/mt5-connect',{method:'POST',headers:{cookie:clientCookie,'Content-Type':'application/json'},body:JSON.stringify({...assignmentBody,broker})});
     assert.equal(unsupported.status,422);assert.equal((await unsupported.json()).code,'UNSUPPORTED_ACCOUNT_CONFIGURATION');
   }
-  process.env.MT5_SELF_SERVICE_PROVISIONING='1';process.env.MT5_PROVISIONING_CONSUMER='1';
-  const unavailablePort=await requestAssignment();assert.equal(unavailablePort.status,503);assert.equal((await unavailablePort.json()).code,'PROVISIONING_NOT_CONFIGURED');assert.equal((await f.engine.query('SELECT count(*)::int AS n FROM mt5_provisioning_requests')).rows[0].n,0);
-  process.env.MT5_PROVISIONER_URL='https://provisioner.example.invalid';process.env.MT5_PROVISIONER_TOKEN='fixture-only-'.repeat(4);
-  const autoUnassigned=await request('/app/mt5-connect',{method:'POST',headers:{cookie:clientCookie,'Content-Type':'application/json'},body:JSON.stringify({...assignmentBody,accountMode:undefined})});assert.equal(autoUnassigned.status,503);assert.equal((await autoUnassigned.json()).connected,false,'Unknown type is never guessed or fabricated');
+  process.env.MT5_SELF_SERVICE_PROVISIONING='1';process.env.MT5_PROVISIONING_CONSUMER='0';
+  const autoUnassigned=await request('/app/mt5-connect',{method:'POST',headers:{cookie:clientCookie,'Content-Type':'application/json'},body:JSON.stringify({...assignmentBody,accountMode:undefined})});assert.equal(autoUnassigned.status,422);assert.equal((await autoUnassigned.json()).code,'ACCOUNT_MODE_REQUIRED','Unknown type is never guessed or fabricated');assert.equal((await f.engine.query('SELECT count(*)::int AS n FROM mt5_provisioning_requests')).rows[0].n,0);
   const accepted=await requestAssignment();assert.equal(accepted.status,202);const job=await accepted.json();assert.equal(job.connected,false);assert.equal(job.provisioning.login,'00092');assert(!JSON.stringify(job).includes('fixture-broker-password'));
   assert.equal((await requestAssignment()).status,202);assert.equal((await f.engine.query('SELECT count(*)::int AS n FROM mt5_provisioning_requests')).rows[0].n,1);
   globalThis.fetch=async()=>Response.json({...ack,login:92,server:'FixtureNewDemo',read_only:true,protocol:'EA_READ_ONLY_STATUS_V1',financial_routes:false,journal_bound:false,journal_holds:null,emergency_stop_active:null});

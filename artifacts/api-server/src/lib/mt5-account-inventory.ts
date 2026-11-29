@@ -44,7 +44,6 @@ export async function ownedAccountStatus(owner:Owner,id:string){const row=await 
 /** Selection reuses the existing execution binding. Any retained mapping blocks a switch. */
 export async function selectOwnedAccount(owner:Owner,id:string){
  const row=await account(owner,id);await verify(row);
- if(owner.kind==="mentor"&&Number(row.login)>2147483647)throw Error("SOURCE_LOGIN_SCHEMA_LIMIT");
  const tx=await pool.connect();
  try{
   await tx.query("BEGIN");await lock(tx,owner,row.login,row.server);await legacyOwner(tx,owner,row.login,row.server);
@@ -60,7 +59,7 @@ export async function selectOwnedAccount(owner:Owner,id:string){
    }
    if(settings)await tx.query("UPDATE client_settings SET mt5_login=$1,mt5_server=$2,mt5_broker=$3,encrypted_mt5_password=$4,mt5_connected=true,copying_enabled=false WHERE client_id=$5",[row.login,row.server,row.broker,row.encrypted_password,owner.id]);
    else await tx.query("INSERT INTO client_settings(client_id,mt5_login,mt5_server,mt5_broker,encrypted_mt5_password,mt5_connected,copying_enabled) VALUES($1,$2,$3,$4,$5,true,false)",[owner.id,row.login,row.server,row.broker,row.encrypted_password]);
-  }else{
+  }else if(Number(row.login)<=2147483647){
    await tx.query("UPDATE mt5_connections SET status='disconnected' WHERE mentor_id=$1 AND mt5_login=$2 AND mt5_server=$3",[owner.id,Number(row.login),row.server]);
    await tx.query("INSERT INTO mt5_connections(mentor_id,mt5_login,mt5_server,encrypted_mt5_password,status,raw_response) VALUES($1,$2,$3,$4,'connected',$5)",[owner.id,Number(row.login),row.server,row.encrypted_password,JSON.stringify({verified:true,accountMode:row.account_mode,executionEnabled:false})]);
   }

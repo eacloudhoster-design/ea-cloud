@@ -22,7 +22,7 @@ interface ConnectResult {
 }
 
 interface SavedConnection {
-  id: number;
+  id: number | string;
   mt5Login: number;
   mt5Server: string;
   balance: string | null;
@@ -115,7 +115,7 @@ export default function Mt5Connections() {
       });
 
       const data: ConnectResult = await res.json();
-      if(!res.ok || data.status!=="connected" || data.mt5Login!==Number(login) || data.server!==server.trim() || (data as any).accountMode!=="demo")throw Error("The backend did not confirm this demo account.");
+      if(!res.ok || data.status!=="connected" || data.mt5Login!==Number(login) || data.server!==server.trim() || !["demo","live"].includes(String((data as any).accountMode)))throw Error("The backend did not confirm this MT5 account.");
       setResult(data);
 
       if (res.ok && data.status === "connected") {
