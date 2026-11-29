@@ -1,5 +1,6 @@
 import {ProvisioningRequestForm,AccountManager} from "@workspace/mt5-ui";
 import EngineStatus from "./EngineStatus";
+import "./Mt5Connections.css";
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePortalRedirect } from "@/contexts/AuthContext";
@@ -54,7 +55,7 @@ export default function Mt5Connections() {
   // Form state
   const [login, setLogin] = useState("");
   const [selectedBroker,setSelectedBroker]=useState("");
-  const [sourceStatus,setSourceStatus]=useState<any>(null);
+  const [sourceStatus,setSourceStatus]=useState<{ verified: boolean; broker?: string; server?: string } | null>(null);
   const [sourceRevision,setSourceRevision]=useState(0);
   useEffect(()=>{const c=new AbortController();setSourceStatus(null);fetch("/api/admin/mt5/status",{credentials:"same-origin",cache:"no-store",signal:c.signal}).then(async r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{if(!c.signal.aborted)setSourceStatus(d);}).catch(()=>{if(!c.signal.aborted)setSourceStatus({verified:false});});return()=>c.abort();},[sourceRevision]);
   const [password, setPassword] = useState("");
@@ -129,71 +130,89 @@ export default function Mt5Connections() {
     }
   };
 
+  const connectionState = sourceStatus === null ? "pending" : sourceStatus.verified ? "verified" : "unverified";
+  const connectionLabel = {
+    pending: "Verification pending",
+    verified: "MT5 Account Connected",
+    unverified: "Connection unverified or disconnected",
+  }[connectionState];
+
   return (
-    <div className="p-6 md:p-8">
-      <AccountManager role="master" />
+    <div className="mentor-mt5">
+      <motion.header initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mentor-mt5-heading">
+        <h1>MT5 Connections</h1>
+        <p>Connect your MetaTrader 5 account and view live balance</p>
+      </motion.header>
+
       <ProvisioningRequestForm role="master" />
-      <section className="mb-6 rounded-xl border border-white/10 p-4" aria-label="Verified mentor connection">
-        <span className={sourceStatus?.verified?'text-green-400':'text-red-400'}>{sourceStatus?.verified?'● MT5 Account Connected':'● Connection unverified or disconnected'}</span>
-        {sourceStatus?.verified&&<p>{sourceStatus.broker} · {sourceStatus.server} · Demo verified. Financial execution is not enabled by this page.</p>}
-        <button type="button" onClick={()=>setSourceRevision(v=>v+1)}>Refresh connection</button>
+      <section className="mentor-mt5-card mentor-mt5-status" aria-label="Verified mentor connection">
+        <div>
+          <h2><Wifi aria-hidden="true" /> Connection status</h2>
+          <div role="status">
+            <p className="mentor-mt5-indicator" data-state={connectionState}>{connectionLabel}</p>
+            {sourceStatus?.verified && (
+              <p>{sourceStatus.broker} · {sourceStatus.server} · Demo verified. Financial execution is not enabled by this page.</p>
+            )}
+          </div>
+        </div>
+        <button className="mentor-mt5-secondary" type="button" onClick={() => setSourceRevision(v => v + 1)}>
+          <RefreshCw aria-hidden="true" /> Refresh connection
+        </button>
       </section>
-      <label className="mb-4 block">Broker <select aria-label="Mentor broker" className="bg-slate-900 rounded p-2" value={selectedBroker} onChange={e=>setSelectedBroker(e.target.value)}><option value="">Select broker</option>{[["justmarkets","JustMarkets"],["exness","Exness"],["deriv","Deriv"],["xm","XM Global"],["rcg","RCG Markets"]].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
-      <div className="flex flex-wrap gap-2 mb-4">{history.filter((c:any)=>c.status==='connected').map((c:any)=><button key={c.id} type="button" className="border border-red-500/30 rounded p-2 text-xs" onClick={async()=>{try{const r=await fetch('/api/admin/mt5/disconnect',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:c.id})});if(!r.ok)throw Error();setResult(null);setSourceRevision(v=>v+1);fetchHistory();}catch{setFormError('Disconnect could not be confirmed.');}}}>Disconnect saved account {c.mt5Login}</button>)}</div>
-      {/* Header */}
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
-        <h1 className="text-2xl font-bold text-primary tracking-wide">MT5 Connections</h1>
-        <p className="text-white/40 text-sm mt-1">
-          Connect your MetaTrader 5 account and view live balance
-        </p>
-      </motion.div>
 
       <EngineStatus />
-      <div className="max-w-lg">
+      <AccountManager role="master" />
+      <div className="mentor-mt5-details">
         {/* ── Connection Form ───────────────────────────────────────────────── */}
         <motion.form
           onSubmit={handleConnect}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.05 }}
-          className="rounded-2xl border border-white/8 bg-white/3 backdrop-blur-sm p-6 mb-6"
+          className="mentor-mt5-card mentor-mt5-connect"
         >
-          <div className="flex items-center gap-2 mb-5">
-            <PlugZap className="w-4 h-4 text-primary" />
-            <span className="text-sm font-semibold text-white">Connect MT5 Account</span>
-          </div>
-
-          <div className="space-y-4">
+          <h2><PlugZap aria-hidden="true" /> Connect MT5 Account</h2>
+          <div className="mentor-mt5-fields">
+            <label>
+              Broker
+              <select aria-label="Mentor broker" value={selectedBroker} onChange={e => setSelectedBroker(e.target.value)}>
+                <option value="">Select broker</option>
+                {[["justmarkets", "JustMarkets"], ["exness", "Exness"], ["deriv", "Deriv"], ["xm", "XM Global"], ["rcg", "RCG Markets"]].map(([id, name]) => (
+                  <option key={id} value={id}>{name}</option>
+                ))}
+              </select>
+            </label>
             {/* Login */}
             <div>
-              <label className="block text-xs font-medium text-white/50 mb-1.5 uppercase tracking-wider">
+              <label htmlFor="mentor-mt5-login">
                 Login (Account Number)
               </label>
               <input
+                id="mentor-mt5-login"
                 type="number"
                 value={login}
                 onChange={(e) => setLogin(e.target.value)}
                 placeholder="e.g. 12345678"
-                className="w-full bg-white/4 border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-primary/40 focus:bg-white/6 transition-all duration-200 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
 
             {/* Password */}
             <div>
-              <label className="block text-xs font-medium text-white/50 mb-1.5 uppercase tracking-wider">
+              <label htmlFor="mentor-mt5-password">
                 Password
               </label>
               <div className="relative">
                 <input
+                  id="mentor-mt5-password"
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="MT5 account password"
                   autoComplete="off"
-                  className="w-full bg-white/4 border border-white/10 rounded-lg px-4 py-2.5 pr-10 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-primary/40 focus:bg-white/6 transition-all duration-200"
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword((p) => !p)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
                 >
@@ -204,15 +223,15 @@ export default function Mt5Connections() {
 
             {/* Server */}
             <div>
-              <label className="block text-xs font-medium text-white/50 mb-1.5 uppercase tracking-wider">
+              <label htmlFor="mentor-mt5-server">
                 Server
               </label>
               <input
+                id="mentor-mt5-server"
                 type="text"
                 value={server}
                 onChange={(e) => setServer(e.target.value)}
                 placeholder="e.g. Exness-MT5Real"
-                className="w-full bg-white/4 border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-primary/40 focus:bg-white/6 transition-all duration-200"
               />
             </div>
           </div>
@@ -235,7 +254,7 @@ export default function Mt5Connections() {
           <Button
             type="submit"
             disabled={submitting}
-            className="w-full mt-5 h-11 mentor-primary-gradient hover:opacity-90 disabled:opacity-50 text-white font-bold text-sm tracking-wider shadow-[0_0_24px_rgba(227,30,36,0.25)] transition-all duration-300 gap-2"
+            className="mentor-mt5-primary"
           >
             {submitting ? (
               <><Loader2 className="w-4 h-4 animate-spin" />Connecting…</>
@@ -311,17 +330,49 @@ export default function Mt5Connections() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15 }}
+          className="mentor-mt5-card"
         >
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-white/70">Connection History</h2>
+            <h2><Clock aria-hidden="true" /> Connection History</h2>
             <button
               onClick={fetchHistory}
-              className="p-1.5 rounded-lg border border-white/8 text-white/30 hover:text-white hover:border-white/20 transition-all duration-200"
+              type="button"
+              className="mentor-mt5-secondary"
               title="Refresh history"
             >
               <RefreshCw className="w-3 h-3" />
             </button>
           </div>
+
+          {history.some(connection => connection.status === "connected") && (
+            <div className="flex flex-wrap gap-2 mb-4">
+              {history.filter(connection => connection.status === "connected").map(connection => (
+                <button
+                  key={connection.id}
+                  type="button"
+                  className="mentor-mt5-secondary"
+                  onClick={async () => {
+                    try {
+                      const response = await fetch("/api/admin/mt5/disconnect", {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ id: connection.id }),
+                      });
+                      if (!response.ok) throw Error();
+                      setResult(null);
+                      setSourceRevision(v => v + 1);
+                      fetchHistory();
+                    } catch {
+                      setFormError("Disconnect could not be confirmed.");
+                    }
+                  }}
+                >
+                  Disconnect saved account {connection.mt5Login}
+                </button>
+              ))}
+            </div>
+          )}
 
           {historyLoading ? (
             <div className="flex justify-center py-8">
@@ -340,7 +391,7 @@ export default function Mt5Connections() {
                   initial={{ opacity: 0, x: -8 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.04 }}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-white/6 bg-white/2 hover:bg-white/4 transition-all duration-200"
+                  className="flex flex-wrap items-center gap-3 p-3 rounded-xl border border-white/6 bg-white/2 hover:bg-white/4 transition-all duration-200"
                 >
                   {/* Status dot */}
                   <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
@@ -349,7 +400,7 @@ export default function Mt5Connections() {
 
                   {/* Login + server */}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-sm text-white font-semibold">#{conn.mt5Login}</span>
                       <span className={`text-[10px] px-1.5 py-px rounded border font-semibold ${
                         conn.status === "connected"
