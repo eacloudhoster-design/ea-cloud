@@ -24,7 +24,7 @@ switch(input.action){
   if(!/^[a-f0-9]{64}$/.test(input.clientSessionHash)||!/^[a-f0-9]{64}$/.test(input.mentorSessionHash))throw Error('OWNER_SESSION_UNAVAILABLE');
   const clientSession=(await pool.query("SELECT s.*,a.password FROM browser_sessions s JOIN app_access a ON a.id=s.account_id WHERE s.token_hash=$1 AND s.kind='client' AND s.expires_at>now() AND s.absolute_expires_at>now()",[input.clientSessionHash])).rows[0];
   const mentorSession=(await pool.query("SELECT s.*,u.password,u.status,u.role FROM browser_sessions s JOIN users u ON u.id=s.account_id WHERE s.token_hash=$1 AND s.kind='portal' AND s.expires_at>now() AND s.absolute_expires_at>now()",[input.mentorSessionHash])).rows[0];
-  if(!clientSession||!mentorSession||[clientSession,mentorSession].some(s=>s.credential_hash!==createHash('sha256').update(s.password).digest('hex'))||mentorSession.status!=='approved'||mentorSession.role!=='mentor')throw Error('OWNER_SESSION_UNAVAILABLE');
+  if(!clientSession||!mentorSession||[clientSession,mentorSession].some(s=>s.credential_hash!==createHash('sha256').update(s.password).digest('hex'))||mentorSession.status!=='approved'||!['mentor','superadmin'].includes(mentorSession.role))throw Error('OWNER_SESSION_UNAVAILABLE');
   const [client]=await db.select().from(appAccessTable).where(eq(appAccessTable.id,clientSession.account_id)).limit(1);const access=await resolveAppSessionAccess(client);if('code' in access||access.mentorId!==mentorSession.account_id)throw Error('OWNER_ENTITLEMENT_UNAVAILABLE');
   const policy=validateCopyPolicy(input.policy);if(policy.enabled!==true)throw Error('MENTOR_ALLOCATION_REQUIRED');
   if(input.apply===true){

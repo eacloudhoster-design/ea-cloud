@@ -53,3 +53,8 @@ export async function markProvisioningBound(owner:Owner,login:string,server:stri
  if(process.env.MT5_SELF_SERVICE_PROVISIONING!=="1")return;
  await pool.query("WITH changed AS (UPDATE mt5_provisioning_requests SET state='connected',encrypted_password=NULL,updated_at=now() WHERE owner_kind=$1 AND owner_id=$2 AND ltrim(login,'0')=ltrim($3,'0') AND server=$4 AND state='awaiting_verification' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,'connected' FROM changed",[owner.kind,owner.id,login,server]);
 }
+/** Reuse a genuine owner's declared account type; never infer demo/live from server labels. */
+export async function matchingProvisioning(owner:Owner,login:string,server:string,broker:string){
+ const r=await pool.query("SELECT id,broker,login,server,account_role,account_mode,state,error_code,created_at,updated_at,expires_at FROM mt5_provisioning_requests WHERE owner_kind=$1 AND owner_id=$2 AND ltrim(login,'0')=ltrim($3,'0') AND server=$4 AND broker=$5 AND state IN ('queued','provisioning','awaiting_verification','connected','review_required') AND (state<>'queued' OR expires_at>now()) ORDER BY updated_at DESC LIMIT 1",[owner.kind,owner.id,login,server,broker]);
+ return r.rows[0]?publicProvisioning(r.rows[0]):null;
+}

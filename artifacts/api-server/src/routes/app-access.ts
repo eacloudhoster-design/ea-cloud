@@ -50,7 +50,7 @@ router.post("/superadmin/app-access/:id/approve", requireSuperAdmin, async (req:
       // 2. Idempotency guard — if a mentor is already linked (e.g. re-approval
       //    or a manual mapping), keep it rather than clobbering it.
       if (updated.mentorId) {
-        req.log.info({ event: "MENTOR_LINKED", clientId: updated.id, mentorId: updated.mentorId, licenseKey: updated.licenseKey, alreadyLinked: true }, "MENTOR_LINKED");
+        req.log.info({ event: "MENTOR_LINKED", clientId: updated.id, mentorId: updated.mentorId, alreadyLinked: true }, "MENTOR_LINKED");
         return updated;
       }
 
@@ -76,7 +76,7 @@ router.post("/superadmin/app-access/:id/approve", requireSuperAdmin, async (req:
       const [withMentor] = await tx.update(appAccessTable)
         .set({ mentorId: license.mentorId, licenseKey: license.key })
         .where(eq(appAccessTable.id, id)).returning();
-      req.log.info({ event: "MENTOR_LINKED", clientId: withMentor.id, mentorId: license.mentorId, licenseKey: license.key }, "MENTOR_LINKED");
+      req.log.info({ event: "MENTOR_LINKED", clientId: withMentor.id, mentorId: license.mentorId }, "MENTOR_LINKED");
       return withMentor;
     });
 

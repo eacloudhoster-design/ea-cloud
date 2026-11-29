@@ -128,7 +128,7 @@ test('mentor database routing to five isolated HTTP workers: mapping, replay, di
   const mapping=(await db.select().from(s.observerAllocationsTable)).find(row=>row.clientId===1&&row.sourceKey===api.sourceKey(1,'700','SyntheticMentor','200'));
   await db.update(s.observerAllocationsTable).set({accountLogin:'9999'}).where(eq(s.observerAllocationsTable.id,mapping.id));
   const blocked=await api.executeObserver(signal,receiver,settings,'synthetic-password',mapping.symbol,()=>.01,()=>assert.fail('Foreign account mapping reached dispatch'));
-  assert.equal(blocked.ok,false);assert.match(blocked.message,/Allocation account binding/);
+  assert.equal(blocked.ok,false);assert.match(blocked.message,/Allocation .*account binding/);
   await db.update(s.observerAllocationsTable).set({accountLogin:'1'}).where(eq(s.observerAllocationsTable.id,mapping.id));
   }
   const sorted=samples.toSorted((a,b)=>a-b);

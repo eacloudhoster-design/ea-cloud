@@ -33,7 +33,7 @@ export async function processNextProvisioning(port:DedicatedWorkerPort){
   if(row.owner_kind==="client"){
    const access=await resolveAppSessionAccess(clientAccess(owner));
    if("code" in access)throw Error("OWNERSHIP_VERIFICATION_REQUIRED");
-  }else if(owner.role!=="mentor" || !["active","approved"].includes(owner.status))throw Error("OWNERSHIP_VERIFICATION_REQUIRED");
+  }else if(!["mentor","superadmin"].includes(owner.role) || !["active","approved"].includes(owner.status))throw Error("OWNERSHIP_VERIFICATION_REQUIRED");
   const authorizationSnapshot=JSON.stringify([owner.id,owner.status,owner.role??null,owner.mentorId??owner.mentor_id??null]);
   if(row.account_mode==="live" && process.env.MT5_LIVE_READONLY_ACCOUNTS!=="1")throw Error("OWNERSHIP_VERIFICATION_REQUIRED");
   const password=decryptMT5Password(row.encrypted_password);

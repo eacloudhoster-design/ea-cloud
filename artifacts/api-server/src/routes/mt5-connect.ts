@@ -1,9 +1,11 @@
+import {selectedMentorAccount} from '../lib/mentor-source-account';
+import {linkOwnedAccount,selectOwnedAccount,disconnectOwnedAccount} from '../lib/mt5-account-inventory';
 import {markProvisioningBound} from "../lib/mt5-provisioning";
 import {encryptMT5Password,decryptMT5Password} from "../lib/mt5-crypto";
 import {requireAuth} from "../middlewares/auth";
 import { readBoundAccount } from "../lib/mt5-account-status";
 import { Router } from "express";
-import { db, mt5ConnectionsTable, usersTable,clientSettingsTable } from "@workspace/db";
+import { db, mt5ConnectionsTable, usersTable,clientSettingsTable,pool } from "@workspace/db";
 import { eq, desc, and,ne,sql } from "drizzle-orm";
 
 const router = Router();
@@ -29,7 +31,14 @@ router.post("/admin/mt5/connect", requireAuth, async (req: any, res) => {
       res.status(400).json({ error: "login must be a valid positive integer" }); return;
     }
 
-    if(typeof password!=="string" || password.length>1024 || typeof server!=="string" || server.length>256 || !Number.isSafeInteger(loginNum) || loginNum>2147483647){res.status(400).json({error:"Invalid credentials or login exceeds current connection schema"});return;}
+    if(typeof password!=="string" || password.length>1024 || typeof server!=="string" || server.length>256 || !Number.isSafeInteger(loginNum)){res.status(400).json({error:"Invalid account credentials"});return;}
+    if(loginNum>2147483647){
+      if(process.env.MT5_ACCOUNT_INVENTORY!=="1"){res.status(503).json({code:"ACCOUNT_MANAGEMENT_UNAVAILABLE",error:"Account inventory must be configured for this source login"});return;}
+      const linked=await linkOwnedAccount({kind:"mentor",id:mentor.id},{login:String(loginNum),server,password,...(req.body.broker?{broker:req.body.broker}:{})});
+      await selectOwnedAccount({kind:"mentor",id:mentor.id},linked.id);
+      await markProvisioningBound({kind:"mentor",id:mentor.id},String(loginNum),server);
+      res.setHeader("Cache-Control","no-store");res.json({status:"connected",id:linked.id,mt5Login:loginNum,server,balance:null,connectedAt:new Date().toISOString(),accountMode:linked.accountMode,executionEnabled:false});return;
+    }
     let account;
     try {account=await readBoundAccount(loginNum,server,password,{kind:"mentor",id:req.userId});}
     catch {res.status(422).json({error:"Provisioned demo mentor account verification unavailable",code:"MT5_BINDING_UNVERIFIED"});return;}
@@ -75,7 +84,8 @@ router.get("/admin/mt5/connections", requireAuth, async (req: any, res) => {
       .orderBy(desc(mt5ConnectionsTable.connectedAt))
       .limit(50);
 
-    res.json(rows);
+    const inventory=process.env.MT5_ACCOUNT_INVENTORY==="1"?(await pool.query("SELECT id,login,server,state,verified_at FROM mt5_account_inventory WHERE owner_kind='mentor' AND owner_id=$1 AND login::numeric>2147483647 ORDER BY verified_at DESC LIMIT 50",[mentor.id])).rows.map((r:any)=>({id:r.id,mt5Login:Number(r.login),mt5Server:r.server,balance:null,status:r.state==='linked'?'connected':'disconnected',connectedAt:r.verified_at})):[];
+    res.json([...rows,...inventory]);
   } catch (err) {
     req.log.error({ err }, "MT5GetConnections error");
     res.status(500).json({ error: "Internal server error" });
@@ -85,16 +95,20 @@ router.get("/admin/mt5/connections", requireAuth, async (req: any, res) => {
 router.get("/admin/mt5/status",requireAuth,async(req:any,res)=>{
  res.setHeader("Cache-Control","no-store");if(!["mentor","superadmin"].includes(req.userRole)){res.status(403).json({error:"Forbidden"});return;}
  try{
-  const [row]=await db.select().from(mt5ConnectionsTable).where(and(eq(mt5ConnectionsTable.mentorId,req.userId),eq(mt5ConnectionsTable.status,"connected"))).orderBy(desc(mt5ConnectionsTable.connectedAt)).limit(1);
-  if(!row?.encryptedMt5Password){res.json({connected:false,verified:false,code:"MENTOR_ACCOUNT_NOT_CONFIGURED"});return;}
-  const proof=await readBoundAccount(row.mt5Login,row.mt5Server,decryptMT5Password(row.encryptedMt5Password),{kind:"mentor",id:req.userId});
-  if(proof.role!=="mentor")throw Error();
+  const row=await selectedMentorAccount(req.userId);
+  if(!row?.encryptedPassword){res.json({connected:false,verified:false,code:"MENTOR_ACCOUNT_NOT_CONFIGURED"});return;}
+  const proof=await readBoundAccount(row.login,row.server,decryptMT5Password(row.encryptedPassword),{kind:"mentor",id:req.userId});
+  if(proof.role!=="mentor"||(row.broker&&row.broker!==proof.broker)||(row.accountMode&&row.accountMode!==proof.account_mode))throw Error();
   res.json({connected:true,verified:true,login:proof.login,server:proof.server,broker:proof.broker,accountMode:proof.account_mode,executionEnabled:false,workerExecutionEnabled:proof.execution_enabled,readOnly:proof.read_only,observedAt:new Date().toISOString()});
  }catch{res.status(503).json({connected:false,verified:false,code:"MENTOR_VERIFICATION_UNAVAILABLE"});}
 });
 router.post("/admin/mt5/disconnect",requireAuth,async(req:any,res)=>{
  res.setHeader("Cache-Control","no-store");if(!["mentor","superadmin"].includes(req.userRole)){res.status(403).json({error:"Forbidden"});return;}
- const id=req.body?.id;if(!Number.isSafeInteger(id)||id<=0){res.status(422).json({error:"Choose an owned connection"});return;}
+ const id=req.body?.id;
+ if(typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id)){
+  try{const result=await disconnectOwnedAccount({kind:'mentor',id:req.userId},id);res.json({...result,existingPositionsUnchanged:true});}catch{res.status(404).json({error:'Owned connection not found'});}return;
+ }
+ if(!Number.isSafeInteger(id)||id<=0){res.status(422).json({error:"Choose an owned connection"});return;}
  try{
   const disconnected=await db.transaction(async tx=>{
    const [row]=await tx.select().from(mt5ConnectionsTable).where(and(eq(mt5ConnectionsTable.id,id),eq(mt5ConnectionsTable.mentorId,req.userId))).limit(1).for("update");if(!row)return false;

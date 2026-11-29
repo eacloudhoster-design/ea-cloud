@@ -1,7 +1,6 @@
 import {botSessionQueueEnabled,botSessionStatus,queueBotSession,botSessionActivation,freshBotSession} from "../lib/bot-session-queue";
-import {createDedicatedWorkerPort} from "../lib/mt5-provisioning-port";
 import {botActivationBlock} from "../lib/bot-activation";
-import {markProvisioningBound,queueProvisioning,provisioningBrokers} from "../lib/mt5-provisioning";
+import {markProvisioningBound,queueProvisioning,provisioningBrokers,matchingProvisioning} from "../lib/mt5-provisioning";
 import { randomUUID } from "node:crypto";
 import {queueBotPush, queueSymbolPush} from "../lib/web-push";
 import { Router } from "express";
@@ -302,13 +301,18 @@ router.post(["/app/mt5-connect","/client/mt5/connect"], requireAppSession, async
         if(typeof broker!=="string" || !provisioningBrokers.includes(broker)){
           res.status(422).json({code:"UNSUPPORTED_ACCOUNT_CONFIGURATION",connected:false,error:"This broker needs an approved private terminal profile before assignment"});return;
         }
-        if(process.env.MT5_SELF_SERVICE_PROVISIONING!=="1" || process.env.MT5_PROVISIONING_CONSUMER!=="1"){
+        if(process.env.MT5_SELF_SERVICE_PROVISIONING!=="1"){
           res.status(503).json({code:"PROVISIONING_NOT_CONFIGURED",error:"Account provisioning is not available",connected:false});return;
         }
         // The legacy host contract requires a known mode before creating a terminal.
         // Never guess demo/live from broker/server labels or present acceptance as authentication.
-        if(body.accountMode===undefined){req.log.warn({code:"ACCOUNT_MODE_DISCOVERY_REQUIRES_TERMINAL"},"Automatic connection requires an assigned terminal");res.status(503).json({connected:false,code:"PROVISIONING_NOT_CONFIGURED"});return;}
-        try{createDedicatedWorkerPort();}catch{req.log.warn({code:"PRIVATE_PROVISIONER_NOT_CONFIGURED"},"Account assignment transport configuration missing");res.status(503).json({connected:false,code:"PROVISIONING_NOT_CONFIGURED"});return;}
+        if(body.accountMode===undefined){
+          const existing=await matchingProvisioning({kind:"client",id:req.clientId},submittedLogin,server,broker);
+          if(existing){res.status(202).json({connected:false,status:"provisioning",executionEnabled:false,provisioning:existing});return;}
+          res.status(422).json({connected:false,code:"ACCOUNT_MODE_REQUIRED",error:"Declare the demo or live account type through authenticated enrollment before connecting."});return;
+        }
+        // Submit an authenticated intent; the existing VPS consumer owns private provisioning.
+        // A hosted API must not require the VPS loopback transport or a local consumer.
         try{
           const provisioning=await queueProvisioning({requestKey:body.requestKey,broker,login:submittedLogin,server,password,accountRole:"follower",accountMode:body.accountMode,ownershipConfirmed:true},{kind:"client",id:req.clientId});
           res.status(202).json({connected:false,status:"provisioning",executionEnabled:false,provisioning});

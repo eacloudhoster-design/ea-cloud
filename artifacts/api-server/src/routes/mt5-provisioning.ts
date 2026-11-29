@@ -7,7 +7,7 @@ const router=Router();
 for(const [path,auth,kind] of [["/app/mt5-provisioning/requests",requireAppSession,"client"],["/admin/mt5-provisioning/requests",requireAuth,"mentor"]] as const){
  const gate=(req:any,res:any,next:any)=>{
   res.setHeader("Cache-Control","no-store");
-  if(kind==="mentor" && req.userRole!=="mentor"){res.status(403).json({code:"ACCOUNT_ROLE_NOT_AUTHORIZED"});return;}
+  if(kind==="mentor" && !["mentor","superadmin"].includes(req.userRole)){res.status(403).json({code:"ACCOUNT_ROLE_NOT_AUTHORIZED"});return;}
   if(!["GET","HEAD"].includes(req.method)&&!trustedBrowserOrigin(req)){res.status(403).json({code:"SESSION_ORIGIN_DENIED"});return;}
   if(process.env.MT5_SELF_SERVICE_PROVISIONING!=="1"){res.status(503).json({code:"PROVISIONING_NOT_CONFIGURED",executionEnabled:false});return;}
   next();
