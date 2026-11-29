@@ -8,7 +8,7 @@ export function validateProvisioning(body:any,owner:Owner){
  if(!body || typeof body!=="object" || Array.isArray(body) || Object.keys(body).some(k=>!["requestKey","broker","login","server","password","accountRole","accountMode","ownershipConfirmed"].includes(k)))throw Error("INVALID_PROVISIONING_REQUEST");
  const role=owner.kind==="client"?"follower":"master";
  if(body.ownershipConfirmed!==true)throw Error("OWNERSHIP_CONFIRMATION_REQUIRED");
- if(body.accountRole!==role || (!["demo","live"].includes(body.accountMode) || (body.accountMode==="live" && process.env.MT5_LIVE_READONLY_ACCOUNTS!=="1")))throw Error("ACCOUNT_ROLE_NOT_AUTHORIZED");
+ if(body.accountRole!==role || (!["demo","live","auto"].includes(body.accountMode) || (body.accountMode==="live" && process.env.MT5_LIVE_READONLY_ACCOUNTS!=="1")))throw Error("ACCOUNT_ROLE_NOT_AUTHORIZED");
  if(!Number.isSafeInteger(owner.id)||owner.id<=0 || (typeof body.requestKey!=="string" || !uuidPattern.test(body.requestKey)) || !provisioningBrokers.includes(body.broker) || typeof body.login!=="string" || !/^\d+$/.test(body.login) || Number(body.login)<=0 || body.login.length>32 || !Number.isSafeInteger(Number(body.login)) || typeof body.server!=="string" || !body.server.trim() || body.server!==body.server.trim() || body.server.length>256 || /[\x00-\x1f\x7f]/.test(body.server) || typeof body.password!=="string" || !body.password || body.password.length>1024)throw Error("INVALID_PROVISIONING_REQUEST");
  return {requestKey:body.requestKey,broker:body.broker,login:body.login,server:body.server,password:body.password,accountRole:role,accountMode:body.accountMode};
 }
@@ -57,4 +57,12 @@ export async function markProvisioningBound(owner:Owner,login:string,server:stri
 export async function matchingProvisioning(owner:Owner,login:string,server:string,broker:string){
  const r=await pool.query("SELECT id,broker,login,server,account_role,account_mode,state,error_code,created_at,updated_at,expires_at FROM mt5_provisioning_requests WHERE owner_kind=$1 AND owner_id=$2 AND ltrim(login,'0')=ltrim($3,'0') AND server=$4 AND broker=$5 AND state IN ('queued','provisioning','awaiting_verification','connected','review_required') AND (state<>'queued' OR expires_at>now()) ORDER BY updated_at DESC LIMIT 1",[owner.kind,owner.id,login,server,broker]);
  return r.rows[0]?publicProvisioning(r.rows[0]):null;
+}
+
+/** Single Connect submits the authenticated account owner, never a mentor-supplied client ID. */
+export async function ensureConnectionRequest(owner:Owner,body:{login:string;server:string;password:string;broker:string;accountMode?:string}){
+ if(process.env.MT5_SELF_SERVICE_PROVISIONING!=="1")throw Error("PROVISIONING_NOT_CONFIGURED");
+ const existing=await matchingProvisioning(owner,body.login,body.server,body.broker);if(existing)return existing;
+ try{return await queueProvisioning({requestKey:randomUUID(),...body,accountMode:body.accountMode??"auto",accountRole:owner.kind==='mentor'?'master':'follower',ownershipConfirmed:true},owner);}
+ catch(e){if(e instanceof Error&&e.message==='PROVISIONING_ALREADY_PENDING'){const existing=await matchingProvisioning(owner,body.login,body.server,body.broker);if(existing)return existing;}throw e;}
 }

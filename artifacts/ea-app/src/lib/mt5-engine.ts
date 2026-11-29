@@ -4,7 +4,7 @@ export async function connectMt5Account(input:{login:string;server:string;passwo
  const data=await requestJson("/api/app/mt5-connect",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify(input),signal},25000);
  if(data?.status==="provisioning"){
   const job=data.provisioning;
-  if(data.connected!==false || data.executionEnabled!==false || !job || !/^[0-9a-f-]{36}$/i.test(job.id) || job.login!==input.login || job.server!==input.server || job.broker!==input.broker || job.accountRole!=="follower" || (!["demo","live"].includes(job.accountMode)||(input.accountMode!==undefined&&job.accountMode!==input.accountMode)) || job.connected!==false || job.executionEnabled!==false)throw Error("Account assignment request was not confirmed");
+  if(data.connected!==false || data.executionEnabled!==false || !job || !/^[0-9a-f-]{36}$/i.test(job.id) || job.login!==input.login || job.server!==input.server || job.broker!==input.broker || job.accountRole!=="follower" || (!["demo","live","auto"].includes(job.accountMode)||(input.accountMode!==undefined&&job.accountMode!=='auto'&&job.accountMode!==input.accountMode)) || job.connected!==false || job.executionEnabled!==false)throw Error("Account assignment request was not confirmed");
   return data;
  }
  if(!["demo","live"].includes(data?.accountMode))throw Error("Authenticated account type unavailable");
@@ -33,7 +33,7 @@ export async function readMt5Provisioning(token:string,signal?:AbortSignal){
 export async function readAccountRequests(token:string,signal?:AbortSignal){
  const data=await requestJson("/api/app/mt5-provisioning/requests",{headers:{Authorization:`Bearer ${token}`},signal},20000);
  if(!Array.isArray(data?.requests))throw Error("Account connection status unavailable");
- if(data.requests.some((job:any)=>!job || !/^[0-9a-f-]{36}$/i.test(job.id) || !/^\d+$/.test(job.login) || Number(job.login)<=0 || typeof job.server!=="string" || typeof job.broker!=="string" || job.accountRole!=="follower" || !["demo","live"].includes(job.accountMode) || job.executionEnabled!==false || job.connected!==false))throw Error("Account connection status invalid");
+ if(data.requests.some((job:any)=>!job || !/^[0-9a-f-]{36}$/i.test(job.id) || !/^\d+$/.test(job.login) || Number(job.login)<=0 || typeof job.server!=="string" || typeof job.broker!=="string" || job.accountRole!=="follower" || !["demo","live","auto"].includes(job.accountMode) || job.executionEnabled!==false || job.connected!==false))throw Error("Account connection status invalid");
  return data.requests;
 }
 export async function readAccountAssignment(id:string,token:string,signal:AbortSignal){

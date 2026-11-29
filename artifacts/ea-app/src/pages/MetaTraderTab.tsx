@@ -22,7 +22,7 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
   const [server, setServer] = useState("");
   const [selectedBroker,setSelectedBroker]=useState("");
   const [customBroker,setCustomBroker]=useState("");
-  const [assignment,setAssignment]=useState<{id:string;login:string;server:string;broker:string;accountMode:"demo"|"live";state?:string}|null>(null);
+  const [assignment,setAssignment]=useState<{id:string;login:string;server:string;broker:string;accountMode:"demo"|"live"|"auto";state?:string}|null>(null);
   const requestKey=useRef<string|null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [state, setState] = useState<ConnectionState>("idle");
@@ -110,11 +110,11 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
       try{
         const job=await readAccountAssignment(assignment!.id,clientToken!,abort.signal);
         if(abort.signal.aborted)return;
-        if(job.login!==assignment!.login || job.server!==assignment!.server || job.broker!==assignment!.broker || job.accountMode!==assignment!.accountMode)throw Error("Assignment identity mismatch");
+        if(job.login!==assignment!.login || job.server!==assignment!.server || job.broker!==assignment!.broker || (assignment!.accountMode!=='auto'&&job.accountMode!==assignment!.accountMode))throw Error("Assignment identity mismatch");
         if(job.state==="connected"){
           const status=await readEngineStatus(clientToken!,abort.signal);
           if(abort.signal.aborted)return;
-          if(status.connection?.verified!==true || String(status.account?.login)!==assignment!.login || status.account?.server!==assignment!.server || status.account?.broker!==assignment!.broker || status.connection?.mode!==assignment!.accountMode)throw Error("Fresh account status unavailable");
+          if(status.connection?.verified!==true || String(status.account?.login)!==assignment!.login || status.account?.server!==assignment!.server || status.account?.broker!==assignment!.broker || status.connection?.mode!==job.accountMode)throw Error("Fresh account status unavailable");
           setEngine(status);setSaved({login:assignment!.login,server:assignment!.server});setState("verified");setAssignment(null);requestKey.current=null;return;
         }
         if(!["queued","provisioning"].includes(job.state)){

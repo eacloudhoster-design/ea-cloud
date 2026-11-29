@@ -12,7 +12,7 @@ const navItems = [
   { href: "/admin/profile", icon: User, label: "Profile" },
   { href: "/admin/licenses", icon: KeyRound, label: "Licenses" },
   { href: "/admin/clients", icon: Users, label: "Clients" },
-  { href: "/admin/mt5-connections", icon: Cable, label: "MT5 Connections" },
+  { href: "/admin/mt5-connections", icon: Cable, label: "Master Account" },
   { href: "/admin/settings", icon: Settings, label: "Settings" },
 ];
 

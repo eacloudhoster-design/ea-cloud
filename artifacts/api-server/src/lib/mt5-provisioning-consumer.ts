@@ -8,7 +8,7 @@ import {decryptMT5Password} from "./mt5-crypto";
 import {readBoundAccount} from "./mt5-account-status";
 export interface DedicatedWorkerPort {
  stopRetain?(requestId:string):Promise<void>;
- provisionDedicatedWorker(input:{requestId:string;ownerKind:"client"|"mentor";ownerId:number;broker:string;login:string;server:string;password:string;role:"client"|"mentor";accountMode:"demo"|"live";executionEnabled:false;signal:AbortSignal}):Promise<void>;
+ provisionDedicatedWorker(input:{requestId:string;ownerKind:"client"|"mentor";ownerId:number;broker:string;login:string;server:string;password:string;role:"client"|"mentor";accountMode:"demo"|"live"|"auto";executionEnabled:false;signal:AbortSignal}):Promise<void>;
 }
 // Raw pg rows use snake_case; the shared licence resolver consumes app DTO names.
 const clientAccess=(row:any)=>({status:row.status,email:row.email,mentorId:row.mentor_id??row.mentorId??null,licenseKey:row.license_key??row.licenseKey??null});
@@ -46,7 +46,13 @@ export async function processNextProvisioning(port:DedicatedWorkerPort){
     const current=currentResult.rows[0];
     if(!current || authorizationSnapshot!==JSON.stringify([current.id,current.status,current.role??null,current.mentorId??current.mentor_id??null]))throw Error("OWNERSHIP_VERIFICATION_REQUIRED");
     if(row.owner_kind==="client" && "code" in await resolveAppSessionAccess(clientAccess(current)))throw Error("OWNERSHIP_VERIFICATION_REQUIRED");
-    if(controller.signal.aborted || proof.account_mode!==(row.account_mode??"demo") || proof.broker!==row.broker || proof.role!==(row.account_role==="master"?"mentor":"client") || proof.execution_enabled!==false || proof.read_only!==true)throw Error("PROVISIONING_OUTCOME_UNCERTAIN");
+    if(controller.signal.aborted || (row.account_mode!=="auto" && proof.account_mode!==(row.account_mode??"demo")) || proof.broker!==row.broker || proof.role!==(row.account_role==="master"?"mentor":"client") || proof.execution_enabled!==false || proof.read_only!==true)throw Error("PROVISIONING_OUTCOME_UNCERTAIN");
+    if(proof.account_mode==='live' && process.env.MT5_LIVE_READONLY_ACCOUNTS!=='1')throw Error('OWNERSHIP_VERIFICATION_REQUIRED');
+    await pool.query("UPDATE mt5_provisioning_requests SET account_mode=$2 WHERE id=$1 AND state='provisioning'",[row.id,proof.account_mode]);
+    if(row.owner_kind==='mentor'){
+      const {linkOwnedAccount,selectOwnedAccount}=await import('./mt5-account-inventory');
+      const owner={kind:'mentor' as const,id:row.owner_id};const linked=await linkOwnedAccount(owner,{login:row.login,server:row.server,password,broker:row.broker});await selectOwnedAccount(owner,linked.id);
+    }
     if(row.owner_kind==="client"){
       await bindClientAccount(row.owner_id,{login:row.login,server:row.server,broker:row.broker},row.encrypted_password,{pauseCopying:true,signal:controller.signal});
     }
@@ -55,7 +61,7 @@ export async function processNextProvisioning(port:DedicatedWorkerPort){
    new Promise<never>((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error("PROVISIONING_OUTCOME_UNCERTAIN"));},420000);})
   ]);
   // Only fresh read-only proof + authorized profile binding can finish client onboarding.
-  const state=row.owner_kind==="client"?"connected":"awaiting_verification";
+  const state="connected";
   await pool.query("WITH changed AS (UPDATE mt5_provisioning_requests SET state=$2,encrypted_password=NULL,updated_at=now() WHERE id=$1 AND state='provisioning' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,$2 FROM changed",[row.id,state]);
   return {processed:true,state,executionEnabled:false};
  }catch{

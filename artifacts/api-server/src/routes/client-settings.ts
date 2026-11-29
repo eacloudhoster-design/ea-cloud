@@ -1,6 +1,6 @@
 import {botSessionQueueEnabled,botSessionStatus,queueBotSession,botSessionActivation,freshBotSession} from "../lib/bot-session-queue";
 import {botActivationBlock} from "../lib/bot-activation";
-import {markProvisioningBound,queueProvisioning,provisioningBrokers,matchingProvisioning} from "../lib/mt5-provisioning";
+import {ensureConnectionRequest,markProvisioningBound,queueProvisioning,provisioningBrokers,matchingProvisioning} from "../lib/mt5-provisioning";
 import { randomUUID } from "node:crypto";
 import {queueBotPush, queueSymbolPush} from "../lib/web-push";
 import { Router } from "express";
@@ -304,17 +304,10 @@ router.post(["/app/mt5-connect","/client/mt5/connect"], requireAppSession, async
         if(process.env.MT5_SELF_SERVICE_PROVISIONING!=="1"){
           res.status(503).json({code:"PROVISIONING_NOT_CONFIGURED",error:"Account provisioning is not available",connected:false});return;
         }
-        // The legacy host contract requires a known mode before creating a terminal.
-        // Never guess demo/live from broker/server labels or present acceptance as authentication.
-        if(body.accountMode===undefined){
-          const existing=await matchingProvisioning({kind:"client",id:req.clientId},submittedLogin,server,broker);
-          if(existing){res.status(202).json({connected:false,status:"provisioning",executionEnabled:false,provisioning:existing});return;}
-          res.status(422).json({connected:false,code:"ACCOUNT_MODE_REQUIRED",error:"Declare the demo or live account type through authenticated enrollment before connecting."});return;
-        }
         // Submit an authenticated intent; the existing VPS consumer owns private provisioning.
         // A hosted API must not require the VPS loopback transport or a local consumer.
         try{
-          const provisioning=await queueProvisioning({requestKey:body.requestKey,broker,login:submittedLogin,server,password,accountRole:"follower",accountMode:body.accountMode,ownershipConfirmed:true},{kind:"client",id:req.clientId});
+          const provisioning=await ensureConnectionRequest({kind:"client",id:req.clientId},{broker,login:submittedLogin,server,password,accountMode:body.accountMode as string|undefined});
           res.status(202).json({connected:false,status:"provisioning",executionEnabled:false,provisioning});
         }catch(queueError){
           const code=queueError instanceof Error?queueError.message:"";
@@ -379,8 +372,8 @@ router.get("/app/mt5-health", requireAppSession, async (req: any, res) => {
 router.get("/app/mt5-provisioning",requireAppSession,async(req:any,res)=>{
  res.setHeader("Cache-Control","no-store");
  res.json({brokers:["deriv","exness","justmarkets","xm","rcg"],accountMode:"demo",accountModes:process.env.MT5_LIVE_READONLY_ACCOUNTS==="1"?["demo","live"]:["demo"],multiAccountManagement:process.env.MT5_ACCOUNT_INVENTORY==="1",
-  connectionMode:"provisioned-account-only",selfServiceProvisioning:false,requestSubmissionAvailable:process.env.MT5_SELF_SERVICE_PROVISIONING==="1",accountAssignmentAvailable:process.env.MT5_SELF_SERVICE_PROVISIONING==="1"&&process.env.MT5_PROVISIONING_CONSUMER==="1",executionEnabled:false,
-  requirements:["Dedicated operator-provisioned account worker","Verified account ownership and role","Private authenticated API-to-engine transport"],
+  connectionMode:"provisioned-account-only",selfServiceProvisioning:false,requestSubmissionAvailable:process.env.MT5_SELF_SERVICE_PROVISIONING==="1",accountAssignmentAvailable:process.env.MT5_SELF_SERVICE_PROVISIONING==="1",executionEnabled:false,
+  requirements:["Account-owned terminal provisioned automatically after Connect","Verified account ownership and role","Private authenticated API-to-engine transport"],
   credentialsStored:"encrypted-after-broker-verification",passwordReturned:false});
 });
 
