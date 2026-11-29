@@ -4,7 +4,7 @@ import { and, eq, desc } from "drizzle-orm";
 import { decryptMT5Password } from "./mt5-crypto";
 import { readBoundAccount, accountBindingFailure } from "./mt5-account-status";
 /** Read-only account-owned status. Stored connected=true is never live evidence. */
-export async function clientEngineStatus(clientId: number, probe = false, mentorId?:number) {
+export async function clientEngineStatus(clientId: number, probe = false, mentorId?:number, includeAccountFinancials = false) {
   const [settings] = await db.select().from(clientSettingsTable).where(eq(clientSettingsTable.clientId, clientId)).limit(1);
   const recent = await db.select({id:tradeExecutionsTable.id,signalId:tradeExecutionsTable.signalId,status:tradeExecutionsTable.status,
     symbol:tradeExecutionsTable.symbol,kind:tradeExecutionsTable.signalKind,ticket:tradeExecutionsTable.ticket,
@@ -26,7 +26,7 @@ export async function clientEngineStatus(clientId: number, probe = false, mentor
   const allocationApproved=!!(settings && policy?.enabled===true && effectiveCopySettings(settings,policy));
   const copyingRequested=settings?.copyingEnabled === true;
   return { clientId,observedAt:new Date().toISOString(),account:settings?.mt5Login ? {login:settings.mt5Login,server:settings.mt5Server,broker:settings.mt5Broker,storedConnected:settings.mt5Connected}:null,
-    connection:{code,verified:live!==null,...(live?{mode:live.account_mode,readOnly:live.read_only,positions:live.open_positions,pendingOrders:live.pending_orders,currency:live.currency}: {})},
+    connection:{code,verified:live!==null,...(live?{mode:live.account_mode,readOnly:live.read_only,positions:live.open_positions,pendingOrders:live.pending_orders,currency:live.currency,...(includeAccountFinancials?{broker:live.broker,balance:live.balance,profit:live.profit,leverage:live.leverage}:{})}: {})},
     copier:{requested:copyingRequested,state:!copyingRequested?"paused":!live?(code==="ACCOUNT_DISCONNECTED"?"disconnected":"unverified"):live.read_only?"read_only":live.journal_holds!==null && live.journal_holds>0?"review_required":!settings?.mt5Connected || live.emergency_stop_active || !live.execution_enabled?"blocked":!allocationApproved?"allocation_blocked":"worker_permitted",
       mentorAllocationApproved:allocationApproved,executionPermitted:!!(allocationApproved && copyingRequested && settings?.mt5Connected && live?.execution_enabled && !live.read_only && live.emergency_stop_active===false && live.journal_holds===0),unresolvedJournalHolds:live?.journal_holds ?? null,emergencyStopActive:live?.emergency_stop_active ?? null,
       workerExecutionPermitted:!!(live?.execution_enabled && !live.read_only && live.emergency_stop_active===false && live.journal_holds===0),endToEndAcceptanceVerified:false},

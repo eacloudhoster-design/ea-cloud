@@ -8,7 +8,7 @@ import { clientEngineStatus } from "../lib/engine-status";
 const router=Router();
 router.get("/app/engine/status",requireAppSession,async(req:any,res)=>{
   res.setHeader("Cache-Control","no-store");
-  try {res.json(await clientEngineStatus(req.clientId,true));}
+  try {res.json(await clientEngineStatus(req.clientId,true,undefined,true));}
   catch {res.status(503).json({error:"Engine status temporarily unavailable",code:"ENGINE_STATUS_UNAVAILABLE"});}
 });
 router.get("/admin/engine/clients",requireAuth,async(req:any,res)=>{

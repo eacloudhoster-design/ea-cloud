@@ -4,7 +4,7 @@ export interface BoundAccountStatus {
   login: number; server: string; broker: string; role: "client" | "mentor";
   execution_enabled: boolean; emergency_stop_active: boolean | null; journal_bound: boolean; read_only:boolean;
   owner?:{kind:"client"|"mentor";id:number};
-  currency: string | null; balance: number | null; equity: number | null;
+  currency: string | null; balance: number | null; equity: number | null; profit: number | null; leverage: number | null;
   open_positions: number; pending_orders: number; journal_holds:number | null;
 }
 const bindingErrors:Record<string,string>={
@@ -69,7 +69,8 @@ export async function readBoundAccount(login: string | number, server: string, p
   return { success:true, connected:true, simulation:false, account_mode:data.account_mode,login:data.login,server:data.server,broker:data.broker,role:data.role,
     execution_enabled:data.execution_enabled, emergency_stop_active:data.emergency_stop_active,journal_bound:data.journal_bound,read_only:readonly,
     ...(owner?{owner}:{}),currency:typeof data.currency === "string" && /^[A-Z]{3}$/.test(data.currency) ? data.currency : null,
-    balance:cash(data.balance),equity:cash(data.equity),open_positions:data.open_positions,pending_orders:data.pending_orders,journal_holds:data.journal_holds };
+    balance:cash(data.balance),equity:cash(data.equity),profit:cash(data.profit),
+    leverage:Number.isSafeInteger(data.leverage)&&data.leverage>0?data.leverage:null,open_positions:data.open_positions,pending_orders:data.pending_orders,journal_holds:data.journal_holds };
 }
 
 export interface BrokerSnapshot {

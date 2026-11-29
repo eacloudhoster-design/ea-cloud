@@ -23,7 +23,7 @@ def probe(mt5, config, password, timeout=15000):
             report['error']='Demo identity, path or connection verification failed';return report
         if report['automated_trading_enabled']:
             report['error']='Read-only acceptance requires automated trading disabled';return report
-        report['account']={'login':account.login,'server':account.server,'mode':config['account_mode'],'currency':account.currency,'balance':account.balance,'equity':account.equity}
+        report['account']={'login':account.login,'server':account.server,'mode':config['account_mode'],'currency':account.currency,'balance':account.balance,'equity':account.equity,'profit':getattr(account,'profit',None),'leverage':getattr(account,'leverage',None)}
         positions=mt5.positions_get();orders=mt5.orders_get()
         report.update(positions_read_verified=positions is not None,orders_read_verified=orders is not None,
                       open_positions=None if positions is None else len(positions),pending_orders=None if orders is None else len(orders))
