@@ -8,6 +8,13 @@ const id=input.id,owner=input.ownerId;
 const validOwner=()=>{if(!Number.isSafeInteger(owner)||owner<=0)throw Error('INVALID_HOST_COMMAND');};
 let result:any;
 switch(input.action){
+ case 'inspect-readonly-enrollment':{
+  const {inspectReadonlyEnrollment}=await import('./reconcile-readonly-enrollment');const r=await inspectReadonlyEnrollment(input.requestId);
+  result={requestId:r.id,ownerKind:r.owner_kind,ownerId:r.owner_id,login:r.login,server:r.server,broker:r.broker,accountMode:r.account_mode,executionEnabled:false};break;
+ }
+ case 'finalize-readonly-enrollment':{
+  const {finalizeReadonlyEnrollment}=await import('./reconcile-readonly-enrollment');result=await finalizeReadonlyEnrollment(input.requestId,input.password);break;
+ }
  case 'provision-once':{
   const {expireQueuedProvisioning,processNextProvisioning,recoverAbandonedProvisioning}=await import('./mt5-provisioning-consumer');const {createDedicatedWorkerPort}=await import('./mt5-provisioning-port');
   const port=createDedicatedWorkerPort();await expireQueuedProvisioning();await recoverAbandonedProvisioning(port);result=await processNextProvisioning(port);break;
