@@ -1,6 +1,7 @@
 /** Dormant VPS queue consumer. Only an explicit bounded operator permit can boot it. */
 import {readFileSync,lstatSync} from 'node:fs';
 import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
 const directory=process.env.CREDENTIALS_DIRECTORY;
 if(!directory||process.env.NODE_TLS_REJECT_UNAUTHORIZED==='0')throw Error('PRIVATE_COPY_CREDENTIALS_REQUIRED');
 const read=(name:string)=>readFileSync(join(directory,name),'utf8');
@@ -29,3 +30,5 @@ async function end(){if(ending)return;ending=true;clearInterval(timer);stopWorke
 process.on('SIGTERM',()=>void end());process.on('SIGINT',()=>void end());
 await reconcileOnStartup(logger);gate();startWorker(logger);
 timer=setInterval(()=>{try{gate()}catch{void end()}},500);
+// systemctl Start must wait for verified DB access and consumer reconciliation.
+if(process.env.NOTIFY_SOCKET)execFileSync('/usr/bin/systemd-notify',['--ready','--status=Authorized copier initialized'],{stdio:'ignore',timeout:5000});

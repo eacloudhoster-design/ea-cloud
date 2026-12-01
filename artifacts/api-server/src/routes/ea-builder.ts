@@ -367,6 +367,19 @@ router.post(
     }
   },
 );
+router.post("/admin/ea-builder/robots/:id/disable-copy", requireAuth, approved, async (req: AuthRequest, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const rows = await db.transaction(async (tx) => {
+      await lockMentor(tx, req.userId!);
+      return tx.update(robotBuildsTable).set({copyEnabled:false})
+        .where(and(eq(robotBuildsTable.id,String(req.params.id)),eq(robotBuildsTable.mentorId,req.userId!)))
+        .returning({id:robotBuildsTable.id});
+    });
+    if (!rows.length) { res.status(404).json({error:"Robot not found."}); return; }
+    res.json({enabled:false});
+  } catch(error) { failure(req,res,error); }
+});
 async function capture(req: any, res: any, event: boolean) {
   res.setHeader("Cache-Control", "no-store");
   const token = req.headers["x-ea-robot-token"];
