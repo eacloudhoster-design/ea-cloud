@@ -44,7 +44,7 @@ async function configuration() {
   }
   return { url, token, assignments };
 }
-async function verifyGateway({url, token, assignments}: Awaited<ReturnType<typeof configuration>>, input?:{login:string;server:string;password:string}, pending=false) {
+async function verifyGateway({url, token, assignments}: Awaited<ReturnType<typeof configuration>>, input?:{login:string;server:string;password:string}, pending=false, demoOnly=false) {
   const r = await fetch(new URL(input?"/observer/account-capabilities":"/observer/capabilities", url), {
     ...(input?{method:"POST",body:JSON.stringify({...input,login:Number(input.login)})}:{}),
     redirect: "error",
@@ -59,14 +59,14 @@ async function verifyGateway({url, token, assignments}: Awaited<ReturnType<typeo
     !expected.every((assigned: any) => c.assignments.filter((row: any) => row && row.login === assigned.login && row.server === assigned.server && row.broker === assigned.broker && row.role === "client").length === 1) ||
     c.version !== 2 ||
     c.persistentJournal !== true ||
-    c.absoluteTargets !== true || c.simulation !== false || !["demo","live",...(input?[]:["mixed"])].includes(c.account_mode) || (pending && c.pendingOrders!==true) || c.execution_enabled !== true || c.emergency_stop_active !== false || c.journal_holds !== 0
+    c.absoluteTargets !== true || c.simulation !== false || !["demo","live",...(input?[]:["mixed"])].includes(c.account_mode) || (pending && c.pendingOrders!==true) || (demoOnly && c.account_mode!=="demo") || c.execution_enabled !== true || c.emergency_stop_active !== false || c.journal_holds !== 0
   )
     throw Error(
       "Upgrade and verify the observer VPS journal before enabling copying.",
     );
   return true;
 }
-export async function observerCapabilities(mentorId?:number) {
+export async function observerCapabilities(mentorId?:number, demoOnly=false) {
   if(nonTradingRelease())throw Error("Financial execution is disabled in this release");
   if(process.env.EA_OBSERVER_READINESS_SOURCE==='controller'){
     if(process.env.EA_SIGNAL_WORKER_MODE!=='external'||process.env.EA_BOT_SESSION_CONTROL!=='queue'||!Number.isSafeInteger(mentorId)||(mentorId??0)<1)throw Error('Authenticated controller readiness required');
@@ -79,10 +79,10 @@ export async function observerCapabilities(mentorId?:number) {
   const config=await configuration(),sessions=await receivingSessions();
   const {pool}=await import('@workspace/db');const {decryptMT5Password}=await import('./mt5-crypto');
   const rows=(await pool.query("SELECT i.login,i.server,i.broker,i.account_mode,i.owner_id,i.encrypted_password FROM mt5_account_inventory i JOIN app_access a ON a.id=i.owner_id WHERE i.owner_kind='client' AND i.account_role='client' AND i.state='linked' AND a.mentor_id=$1 AND a.status='approved'",[mentorId])).rows;
-  const queue=rows.filter((r:any)=>sessions.some(v=>v.owner_id===r.owner_id&&String(v.login)===r.login&&v.server===r.server&&v.broker===r.broker&&v.mode===r.account_mode));
+  const queue=rows.filter((r:any)=>(!demoOnly||r.account_mode==="demo")&&sessions.some(v=>v.owner_id===r.owner_id&&String(v.login)===r.login&&v.server===r.server&&v.broker===r.broker&&v.mode===r.account_mode));
   if(!queue.length)throw Error('No owned receiving execution session for this mentor');
   let found=false;const deadline=Date.now()+10000;
-  const probe=async()=>{while(!found&&queue.length&&Date.now()<deadline){const row=queue.shift();try{await verifyGateway(config,{login:row.login,server:row.server,password:decryptMT5Password(row.encrypted_password)});found=true;return true;}catch{}}throw Error('No ready owned receiving session');};
+  const probe=async()=>{while(!found&&queue.length&&Date.now()<deadline){const row=queue.shift();try{await verifyGateway(config,{login:row.login,server:row.server,password:decryptMT5Password(row.encrypted_password)},false,demoOnly);found=true;return true;}catch{}}throw Error('No ready owned receiving session');};
   return Promise.any(Array.from({length:Math.min(8,queue.length)},probe));
 }
 export interface PositionTarget {

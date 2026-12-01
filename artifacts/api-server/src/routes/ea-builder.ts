@@ -333,7 +333,8 @@ router.post(
       return;
     }
     try {
-      const capabilities = await observerCapabilities(req.userId!);
+      const manualDemoConsent = req.body?.confirmManualDemoSource === true;
+      const capabilities = await observerCapabilities(req.userId!, manualDemoConsent);
       if (!capabilities) {
         res.status(503).json({
           error: "Verified observer execution bridge is unavailable.",
@@ -354,7 +355,7 @@ router.post(
           .for("update")
           .limit(1);
         if (!robot) return "Robot not found.";
-        return enableObserver(tx, robot, true);
+        return enableObserver(tx, robot, true, manualDemoConsent);
       });
       if (outcome) {
         res.status(409).json({ error: outcome });
