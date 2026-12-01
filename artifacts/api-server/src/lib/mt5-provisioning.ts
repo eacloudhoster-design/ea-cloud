@@ -1,7 +1,8 @@
+import { isSupportedMt5Broker } from "../../../../lib/mt5-ui/supported-brokers.mjs";
 import {createHmac,randomUUID} from "node:crypto";
 import {pool} from "@workspace/db";
 import {encryptMT5Password} from "./mt5-crypto";
-export const provisioningBrokers=["deriv","exness","justmarkets","xm","rcg"];
+
 export const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type Owner={kind:"client"|"mentor";id:number};
 export function validateProvisioning(body:any,owner:Owner){
@@ -9,7 +10,7 @@ export function validateProvisioning(body:any,owner:Owner){
  const role=owner.kind==="client"?"follower":"master";
  if(body.ownershipConfirmed!==true)throw Error("OWNERSHIP_CONFIRMATION_REQUIRED");
  if(body.accountRole!==role || (!["demo","live","auto"].includes(body.accountMode) || (body.accountMode==="live" && process.env.MT5_LIVE_READONLY_ACCOUNTS!=="1")))throw Error("ACCOUNT_ROLE_NOT_AUTHORIZED");
- if(!Number.isSafeInteger(owner.id)||owner.id<=0 || (typeof body.requestKey!=="string" || !uuidPattern.test(body.requestKey)) || !provisioningBrokers.includes(body.broker) || typeof body.login!=="string" || !/^\d+$/.test(body.login) || Number(body.login)<=0 || body.login.length>32 || !Number.isSafeInteger(Number(body.login)) || typeof body.server!=="string" || !body.server.trim() || body.server!==body.server.trim() || body.server.length>256 || /[\x00-\x1f\x7f]/.test(body.server) || typeof body.password!=="string" || !body.password || body.password.length>1024)throw Error("INVALID_PROVISIONING_REQUEST");
+ if(!Number.isSafeInteger(owner.id)||owner.id<=0 || (typeof body.requestKey!=="string" || !uuidPattern.test(body.requestKey)) || !isSupportedMt5Broker(body.broker) || typeof body.login!=="string" || !/^\d+$/.test(body.login) || Number(body.login)<=0 || body.login.length>32 || !Number.isSafeInteger(Number(body.login)) || typeof body.server!=="string" || !body.server.trim() || body.server!==body.server.trim() || body.server.length>256 || /[\x00-\x1f\x7f]/.test(body.server) || typeof body.password!=="string" || !body.password || body.password.length>1024)throw Error("INVALID_PROVISIONING_REQUEST");
  return {requestKey:body.requestKey,broker:body.broker,login:body.login,server:body.server,password:body.password,accountRole:role,accountMode:body.accountMode};
 }
 const errors=new Set(["BROKER_AUTHENTICATION_FAILED","BROKER_SERVER_UNAVAILABLE","PROVISIONING_CAPACITY_UNAVAILABLE","ACCOUNT_ALREADY_BOUND","OWNERSHIP_VERIFICATION_REQUIRED","PROVISIONING_OUTCOME_UNCERTAIN","REQUEST_EXPIRED"]);

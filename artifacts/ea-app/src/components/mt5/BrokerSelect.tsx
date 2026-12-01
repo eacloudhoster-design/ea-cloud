@@ -1,9 +1,8 @@
 import {useEffect,useId,useRef,useState} from "react";
 import {Building2,ChevronDown,Check} from "lucide-react";
-import {brokers} from "@/lib/brokers";
+import { supportedMt5Brokers as options } from "../../../../../lib/mt5-ui/supported-brokers.mjs";
 import FloatingField from "./FloatingField";
 import "./BrokerSelect.css";
-const options=[...brokers.map(({id,name})=>({id,name})),{id:"custom",name:"Other broker / manual entry"}];
 export default function BrokerSelect({value,onChange,disabled=false}:{value:string;onChange:(id:string)=>void;disabled?:boolean}){
  const id=useId(),root=useRef<HTMLDivElement>(null),button=useRef<HTMLButtonElement>(null),list=useRef<HTMLDivElement>(null),search=useRef({text:"",at:0});
  const [open,setOpen]=useState(false),[active,setActive]=useState(0);

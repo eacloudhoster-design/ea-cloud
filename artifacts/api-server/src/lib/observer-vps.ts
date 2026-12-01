@@ -1,3 +1,4 @@
+import { isSupportedMt5Broker } from "../../../../lib/mt5-ui/supported-brokers.mjs";
 import {readFileSync,lstatSync} from "node:fs";
 import {executionGatewayHeaders} from "./mt5-endpoint";
 import {nonTradingRelease,financialExecutionBlocked} from "./release-mode";
@@ -37,7 +38,7 @@ async function configuration() {
     if (!row || typeof row !== "object" || Object.keys(row).sort().join(",") !== "broker,gatewayOrigin,login,server" ||
         !Number.isSafeInteger(row.login) || row.login < 1 ||
         typeof row.server !== "string" || !row.server || row.server.length > 100 || row.server !== row.server.trim() || /[\x00-\x1f\x7f]/.test(row.server) ||
-        !["deriv","exness","justmarkets","xm","rcg"].includes(row.broker) || row.gatewayOrigin !== url.origin) throw Error("Invalid or conflicting gateway assignment");
+        !isSupportedMt5Broker(row.broker) || row.gatewayOrigin !== url.origin) throw Error("Invalid or conflicting gateway assignment");
     const identity = JSON.stringify([row.login,row.server]);
     if (identities.has(identity)) throw Error("Duplicate account gateway assignment");
     identities.add(identity);

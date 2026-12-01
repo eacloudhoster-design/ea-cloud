@@ -1,3 +1,4 @@
+import { supportedMt5Brokers } from "../../../../../lib/mt5-ui/supported-brokers.mjs";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, Eye, EyeOff, PlugZap } from "lucide-react";
 import { usePortalRedirect } from "@/contexts/AuthContext";
@@ -169,13 +170,7 @@ export default function Mt5Connections() {
                 onChange={(e) => setBroker(e.target.value)}
               >
                 <option value="">Select Broker</option>
-                {[
-                  ["justmarkets", "JustMarkets"],
-                  ["exness", "Exness"],
-                  ["deriv", "Deriv"],
-                  ["xm", "XM Global"],
-                  ["rcg", "RCG Markets"],
-                ].map(([id, name]) => (
+                {supportedMt5Brokers.map(({ id, name }) => (
                   <option key={id} value={id}>
                     {name}
                   </option>

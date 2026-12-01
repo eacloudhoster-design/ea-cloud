@@ -9,7 +9,7 @@ export async function connectMt5Account(input:{login:string;server:string;passwo
  }
  if(!["demo","live"].includes(data?.accountMode))throw Error("Authenticated account type unavailable");
  if(input.accountMode!==undefined && data?.accountMode!==input.accountMode)throw Error("Verified account type does not match selection");
- if(data?.broker!==input.broker && input.broker!==undefined && input.broker!=="custom")throw Error("Verified broker does not match the selected broker");
+ if(data?.broker!==input.broker && input.broker!==undefined)throw Error("Verified broker does not match the selected broker");
  if(data?.connected!==true || data?.status!=="connected" || String(data.login)!==input.login || data.server!==input.server)throw Error("Account verification was not confirmed");
  return data;
 }

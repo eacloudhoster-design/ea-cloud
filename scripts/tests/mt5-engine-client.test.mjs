@@ -17,7 +17,7 @@ test('client sends credentials once, requires exact verification and cancels bou
   assert.equal((await api.connectMt5Account({...input,broker:'justmarkets',accountMode:'demo'},'fixture-cookie-hint',controller.signal)).connected,false);
   pending.provisioning.login='92';await assert.rejects(api.connectMt5Account({...input,broker:'justmarkets',accountMode:'demo'},'fixture-cookie-hint',controller.signal));
   globalThis.fetch=async()=>Response.json({connected:true,status:'connected',login:'91',server:'Fixture',accountMode:'demo',broker:'justmarkets'});
-  assert.equal((await api.connectMt5Account({...input,broker:'custom'},'fixture-cookie-hint',controller.signal)).broker,'justmarkets');
+  await assert.rejects(api.connectMt5Account({...input,broker:'custom'},'fixture-cookie-hint',controller.signal));
   await assert.rejects(api.connectMt5Account({...input,broker:'exness'},'fixture-cookie-hint',controller.signal));
   controller.abort();const before=calls;await assert.rejects(api.connectMt5Account(input,'fixture-cookie-hint',controller.signal),{name:'AbortError'});assert.equal(calls,before);
  }finally{globalThis.fetch=old;await rm(dir,{recursive:true,force:true});}
