@@ -104,6 +104,9 @@ router.get("/admin/mt5/status",requireAuth,async(req:any,res)=>{
   if(!row?.encryptedPassword){const pending=process.env.MT5_SELF_SERVICE_PROVISIONING==='1'?(await provisioningStatus({kind:'mentor',id:req.userId})).some(r=>['queued','provisioning'].includes(r.state)):false;res.json({connected:false,verified:false,connecting:pending,code:"MENTOR_ACCOUNT_NOT_CONFIGURED"});return;}
   const proof=await readBoundAccount(row.login,row.server,decryptMT5Password(row.encryptedPassword),{kind:"mentor",id:req.userId});
   if(proof.role!=="mentor"||(row.broker&&row.broker!==proof.broker)||(row.accountMode&&row.accountMode!==proof.account_mode))throw Error();
+  // Refresh only proof freshness after actual credential-bound broker verification.
+  // Do not reconnect, replace credentials or alter the owner's selected account.
+  if(process.env.MT5_ACCOUNT_INVENTORY==='1')await pool.query("UPDATE mt5_account_inventory SET verified_at=clock_timestamp() WHERE owner_kind='mentor' AND owner_id=$1 AND login=$2 AND server=$3 AND account_role='mentor' AND state='linked' AND account_mode=$4 AND broker=$5",[req.userId,String(proof.login),proof.server,proof.account_mode,proof.broker]);
   const {resolveAppSessionAccess}=await import('../lib/app-session-access');
   const clients=(await pool.query("SELECT a.status,a.email,a.mentor_id AS \"mentorId\",a.license_key AS \"licenseKey\" FROM app_access a JOIN client_settings c ON c.client_id=a.id WHERE c.mt5_connected=true")).rows;
   let connectedLicensedClients=0;for(const client of clients){const access=await resolveAppSessionAccess(client);if(!('code' in access)&&access.mentorId===req.userId)connectedLicensedClients++;}
