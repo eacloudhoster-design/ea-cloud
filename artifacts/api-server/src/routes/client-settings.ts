@@ -1,6 +1,7 @@
+import { isSupportedMt5Broker, supportedMt5BrokerIds } from "../../../../lib/mt5-ui/supported-brokers.mjs";
 import {botSessionQueueEnabled,botSessionStatus,queueBotSession,botSessionActivation,freshBotSession} from "../lib/bot-session-queue";
 import {botActivationBlock} from "../lib/bot-activation";
-import {ensureConnectionRequest,markProvisioningBound,queueProvisioning,provisioningBrokers,matchingProvisioning} from "../lib/mt5-provisioning";
+import {ensureConnectionRequest,markProvisioningBound,queueProvisioning,matchingProvisioning} from "../lib/mt5-provisioning";
 import { randomUUID } from "node:crypto";
 import {queueBotPush, queueSymbolPush} from "../lib/web-push";
 import { Router } from "express";
@@ -292,13 +293,16 @@ router.post(["/app/mt5-connect","/client/mt5/connect"], requireAppSession, async
     if(body.accountMode!==undefined && !["demo","live"].includes(String(body.accountMode))){
       res.status(422).json({connected:false,code:"UNSUPPORTED_ACCOUNT_CONFIGURATION",error:"This account type is currently unavailable"});return;
     }
+    if (broker !== undefined && !isSupportedMt5Broker(broker)) {
+      res.status(422).json({code:"UNSUPPORTED_ACCOUNT_CONFIGURATION",connected:false,error:"This broker needs an approved private terminal profile before assignment"});return;
+    }
     let account;
     try { account=await readBoundAccount(loginNum,server,password,{kind:"client",id:req.clientId}); }
     catch(error) {
       const failure=accountBindingFailure(error);
       req.log.warn({code:failure.code,configurationIssues:failure.configurationIssues,phase:"account_connection"},"Private MT5 verification failed");
       if(failure.code==="ACCOUNT_NOT_ASSIGNED" && body.requestAssignment===true){
-        if(typeof broker!=="string" || !provisioningBrokers.includes(broker)){
+        if(broker===undefined){
           res.status(422).json({code:"UNSUPPORTED_ACCOUNT_CONFIGURATION",connected:false,error:"This broker needs an approved private terminal profile before assignment"});return;
         }
         if(process.env.MT5_SELF_SERVICE_PROVISIONING!=="1"){
@@ -321,7 +325,7 @@ router.post(["/app/mt5-connect","/client/mt5/connect"], requireAppSession, async
     if(body.accountMode!==undefined && body.accountMode!==account.account_mode){res.status(422).json({connected:false,code:"ACCOUNT_MODE_MISMATCH",error:"Selected account type does not match verified account"});return;}
     if(account.role!=="client"){res.status(403).json({error:"A receiving client account is required"});return;}
     const balance=account.balance===null?null:String(account.balance),equity=account.equity===null?null:String(account.equity);
-    if(broker!==undefined && broker!=="custom" && broker!==account.broker){res.status(422).json({error:"Selected broker does not match the verified account",code:"BROKER_BINDING_MISMATCH"});return;}
+    if(broker!==undefined && broker!==account.broker){res.status(422).json({error:"Selected broker does not match the verified account",code:"BROKER_BINDING_MISMATCH"});return;}
     const resolvedBroker=account.broker,accountName=null,mt5LoginStr=submittedLogin,connectedAt=new Date().toISOString();
 
     // Encrypt the password for copy-trade execution — NEVER stored in plain text.
@@ -371,7 +375,7 @@ router.get("/app/mt5-health", requireAppSession, async (req: any, res) => {
 // Provisioning capabilities are configuration facts, never a broker authentication claim.
 router.get("/app/mt5-provisioning",requireAppSession,async(req:any,res)=>{
  res.setHeader("Cache-Control","no-store");
- res.json({brokers:["deriv","exness","justmarkets","xm","rcg"],accountMode:"demo",accountModes:process.env.MT5_LIVE_READONLY_ACCOUNTS==="1"?["demo","live"]:["demo"],multiAccountManagement:process.env.MT5_ACCOUNT_INVENTORY==="1",
+ res.json({brokers:supportedMt5BrokerIds,accountMode:"demo",accountModes:process.env.MT5_LIVE_READONLY_ACCOUNTS==="1"?["demo","live"]:["demo"],multiAccountManagement:process.env.MT5_ACCOUNT_INVENTORY==="1",
   connectionMode:"provisioned-account-only",selfServiceProvisioning:false,requestSubmissionAvailable:process.env.MT5_SELF_SERVICE_PROVISIONING==="1",accountAssignmentAvailable:process.env.MT5_SELF_SERVICE_PROVISIONING==="1",executionEnabled:false,
   requirements:["Account-owned terminal provisioned automatically after Connect","Verified account ownership and role","Private authenticated API-to-engine transport"],
   credentialsStored:"encrypted-after-broker-verification",passwordReturned:false});

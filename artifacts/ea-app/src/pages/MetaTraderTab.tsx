@@ -22,7 +22,6 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
   const [password, setPassword] = useState("");
   const [server, setServer] = useState("");
   const [selectedBroker,setSelectedBroker]=useState("");
-  const [customBroker,setCustomBroker]=useState("");
   const [assignment,setAssignment]=useState<{id:string;login:string;server:string;broker:string;accountMode:"demo"|"live"|"auto";state?:string}|null>(null);
   const requestKey=useRef<string|null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -149,7 +148,6 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
   const connect = (event: React.FormEvent) => {
     event.preventDefault();
     if(!selectedBroker){document.querySelector<HTMLButtonElement>(".mt5-broker-trigger")?.focus();return;}
-    if(selectedBroker==="custom" && !customBroker.trim()){setError("Enter the broker name shown on your MT5 account.");return;}
     const message = validateMt5Preview(login, password, server);
     if (message || !clientToken) { setError(message || "Sign in to manage your MT5 connection."); return; }
     setError("");
@@ -199,7 +197,6 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
 
         <form className="mt5-form" onSubmit={connect}>
           <BrokerSelect value={selectedBroker} onChange={value=>{setSelectedBroker(value);requestKey.current=null;}} disabled={activeTab!=="metatrader"||modalOpen} />
-          {selectedBroker==="custom"&&<label className="mt5-broker-select-label">Broker name<input required maxLength={128} autoComplete="off" value={customBroker} onChange={e=>setCustomBroker(e.target.value)} /></label>}
           <FloatingField id="mt5-login" label="MT5 Account Number" icon={Fingerprint}>
             <input id="mt5-login" inputMode="numeric" type="text" autoComplete="off" maxLength={32}
               value={login} onChange={e => {setLogin(e.target.value);requestKey.current=null;}} placeholder="Enter account number" required />

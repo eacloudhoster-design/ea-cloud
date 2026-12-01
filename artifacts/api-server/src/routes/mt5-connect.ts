@@ -1,3 +1,4 @@
+import { isSupportedMt5Broker } from "../../../../lib/mt5-ui/supported-brokers.mjs";
 import {selectedMentorAccount} from '../lib/mentor-source-account';
 import {linkOwnedAccount,selectOwnedAccount,disconnectOwnedAccount} from '../lib/mt5-account-inventory';
 import {ensureConnectionRequest,provisioningStatus,markProvisioningBound} from "../lib/mt5-provisioning";
@@ -32,6 +33,9 @@ router.post("/admin/mt5/connect", requireAuth, async (req: any, res) => {
     }
 
     if(typeof password!=="string" || password.length>1024 || typeof server!=="string" || server.length>256 || !Number.isSafeInteger(loginNum)){res.status(400).json({error:"Invalid account credentials"});return;}
+    if (req.body.broker !== undefined && !isSupportedMt5Broker(req.body.broker)) {
+      res.status(422).json({code:"UNSUPPORTED_ACCOUNT_CONFIGURATION",connected:false,error:"This broker needs an approved private terminal profile before assignment"});return;
+    }
     let account;
     try{account=await readBoundAccount(loginNum,server,password,{kind:'mentor',id:req.userId});}
     catch(e){const failure=accountBindingFailure(e);if(failure.code!=='ACCOUNT_NOT_ASSIGNED'){res.status(failure.status).json({code:failure.code,error:'Master account verification unavailable'});return;}

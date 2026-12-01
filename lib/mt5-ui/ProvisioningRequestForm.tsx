@@ -1,3 +1,4 @@
+import { supportedMt5Brokers } from "./supported-brokers.mjs";
 export {AccountManager} from "./AccountManager";
 import {useEffect,useRef,useState} from "react";
 /** Same-origin cookie auth; passwords exist only until POST and are never persisted. */
@@ -38,7 +39,7 @@ export function ProvisioningRequestForm({role}:{role:"master"|"follower"}){
   }}>
    {liveAvailable&&<label>Account mode<select value={accountMode} onChange={e=>{setAccountMode(e.target.value);key.current=null;}}><option value="demo">Demo</option><option value="live">Live — read-only connection</option></select></label>}
    <label>Account purpose<select value={role} disabled><option value="master">Master — mentor source</option><option value="follower">Follower — receiving client</option></select></label>
-   <label>Broker<select value={broker} onChange={e=>{setBroker(e.target.value);key.current=null;}}>{[["justmarkets","JustMarkets"],["deriv","Deriv"],["exness","Exness"],["xm","XM Global"],["rcg","RCG Markets"]].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+   <label>Broker<select value={broker} onChange={e=>{setBroker(e.target.value);key.current=null;}}>{supportedMt5Brokers.map(({id,name})=><option key={id} value={id}>{name}</option>)}</select></label>
    <label>MT5 login<input required inputMode="numeric" pattern="[1-9][0-9]*" value={login} onChange={e=>{setLogin(e.target.value);key.current=null;}} /></label>
    <label>Exact broker server<input required maxLength={256} value={server} onChange={e=>{setServer(e.target.value);key.current=null;}} /></label>
    <label>MT5 password<input required type="password" autoComplete="off" maxLength={1024} value={password} onChange={e=>setPassword(e.target.value)} /></label>
