@@ -72,6 +72,7 @@ export async function enableObserver(
   tx: any,
   robot: any,
   legacyConsent: boolean,
+  manualDemoConsent = false,
 ) {
   if (
     !["existing-observer", "integrated-ea"].includes(robot.mode) ||
@@ -89,8 +90,12 @@ export async function enableObserver(
     return "Enable the owned source EA before enabling its observer.";
   if (!legacyConsent)
     return "Confirm that EA Cloud will reject this mentor's legacy webhook while observer copying is enabled. Check the original EX5's old destination independently.";
-  if (robot.sourceMagic === "0")
-    return "Magic 0 also identifies manual trades. Verify a unique nonzero magic number in actual MT5 deal history before copying.";
+  if (robot.sourceMagic === "0") {
+    if (!manualDemoConsent || robot.mode !== "existing-observer" || !robot.sourceAccount || !robot.sourceServer)
+      return "Manual source copying requires explicit demo consent and a verified account observer.";
+    const proof = await tx.execute(sql`SELECT id FROM mt5_account_inventory WHERE owner_kind='mentor' AND owner_id=${robot.mentorId} AND account_role='mentor' AND login=${robot.sourceAccount} AND server=${robot.sourceServer} AND account_mode='demo' AND state='linked' AND verified_at>now()-interval '24 hours' LIMIT 1`);
+    if (!proof.rows.length) return "Manual source copying requires this owner's verified demo master account.";
+  }
   if (
     !robot.sourceAccount ||
     !robot.sourceServer ||
