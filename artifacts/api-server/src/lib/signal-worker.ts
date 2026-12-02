@@ -49,7 +49,22 @@ function backoffMs(attempts: number): number {
 async function claimSignals(): Promise<number[]> {
   const lease = sql`make_interval(secs => ${EXECUTING_LEASE_SECONDS})`;
   const rows = await db.execute(sql`
-    WITH active AS (
+    WITH superseded AS (
+      UPDATE trade_signals s SET status='success',processed_at=now(),updated_at=now(),
+        last_error='Superseded unattempted absolute snapshot; no broker dispatch'
+      FROM robot_events e, observer_positions p
+      WHERE s.status='pending' AND s.attempts=0 AND s.signal='SYNC'
+        AND s.observer_event_id=e.id AND e.signal_id=s.id
+        AND e.mentor_id=s.mentor_id AND p.mentor_id=s.mentor_id
+        AND p.key=s.ticket AND p.robot_id=e.robot_id
+        AND p.position_id=e.payload->>'positionId'
+        AND e.payload->>'kind'='SNAPSHOT' AND e.payload->>'entry'='SNAPSHOT'
+        AND p.symbol=s.symbol AND e.payload->>'symbol'=s.symbol
+        AND p.sequence > CASE WHEN e.payload->>'sequence' ~ '^[0-9]{1,16}$'
+          THEN (e.payload->>'sequence')::bigint ELSE NULL END
+        AND NOT EXISTS(SELECT 1 FROM trade_executions x WHERE x.signal_id=s.id)
+      RETURNING s.id
+    ), active AS (
       SELECT DISTINCT mentor_id
       FROM ${tradeSignalsTable}
       WHERE status = 'executing' AND updated_at >= now() - ${lease}
@@ -58,6 +73,7 @@ async function claimSignals(): Promise<number[]> {
       SELECT DISTINCT ON (mentor_id) id
       FROM ${tradeSignalsTable}
       WHERE mentor_id NOT IN (SELECT mentor_id FROM active)
+        AND id NOT IN (SELECT id FROM superseded)
         AND status IN ('pending', 'executing')
       -- Choose the oldest outstanding signal BEFORE checking its due time.
       -- An older OPEN in backoff must block a later CLOSE/MODIFY.

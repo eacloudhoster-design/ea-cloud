@@ -204,7 +204,7 @@ test("existing EX5 observer reconciles account history from a separate chart and
   assert(reconcile.includes('EAC_pending[found].closed=EAC_pending[found].closed&&closed;continue;'));
   assert(reconcile.includes('EAC_pending[index].snapshot==fingerprint'));
 
-  assert(broadcast.includes('ArraySize(EAC_queue)>0?1:5'));
+  assert(broadcast.includes('ArraySize(EAC_queue)>0?0:5'));
   assert(broadcast.includes('TimeLocal()-EAC_heartbeatAt<10'));
   assert(broadcast.includes('if(!sendEvent)EAC_heartbeatAt=TimeLocal()'));
   assert(broadcast.includes('if(sendEvent){ArrayRemove'));
