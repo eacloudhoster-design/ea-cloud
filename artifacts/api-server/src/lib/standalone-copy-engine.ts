@@ -15,6 +15,10 @@ gate();
 const original=JSON.parse(read('backend.json'));const database=new URL(original.DATABASE_URL);database.searchParams.set('sslmode','verify-full');
 if(!['postgres:','postgresql:'].includes(database.protocol)||typeof original.SESSION_SECRET!=='string'||original.SESSION_SECRET.length<16)throw Error('ORIGINAL_COPY_BACKEND_REQUIRED');
 process.env.EA_DB_CONNECTION_IDLE_MS='120000';
+process.env.EA_DB_CONNECTION_MIN='2';
+// Shared Aiven service: 20 slots, 3 reserved; preserve controller/API headroom.
+process.env.EA_DB_CONNECTION_MAX='3';
+process.env.EA_DB_APPLICATION_NAME='ea-cloud-copier';
 process.env.DATABASE_URL=database.href;process.env.SESSION_SECRET=original.SESSION_SECRET;
 process.env.OBSERVER_MT5_VPS_TOKEN=read('engine-router-token').trim();process.env.OBSERVER_MT5_VPS_URL='http://127.0.0.1:8004';
 process.env.OBSERVER_MT5_ACCOUNT_ASSIGNMENTS_FILE='/run/ea-engine-assignments/assignments.json';
@@ -31,7 +35,11 @@ let ending=false;let timer:ReturnType<typeof setInterval>;
 const listener=createSignalListener(()=>pool.connect(),()=>wakeWorker(logger),state=>logger.info({state},'[SignalWorker] notification connection'));
 async function end(){if(ending)return;ending=true;clearInterval(timer);stopWorker();await listener.close();await drainWorker();await pool.end();process.exit(0);}
 process.on('SIGTERM',()=>void end());process.on('SIGINT',()=>void end());
-await reconcileOnStartup(logger);gate();startWorker(logger);void listener.start();
+await reconcileOnStartup(logger);
+// Two warm connections; maximum three including the persistent LISTEN client.
+const {warmExecutionPool}=await import('./warm-execution-pool');
+await warmExecutionPool(pool);logger.info({total:pool.totalCount,idle:pool.idleCount},'Execution database connections prewarmed');
+gate();startWorker(logger);void listener.start();
 timer=setInterval(()=>{try{gate()}catch(error){logger.error({code:'COPY_SESSION_OR_EMERGENCY_GATE_CLOSED',gateObservation:(error as any)?.gateObservation??null},'Copier safety gate stopped dispatch');void end()}},500);
 // systemctl Start must wait for verified DB access and consumer reconciliation.
 if(process.env.NOTIFY_SOCKET)execFileSync('/usr/bin/systemd-notify',['--ready','--status=Authorized copier initialized'],{stdio:'ignore',timeout:5000});

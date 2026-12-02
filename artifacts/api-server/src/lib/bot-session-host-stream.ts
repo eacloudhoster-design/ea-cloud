@@ -8,6 +8,9 @@ if(process.getuid?.()!==0||!path||process.env.NODE_TLS_REJECT_UNAUTHORIZED==='0'
 const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW);let binding;
 try{const s=fstatSync(fd);if(s.uid!==0||s.mode&0o077||s.size>32768)throw Error();binding=JSON.parse(readFileSync(fd,'utf8'));}finally{closeSync(fd);}
 const url=new URL(binding.DATABASE_URL);url.searchParams.set('sslmode','verify-full');process.env.DATABASE_URL=url.href;process.env.SESSION_SECRET=binding.SESSION_SECRET;
+// Commands are serial; one connection preserves shared database headroom.
+process.env.EA_DB_CONNECTION_MAX='1';
+process.env.EA_DB_APPLICATION_NAME='ea-cloud-bot-controller';
 const {pool}=await import('@workspace/db');
 import {createInterface} from 'node:readline';
 const {runBotHostCommand}=await import('./bot-session-host-ops');

@@ -44,9 +44,15 @@ export async function withPoolClient<T>(
 export function createDatabasePool(connectionString: string) {
   const idle=process.env.EA_DB_CONNECTION_IDLE_MS===undefined?10000:Number(process.env.EA_DB_CONNECTION_IDLE_MS);
   if(!Number.isSafeInteger(idle)||idle<1000)throw Error('INVALID_DATABASE_IDLE_TIMEOUT');
+  const maximum=process.env.EA_DB_CONNECTION_MAX===undefined?10:Number(process.env.EA_DB_CONNECTION_MAX);
+  if(!Number.isSafeInteger(maximum)||maximum<1)throw Error('INVALID_DATABASE_POOL_MAXIMUM');
+  const minimum=process.env.EA_DB_CONNECTION_MIN===undefined?0:Number(process.env.EA_DB_CONNECTION_MIN);
+  if(!Number.isSafeInteger(minimum)||minimum<0||minimum>maximum)throw Error('INVALID_DATABASE_POOL_MINIMUM');
   const pool = new pg.Pool({
     connectionString,
-    max: 10,
+    max: maximum,
+    application_name: process.env.EA_DB_APPLICATION_NAME,
+    min: minimum,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: idle,
     keepAlive: true,
