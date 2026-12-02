@@ -15,7 +15,7 @@ gate();
 const original=JSON.parse(read('backend.json'));const database=new URL(original.DATABASE_URL);database.searchParams.set('sslmode','verify-full');
 if(!['postgres:','postgresql:'].includes(database.protocol)||typeof original.SESSION_SECRET!=='string'||original.SESSION_SECRET.length<16)throw Error('ORIGINAL_COPY_BACKEND_REQUIRED');
 process.env.EA_DB_CONNECTION_IDLE_MS='120000';
-process.env.EA_DB_CONNECTION_MIN='2';
+process.env.EA_DB_CONNECTION_MIN='3';
 // Shared Aiven service: 20 slots, 3 reserved; preserve controller/API headroom.
 process.env.EA_DB_CONNECTION_MAX='3';
 process.env.EA_DB_APPLICATION_NAME='ea-cloud-copier';
@@ -36,7 +36,7 @@ const listener=createSignalListener(()=>pool.connect(),()=>wakeWorker(logger),st
 async function end(){if(ending)return;ending=true;clearInterval(timer);stopWorker();await listener.close();await drainWorker();await pool.end();process.exit(0);}
 process.on('SIGTERM',()=>void end());process.on('SIGINT',()=>void end());
 await reconcileOnStartup(logger);
-// Two warm connections; maximum three including the persistent LISTEN client.
+// Retain all three budgeted connections: LISTEN plus two warm query clients.
 const {warmExecutionPool}=await import('./warm-execution-pool');
 await warmExecutionPool(pool);logger.info({total:pool.totalCount,idle:pool.idleCount},'Execution database connections prewarmed');
 gate();startWorker(logger);void listener.start();

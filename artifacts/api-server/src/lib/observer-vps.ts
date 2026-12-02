@@ -1,3 +1,4 @@
+import {executionStage} from './execution-trace';
 import { isSupportedMt5Broker } from "../../../../lib/mt5-ui/supported-brokers.mjs";
 import {readFileSync,lstatSync} from "node:fs";
 import {executionGatewayHeaders} from "./mt5-endpoint";
@@ -110,21 +111,21 @@ async function syncTarget(input:PositionTarget|PendingTarget,pending:boolean):Pr
   if(nonTradingRelease())return financialExecutionBlocked();
   let config: Awaited<ReturnType<typeof configuration>>;
   try {
-    config = await configuration();
+    config = await executionStage('gateway_assignment_configuration',()=>configuration());
     if (!/^[1-9]\d*$/.test(input.login) || !config.assignments.some((row: any) => row.login === Number(input.login) && row.server === input.server)) throw Error("Unassigned account");
-    await verifyGateway(config,input,pending);
+    await executionStage('gateway_account_capabilities',()=>verifyGateway(config,input,pending));
   } catch {
     return {ok:false,httpStatus:0,ticket:null,retcode:null,message:"Assigned authoritative gateway unavailable or unverified",data:{code:"GATEWAY_ASSIGNMENT_UNVERIFIED",uncertain:false,submission_started:false},retriable:false,attempts:0};
   }
   try {
     const { url, token } = config;
-    const r = await fetch(new URL(pending?"/observer/sync-pending":"/observer/sync-position", url), {
+    const r = await executionStage('gateway_sync_http',()=>fetch(new URL(pending?"/observer/sync-pending":"/observer/sync-position", url), {
       method: "POST",
       redirect:"error",
       headers: executionGatewayHeaders(url.origin,token),
       body: JSON.stringify({ ...input, login: Number(input.login) }),
       signal: AbortSignal.timeout(20000),
-    });
+    }));
     const data: any = await r.json().catch(() => null);
     const malformed = !data || typeof data !== "object" || Array.isArray(data) || typeof data.success !== "boolean" ||
       ["uncertain","retriable"].some(key => data[key] !== undefined && typeof data[key] !== "boolean");

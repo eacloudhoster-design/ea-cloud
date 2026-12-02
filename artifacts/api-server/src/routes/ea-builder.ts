@@ -399,6 +399,7 @@ router.post("/admin/ea-builder/robots/:id/disable-copy", requireAuth, approved, 
   } catch(error) { failure(req,res,error); }
 });
 async function capture(req: any, res: any, event: boolean) {
+  const ingestStarted=performance.now(),ingestStartedAtMs=Date.now();
   res.setHeader("Cache-Control", "no-store");
   const token = req.headers["x-ea-robot-token"];
   if (typeof token !== "string" || !/^eacr_[a-f0-9]{64}$/.test(token)) {
@@ -596,10 +597,12 @@ async function capture(req: any, res: any, event: boolean) {
           eventId: payload.eventId,
           duplicate: !inserted.length,
           copyState: routing.state,
+          signalId:routing.signalId,
         },
         wake: inserted.length > 0 && !!routing.signalId,
       };
     });
+    if(event)req.log.info({ingestStartedAtMs,ingestElapsedMs:Math.round(performance.now()-ingestStarted),status:result.status,signalId:(result.body as any)?.signalId??null},'[Observer] authenticated ingestion and commit timing');
     res.status(result.status).json(result.body);
     if ("wake" in result && result.wake) wakeWorker(req.log);
   } catch (err) {
