@@ -196,6 +196,8 @@ test("existing EX5 observer reconciles account history from a separate chart and
   assert(reconcile.includes("GlobalVariablesFlush()"));
   assert(reconcile.includes("EAC_SaveState()"));
   assert(broadcast.includes("EAC_Heartbeat()"));
+  assert(broadcast.includes('if(n==0&&EAC_attempt==0)EAC_next=0'));
+  assert(broadcast.includes('ArraySize(EAC_queue)>0?1:5'));
   assert(broadcast.includes('TimeLocal()-EAC_heartbeatAt<10'));
   assert(broadcast.includes('if(!sendEvent)EAC_heartbeatAt=TimeLocal()'));
   assert(broadcast.includes('if(sendEvent){ArrayRemove'));
