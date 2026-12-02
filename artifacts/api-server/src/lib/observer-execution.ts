@@ -50,7 +50,9 @@ export async function executeObserver(
     payload.sourceVolume < 0
   )
     return rejected("Unregistered observer signal");
-  const [event] = await db
+  // Independent reads retain all existing receipt/owner checks without serial RTTs.
+  const [events,robots,mentors]=await Promise.all([
+    db
     .select()
     .from(robotEventsTable)
     .where(
@@ -60,8 +62,8 @@ export async function executeObserver(
         eq(robotEventsTable.mentorId, signal.mentorId),
       ),
     )
-    .limit(1);
-  const [robot] = await db
+    .limit(1),
+    db
     .select()
     .from(robotBuildsTable)
     .where(
@@ -70,7 +72,14 @@ export async function executeObserver(
         eq(robotBuildsTable.mentorId, signal.mentorId),
       ),
     )
-    .limit(1);
+    .limit(1),
+    db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, signal.mentorId))
+    .limit(1)
+  ]);
+  const event=events[0],robot=robots[0],mentor=mentors[0];
   if (!event || !robot || !robot.copyEnabled || robot.revokedAt)
     return rejected("Observer copying disabled or revoked");
   const receipt=event.payload as any;
@@ -86,11 +95,6 @@ export async function executeObserver(
 
   if(isPending&&(payload.orderType!==receipt.pendingType||payload.price!==receipt.price||payload.stoplimit!==(receipt.stopLimit??0)||payload.typeTime!==receipt.typeTime||payload.expiration!==receipt.expiration||payload.state!==(receipt.pendingState==='active'?'active':'cancel')))return rejected('Pending target does not match authenticated receipt');
 
-  const [mentor] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.id, signal.mentorId))
-    .limit(1);
   if (
     !mentor ||
     mentor.status !== "approved" ||

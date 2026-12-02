@@ -51,8 +51,8 @@ export async function copierFixture(){
  };
  const stop=async()=>{if(child&&child.exitCode===null){const done=once(child,'exit');child.kill('SIGTERM');const timer=setTimeout(()=>child.kill('SIGKILL'),12000);await done;clearTimeout(timer);}};
  const call=async(path,body)=>{const r=await fetch(`http://127.0.0.1:${port}`+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,data:await r.json()};};
- await start();
  const workerSource=await readFile('artifacts/api-server/src/lib/signal-worker.ts','utf8');
- const claimSQL=workerSource.match(/WITH active AS \([\s\S]*?RETURNING id/)[0].replaceAll('${tradeSignalsTable}','trade_signals').replaceAll('${lease}',"interval '10 minutes'");
+ const claimSQL=workerSource.match(/WITH superseded AS \([\s\S]*?RETURNING id/)[0].replaceAll('${tradeSignalsTable}','trade_signals').replaceAll('${lease}',"interval '10 minutes'");
+ await start();
  return {databaseKind:postgres?'PostgreSQL16':'PGlite',api,db:globalThis.__copierDb,schema,engine,call,claimSQL,restart:async()=>{await stop();await start();},close:async()=>{await stop();await engine.close();await rm(directory,{recursive:true,force:true});delete globalThis.__copierDb;delete globalThis.__copierSchema;}};
 }
