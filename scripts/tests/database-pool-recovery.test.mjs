@@ -248,3 +248,11 @@ test("outer transaction ownership recovers from repeated BEGIN, COMMIT and ROLLB
     await db.close();
   }
 });
+
+test("execution connection budget queues work without changing default application pool", async()=>{
+ const before={max:process.env.EA_DB_CONNECTION_MAX,min:process.env.EA_DB_CONNECTION_MIN};
+ try{process.env.EA_DB_CONNECTION_MAX='3';process.env.EA_DB_CONNECTION_MIN='2';const p=createDatabasePool('postgres://test@127.0.0.1:1/test');assert.equal(p.options.max,3);assert.equal(p.options.min,2);await p.end();
+ for(const invalid of ['0','-1','1.5','NaN']){process.env.EA_DB_CONNECTION_MAX=invalid;assert.throws(()=>createDatabasePool('postgres://test@127.0.0.1:1/test'),/INVALID_DATABASE_POOL_MAXIMUM/);}
+ process.env.EA_DB_CONNECTION_MAX='1';assert.throws(()=>createDatabasePool('postgres://test@127.0.0.1:1/test'),/INVALID_DATABASE_POOL_MINIMUM/);
+ }finally{for(const [key,value] of [['EA_DB_CONNECTION_MAX',before.max],['EA_DB_CONNECTION_MIN',before.min]]){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
+});
