@@ -41,6 +41,8 @@ test(
       );
       await engine.exec(migration);
       await engine.exec(migration);
+      // Empty authoritative inventory fallback introduced by secure enrollment.
+      await engine.exec("CREATE TABLE IF NOT EXISTS mt5_account_inventory(id serial primary key,owner_kind text,owner_id int,account_role text,login text,server text,state text,verified_at timestamptz)");
       await engine.exec(
         "INSERT INTO users(id,email,password,role,status) SELECT 4,'mentor4@example.invalid',password,'mentor','approved' FROM users WHERE id=1;INSERT INTO eas(id,mentor_id,name,is_active) VALUES(11,1,'First EA',true),(21,4,'Other EA',true)",
       );
@@ -658,6 +660,20 @@ test(
         ).length,
         10,
       );
+      // Owner-only restricted-token maintenance; no broker/ownership changes.
+      const rotationId=(await engine.query('SELECT id FROM robot_builds WHERE mentor_id=1 AND revoked_at IS NULL LIMIT 1')).rows[0].id;
+      await engine.query('UPDATE robot_builds SET copy_enabled=false,inventory_count=0,queue_depth=0 WHERE id=$1',[rotationId]);
+      const rotationPath='/admin/ea-builder/robots/'+rotationId+'/rotate-token';
+      assert.equal((await call(rotationPath,{method:'POST',body:{confirm:true},session:null})).status,401);
+      assert.equal((await call(rotationPath,{method:'POST',body:{confirm:true},session:other})).status,404);
+      assert.equal((await call(rotationPath,{method:'POST',body:{}})).status,400);
+      await engine.query('UPDATE robot_builds SET copy_enabled=true WHERE id=$1',[rotationId]);
+      assert.equal((await call(rotationPath,{method:'POST',body:{confirm:true}})).status,409);
+      await engine.query('UPDATE robot_builds SET copy_enabled=false WHERE id=$1',[rotationId]);
+      const rotation=await call(rotationPath,{method:'POST',body:{confirm:true}});assert.equal(rotation.status,200);const changed=await rotation.json();assert.match(changed.token,/^eacr_[a-f0-9]{64}$/);assert.notEqual(changed.token,token);
+      const again=await (await call(rotationPath,{method:'POST',body:{confirm:true}})).json();
+      assert.equal((await call('/robots/heartbeat',{method:'POST',body:{},robot:changed.token,session:null})).status,401);
+      assert.notEqual((await call('/robots/heartbeat',{method:'POST',body:{},robot:again.token,session:null})).status,401);
       // Existing EA deletion must not be blocked by the new metadata foreign keys.
       await engine.exec("DELETE FROM eas WHERE id=11");
       assert.equal(

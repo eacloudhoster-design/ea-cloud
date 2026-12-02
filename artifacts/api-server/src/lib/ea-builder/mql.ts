@@ -10,6 +10,8 @@ export function broadcastInclude(opts: {
   return (
     `// EA Cloud capture-only integration toolkit. NOT the SMC trading strategy.\n// Source is readable: keep this restricted token private; revoke in Setup Methods.\n#property strict\nstring EAC_ID=${mqlString(opts.id)};\nstring EAC_TOKEN=${mqlString(opts.token)};\nstring EAC_ORIGIN=${mqlString(opts.origin)};\nstring EAC_NAME=${mqlString(opts.name)};\nstring EAC_MANAGER=${mqlString(opts.manager)};\n` +
     String.raw`
+string EAC_Heartbeat();
+datetime EAC_heartbeatAt=0;
 string EAC_queue[];
 string EAC_file="";
 string EAC_status="Not acknowledged";
@@ -49,7 +51,7 @@ void EAC_Panel() {
  ObjectSetInteger(0,bg,OBJPROP_SELECTABLE,false);ObjectSetInteger(0,bg,OBJPROP_ZORDER,5);
 
  EAC_Label("title",16,EAC_NAME);EAC_Label("manager",34,"EA Manager: "+EAC_MANAGER);
- EAC_Label("mode",52,"CAPTURE ONLY - NO CLIENT EXECUTION");
+ EAC_Label("mode",52,"SOURCE OBSERVER - NO LOCAL ORDERS");
  EAC_Label("status",70,EAC_status);EAC_Label("queue",88,"Pending events: "+(string)ArraySize(EAC_queue));
  EAC_Label("last",106,"Last observed: "+EAC_lastSignal);
 }
@@ -104,26 +106,36 @@ void EAC_Transaction(const MqlTradeTransaction &trans) {
 }
 void EAC_Timer() {
  if(TimeLocal()<EAC_next)return;
- string body=ArraySize(EAC_queue)>0?EAC_queue[0]:"{}";
- string path=ArraySize(EAC_queue)>0?"/api/robots/events":"/api/robots/heartbeat";
+ bool sendEvent=ArraySize(EAC_queue)>0&&TimeLocal()-EAC_heartbeatAt<10;
+ // Dispatch authoritative absolute targets before audit-only deal receipts.
+ // Preserve FIFO between all actionable snapshots, including uncertain retries.
+ int queueIndex=0;
+ for(int i=0;i<ArraySize(EAC_queue);i++){
+  if(StringFind(EAC_queue[i],"\"kind\":\"SNAPSHOT\"")>=0||StringFind(EAC_queue[i],"\"kind\":\"PENDING\"")>=0){queueIndex=i;break;}
+ }
+ string body=sendEvent?EAC_queue[queueIndex]:EAC_Heartbeat();
+ string path=sendEvent?"/api/robots/events":"/api/robots/heartbeat";
  char data[],response[];string responseHeaders;
  StringToCharArray(body,data,0,WHOLE_ARRAY,CP_UTF8);ArrayResize(data,ArraySize(data)-1);
+ ulong started=GetTickCount64();ResetLastError();
  int code=WebRequest("POST",EAC_ORIGIN+path,"Content-Type: application/json\r\nAccept: application/json\r\nOrigin: "+EAC_ORIGIN+"\r\nUser-Agent: EACloud-Observer/1.0\r\nX-EA-Robot-Token: "+EAC_TOKEN+"\r\n",10000,data,response,responseHeaders);
+ int transportError=GetLastError();
  string answer=CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8);
  bool matches=true;
- if(ArraySize(EAC_queue)>0){
+ if(sendEvent){
   int begin=StringFind(body,"\"eventId\":\"")+11;
   int end=StringFind(body,"\"",begin);
   string eventId=StringSubstr(body,begin,end-begin);
   matches=end>begin&&StringFind(answer,"\"eventId\":\""+eventId+"\"")>=0;
  }
- if(code>=200&&code<300&&matches&&StringFind(answer,"\"received\":true")>=0&&StringFind(answer,"\"execution\":false")>=0) {
-  EAC_status="Acknowledged - capture only";EAC_attempt=0;
-  if(ArraySize(EAC_queue)>0){ArrayRemove(EAC_queue,0,1);EAC_Persist();}
-  EAC_next=TimeLocal()+(ArraySize(EAC_queue)>0?1:20);
+ if(code>=200&&code<300&&matches&&StringFind(answer,"\"received\":true")>=0) {
+  EAC_status="API acknowledged; check portal execution history";EAC_attempt=0;if(!sendEvent)EAC_heartbeatAt=TimeLocal();
+  if(sendEvent){ArrayRemove(EAC_queue,queueIndex,1);EAC_Persist();}
+  EAC_next=TimeLocal()+(ArraySize(EAC_queue)>0?0:5);
  }else{
   EAC_attempt++;int delay=(int)MathMin(30,MathPow(2,MathMin(5,EAC_attempt)));
   EAC_next=TimeLocal()+delay;EAC_status="Not acknowledged (HTTP "+(string)code+")";
+  Print("EACloud HTTP ",code," transport_error ",transportError," elapsed_ms ",GetTickCount64()-started," response_bytes ",ArraySize(response));
   // Never print credentials or raw payloads.
  }
  EAC_Panel();

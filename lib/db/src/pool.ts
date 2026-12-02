@@ -42,11 +42,13 @@ export async function withPoolClient<T>(
 }
 
 export function createDatabasePool(connectionString: string) {
+  const idle=process.env.EA_DB_CONNECTION_IDLE_MS===undefined?10000:Number(process.env.EA_DB_CONNECTION_IDLE_MS);
+  if(!Number.isSafeInteger(idle)||idle<1000)throw Error('INVALID_DATABASE_IDLE_TIMEOUT');
   const pool = new pg.Pool({
     connectionString,
     max: 10,
     connectionTimeoutMillis: 10_000,
-    idleTimeoutMillis: 10_000,
+    idleTimeoutMillis: idle,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
     // Bound queries even on broken sockets. Do not send new PostgreSQL startup

@@ -320,6 +320,24 @@ router.get(
     }
   },
 );
+// Owner-only maintenance; no visible connection form or broker permission change.
+router.post('/admin/ea-builder/robots/:id/rotate-token',requireAuth,approved,async(req:AuthRequest,res)=>{
+ res.setHeader('Cache-Control','no-store');
+ if(req.body?.confirm!==true){res.status(400).json({error:'Explicit token rotation required.'});return;}
+ try{
+  const token='eacr_'+randomBytes(32).toString('hex');
+  const outcome=await db.transaction(async(tx)=>{
+   await lockMentor(tx,req.userId!);
+   const [robot]=await tx.select().from(robotBuildsTable).where(and(eq(robotBuildsTable.id,String(req.params.id)),eq(robotBuildsTable.mentorId,req.userId!))).for('update').limit(1);
+   if(!robot||robot.revokedAt)return 'missing';
+   if(robot.copyEnabled||robot.inventoryCount!==0||robot.queueDepth!==0)return 'busy';
+   await tx.update(robotBuildsTable).set({tokenHash:hash(token)}).where(eq(robotBuildsTable.id,robot.id));return 'rotated';
+  });
+  if(outcome==='missing'){res.status(404).json({error:'Robot not found.'});return;}
+  if(outcome==='busy'){res.status(409).json({error:'Pause sharing and require flat, drained source before rotating.'});return;}
+  res.json({rotated:true,token});
+ }catch(err){failure(req,res,err);}
+});
 router.post(
   "/admin/ea-builder/robots/:id/enable-copy",
   requireAuth,

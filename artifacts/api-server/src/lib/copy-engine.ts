@@ -323,23 +323,18 @@ export interface SignalRunResult {
 // One client failing must NOT stop the others, so each is wrapped in try/catch.
 // Returns a per-outcome tally so the worker can decide whether to retry the signal.
 export async function runSignal(signal: TradeSignal, log: Logger, observerDispatch: typeof syncObserverPosition = syncObserverPosition, sessionRegistry: typeof receivingSessions = receivingSessions): Promise<SignalRunResult> {
-  const clients = await db.select().from(appAccessTable)
+  const [clients,mentors,pairs]=await Promise.all([
+    db.select().from(appAccessTable)
     .where(or(eq(appAccessTable.mentorId, signal.mentorId),and(
       isNull(appAccessTable.mentorId),
       inArray(appAccessTable.licenseKey,db.select({key:licensesTable.key}).from(licensesTable).where(eq(licensesTable.mentorId,signal.mentorId))),
-    )));
-
-  // Resolve the mentor's CURRENT EA name (robotName) at execution time so every
-  // new trade comment reflects the latest value configured in the Mentor Portal.
-  const [mentor] = await db.select({ robotName: usersTable.robotName })
-    .from(usersTable).where(eq(usersTable.id, signal.mentorId)).limit(1);
-  const eaName = (mentor?.robotName ?? "").trim();
-
-  // Load the mentor's ACTIVE trading pairs once and resolve the canonical pair
-  // for this signal's symbol. Drives per-client broker-symbol remap + custom lot
-  // sizing. Only active pairs are honoured — matching what clients can see/edit.
-  const pairs = await db.select().from(symbolPairsTable)
-    .where(and(eq(symbolPairsTable.mentorId, signal.mentorId), eq(symbolPairsTable.isActive, true)));
+    ))),
+    db.select({ robotName: usersTable.robotName })
+    .from(usersTable).where(eq(usersTable.id, signal.mentorId)).limit(1),
+    db.select().from(symbolPairsTable)
+    .where(and(eq(symbolPairsTable.mentorId, signal.mentorId), eq(symbolPairsTable.isActive, true)))
+  ]);
+  const eaName=(mentors[0]?.robotName??'').trim();
   const canonicalPair = resolvePairName(signal.symbol, pairs);
 
   const approved = clients.filter((c) => c.status === "approved");
@@ -379,9 +374,11 @@ export async function runSignal(signal: TradeSignal, log: Logger, observerDispat
   for(const client of clients){
     if(!sessions){queue.push({client});continue;}
     if(client.status!=='approved')continue;
+    const clientSessions=sessions.filter(v=>v.owner_id===client.id);
+    if(!clientSessions.length)continue; // No authorized worker: avoid unused credential/DB requests.
     const [legacy]=await db.select().from(clientSettingsTable).where(eq(clientSettingsTable.clientId,client.id)).limit(1);
     const owned=(await pool.query("SELECT login,server,broker,account_mode,encrypted_password,owner_kind,owner_id,state,account_role FROM mt5_account_inventory WHERE (owner_kind='client' AND owner_id=$1) OR (login=$2 AND server=$3)",[client.id,legacy?.mt5Login??'',legacy?.mt5Server??''])).rows;
-    for(const session of sessions.filter(v=>v.owner_id===client.id)){
+    for(const session of clientSessions){
       const receiving=receivingAccount(session,client.id,owned,legacy);
       if(!receiving){log.warn({clientId:client.id,signalId:signal.id},'Receiving account disconnected or original ownership changed; account excluded');continue;}
       queue.push({client,receiving});

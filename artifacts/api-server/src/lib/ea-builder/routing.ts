@@ -241,5 +241,7 @@ export async function routeSnapshot(
       status: "pending",
     })
     .returning({ id: tradeSignalsTable.id });
+  // PostgreSQL delivers this hint only after the surrounding transaction commits.
+  await tx.execute(sql`SELECT pg_notify('ea_copy_signals', ${String(signal.id)})`);
   return { state: "enqueued", signalId: signal.id };
 }

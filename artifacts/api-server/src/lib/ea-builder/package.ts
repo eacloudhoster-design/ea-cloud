@@ -17,7 +17,8 @@ export function toolkitPackage(opts: {
   let observer =
     `// CAPTURE-ONLY OBSERVER. This is NOT the SMC Blueprint trading EA.\n#property strict\n#property version "1.00"\n#property description ${mqlString(opts.name + " - capture-only integration observer; no trades")}\n#include "EACloudBroadcast.mqh"\n` +
     (opts.bitmap ? '#include "EACloudBackground.mqh"\n' : "") +
-    `int OnInit(){EAC_Init();EventSetTimer(1);${opts.bitmap ? "EAC_Background();" : ""}return INIT_SUCCEEDED;}\nvoid OnTick(){}\nvoid OnTimer(){EAC_Timer();}\nvoid OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &request,const MqlTradeResult &result){EAC_Transaction(trans);}\nvoid OnDeinit(const int reason){EventKillTimer();EAC_Stop();${opts.bitmap ? 'ResourceFree("EAC_Background_"+EAC_ID);' : ""}}\n` +
+    (!opts.existingObserver ? 'string EAC_Heartbeat(){return "{}";}\n' : "") +
+    `int OnInit(){EAC_Init();EventSetMillisecondTimer(200);${opts.bitmap ? "EAC_Background();" : ""}return INIT_SUCCEEDED;}\nvoid OnTick(){}\nvoid OnTimer(){EAC_Timer();}\nvoid OnTradeTransaction(const MqlTradeTransaction &trans,const MqlTradeRequest &request,const MqlTradeResult &result){EAC_Transaction(trans);}\nvoid OnDeinit(const int reason){EventKillTimer();EAC_Stop();${opts.bitmap ? 'ResourceFree("EAC_Background_"+EAC_ID);' : ""}}\n` +
     (opts.bitmap
       ? "void OnChartEvent(const int id,const long &l,const double &d,const string &s){if(id==CHARTEVENT_CHART_CHANGE)EAC_Background();}\n"
       : "");
@@ -33,7 +34,7 @@ export function toolkitPackage(opts: {
       )
       .replace(
         "{EAC_Transaction(trans);}",
-        "{/* Account-history polling is authoritative across charts. */}",
+        "{EAC_scanNext=0; /* Capture on next timer; durable history remains authoritative. */}",
       )
       .replace(
         '#include "EACloudBroadcast.mqh"\n',
