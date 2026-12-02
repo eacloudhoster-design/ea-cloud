@@ -1,5 +1,5 @@
 import { isSupportedMt5Broker, supportedMt5BrokerIds } from "../../../../lib/mt5-ui/supported-brokers.mjs";
-import {botSessionQueueEnabled,botSessionStatus,queueBotSession,botSessionActivation,freshBotSession} from "../lib/bot-session-queue";
+import {botSessionQueueEnabled,botSessionStatus,botSessionControls,queueBotSession,botSessionActivation,freshBotSession} from "../lib/bot-session-queue";
 import {botActivationBlock} from "../lib/bot-activation";
 import {ensureConnectionRequest,markProvisioningBound,queueProvisioning,matchingProvisioning} from "../lib/mt5-provisioning";
 import { randomUUID } from "node:crypto";
@@ -21,17 +21,20 @@ const requireClientAuth = requireAppSession;
 // Get client's trading settings (create defaults if not exists)
 router.get("/app/trading-controls", requireClientAuth, async (req: any, res) => {
   try {
-    let [settings] = await db.select().from(clientSettingsTable)
-      .where(eq(clientSettingsTable.clientId, req.clientId)).limit(1);
-
+    const queued=botSessionQueueEnabled();
+    let controls=queued?await botSessionControls(req.clientId):null;
+    let settings=controls?.settings;
+    if(!queued)[settings]=await db.select().from(clientSettingsTable).where(eq(clientSettingsTable.clientId,req.clientId)).limit(1);
     if (!settings) {
       [settings] = await db.insert(clientSettingsTable)
         .values({ clientId: req.clientId, copyingEnabled:false }).onConflictDoNothing().returning();
       if(!settings)[settings]=await db.select().from(clientSettingsTable).where(eq(clientSettingsTable.clientId,req.clientId)).limit(1);
+      if(queued){controls=await botSessionControls(req.clientId);settings=controls.settings;}
     }
+    if(!settings)throw Error('Trading settings unavailable');
     // Never expose the encrypted password in API responses.
     const { encryptedMt5Password: _omit, ...safe } = settings;
-    const session=botSessionQueueEnabled()?await botSessionStatus(req.clientId):null;
+    const session=controls?.session??null;
     const activation=botSessionActivation(session)??await botActivationBlock(req.clientId,settings,settings.copyingEnabled===true);
     res.setHeader("Cache-Control","no-store");
     res.json({...safe,copyingRequested:session?.desired??settings.copyingEnabled,botRunning:settings.copyingEnabled===true&&activation===null&&(!botSessionQueueEnabled()||freshBotSession(session)),activation,...(session?{executionSession:session}:{})});

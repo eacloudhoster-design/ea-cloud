@@ -1,11 +1,17 @@
 /** Authenticated intent only. The root controller remains the execution authority. */
 import {createHash,randomUUID} from 'node:crypto';
-import {pool} from '@workspace/db';
+import {pool,db,clientSettingsTable} from '@workspace/db';
+import {eq,sql} from 'drizzle-orm';
 import {readSessionCookie} from './browser-session';
 export function botSessionQueueEnabled(){return process.env.EA_BOT_SESSION_CONTROL==='queue';}
 export async function botSessionStatus(clientId:number){
  const r=await pool.query('SELECT command_id,desired,state,error_code,expires_at,updated_at FROM ea_bot_runtime WHERE owner_id=$1',[clientId]);
  const row=r.rows[0];return row?{commandId:row.command_id,desired:row.desired,state:row.state,errorCode:row.error_code,expiresAt:row.expires_at,updatedAt:row.updated_at}:null;
+}
+/** One database snapshot prevents mixing pre-Start settings with post-Start runtime. */
+export async function botSessionControls(clientId:number){
+ const [row]=await db.select({settings:clientSettingsTable,session:sql<any>`(SELECT json_build_object('commandId',command_id,'desired',desired,'state',state,'errorCode',error_code,'expiresAt',expires_at,'updatedAt',updated_at) FROM ea_bot_runtime WHERE owner_id=${clientId})`}).from(clientSettingsTable).where(eq(clientSettingsTable.clientId,clientId)).limit(1);
+ return row??{settings:undefined,session:null};
 }
 export async function queueBotSession(req:{headers:{cookie?:string};clientId:number},enabled:boolean,updates:Record<string,unknown>={}){
  const token=readSessionCookie(req,'client');if(!token)throw Error('BOT_SESSION_REQUIRED');
