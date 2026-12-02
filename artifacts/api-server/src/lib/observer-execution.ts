@@ -1,3 +1,4 @@
+import {executionStage} from './execution-trace';
 import {policyVolume} from "./copy-policy";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -50,36 +51,14 @@ export async function executeObserver(
     payload.sourceVolume < 0
   )
     return rejected("Unregistered observer signal");
-  // Independent reads retain all existing receipt/owner checks without serial RTTs.
-  const [events,robots,mentors]=await Promise.all([
-    db
-    .select()
+  // Fetch the authenticated source receipt and owned source context in one RTT.
+  const [context]=await executionStage('source_receipt_context',()=>db.select({event:robotEventsTable,robot:robotBuildsTable,mentor:usersTable,ea:easTable})
     .from(robotEventsTable)
-    .where(
-      and(
-        eq(robotEventsTable.id, signal.observerEventId),
-        eq(robotEventsTable.signalId, signal.id),
-        eq(robotEventsTable.mentorId, signal.mentorId),
-      ),
-    )
-    .limit(1),
-    db
-    .select()
-    .from(robotBuildsTable)
-    .where(
-      and(
-        eq(robotBuildsTable.id, payload.robotId),
-        eq(robotBuildsTable.mentorId, signal.mentorId),
-      ),
-    )
-    .limit(1),
-    db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.id, signal.mentorId))
-    .limit(1)
-  ]);
-  const event=events[0],robot=robots[0],mentor=mentors[0];
+    .innerJoin(robotBuildsTable,and(eq(robotBuildsTable.id,payload.robotId),eq(robotBuildsTable.mentorId,signal.mentorId)))
+    .innerJoin(usersTable,eq(usersTable.id,signal.mentorId))
+    .leftJoin(easTable,and(eq(easTable.id,robotBuildsTable.eaId),eq(easTable.mentorId,signal.mentorId)))
+    .where(and(eq(robotEventsTable.id,signal.observerEventId),eq(robotEventsTable.signalId,signal.id),eq(robotEventsTable.mentorId,signal.mentorId))).limit(1));
+  const {event,robot,mentor,ea}=context??{};
   if (!event || !robot || !robot.copyEnabled || robot.revokedAt)
     return rejected("Observer copying disabled or revoked");
   const receipt=event.payload as any;
@@ -101,52 +80,19 @@ export async function executeObserver(
     !["mentor", "superadmin"].includes(mentor.role)
   )
     return rejected("Mentor is not approved");
-  const [ea] = await db
-    .select()
-    .from(easTable)
-    .where(
-      and(eq(easTable.id, robot.eaId), eq(easTable.mentorId, signal.mentorId)),
-    )
-    .limit(1);
   if (!ea?.isActive) return rejected("Source EA is disabled or missing");
-  const access = await resolveAppSessionAccess(client);
-  if ("code" in access || access.mentorId !== signal.mentorId)
-    return rejected("Client licence is not authorized for this mentor");
-  if (
-    !robot.sourceAccount ||
-    !robot.sourceServer ||
-    !(await verifiedSource(
-      db,
-      signal.mentorId,
-      robot.sourceAccount,
-      robot.sourceServer,
-    ))
-  )
-    return rejected(
-      "Source verification expired; reconnect the source account",
-    );
-  const [position] = await db
-    .select()
-    .from(observerPositionsTable)
-    .where(eq(observerPositionsTable.key, payload.sourceKey))
-    .limit(1);
-  if (!position || Number(position.sequence) > payload.sequence)
-    return {
-      ...rejected("Superseded by a newer source-position revision"),
-      ok: true,
-      httpStatus: 200,
-    };
   const allocationKey=(key:string)=>settings.accountScopedAllocation===true?createHash('sha256').update(JSON.stringify(['account-allocation-v1',settings.mt5Login,settings.mt5Server,key])).digest('hex'):key;
-  let [allocation] = await db
-    .select()
-    .from(observerAllocationsTable)
-    .where(
-      and(
-        eq(observerAllocationsTable.clientId, client.id),
-        eq(observerAllocationsTable.sourceKey, allocationKey(payload.sourceKey)),
-      ),
-    )
-    .limit(1);
+  // Independent reads share the bounded pool; no entitlement cache or skipped check.
+  const [access,sourceVerified,positions,allocations]=await executionStage('source_licence_position_allocation',()=>Promise.all([
+    resolveAppSessionAccess(client),
+    robot.sourceAccount&&robot.sourceServer?verifiedSource(db,signal.mentorId,robot.sourceAccount,robot.sourceServer):Promise.resolve(false),
+    db.select().from(observerPositionsTable).where(eq(observerPositionsTable.key,payload.sourceKey)).limit(1),
+    db.select().from(observerAllocationsTable).where(and(eq(observerAllocationsTable.clientId,client.id),eq(observerAllocationsTable.sourceKey,allocationKey(payload.sourceKey)))).limit(1),
+  ]));
+  if ("code" in access || access.mentorId !== signal.mentorId)return rejected("Client licence is not authorized for this mentor");
+  if(!sourceVerified)return rejected("Source verification expired; reconnect the source account");
+  const position=positions[0];let allocation=allocations[0];
+  if (!position || Number(position.sequence) > payload.sequence)return {...rejected("Superseded by a newer source-position revision"),ok:true,httpStatus:200};
   if (!allocation && payload.sourceVolume === 0)
     return {
       ...rejected("Already flat; no allocation was opened"),
@@ -204,7 +150,7 @@ export async function executeObserver(
     (settings.mentorPolicy?policyVolume(Math.min(cap,payload.sourceVolume*scale),payload.sourceVolume,settings.mentorPolicy):Math.min(cap,payload.sourceVolume*scale)) *
     (payload.side === "BUY" ? 1 : -1);
   const [currentOwner]=await db.select().from(appAccessTable).where(eq(appAccessTable.id,client.id)).limit(1);
-  const currentAccess=await resolveAppSessionAccess(currentOwner);
+  const currentAccess=await executionStage('fresh_owner_licence',()=>resolveAppSessionAccess(currentOwner));
   if("code" in currentAccess || currentAccess.mentorId!==signal.mentorId || allocation.mentorId!==signal.mentorId)return rejected("Client ownership changed before dispatch");
   const input={
     login: settings.mt5Login,
@@ -225,5 +171,5 @@ export async function executeObserver(
     maxDailyDrawdown: Number(settings.maxDailyDrawdown ?? 5),
   };
   if(isPending)return syncObserverPending({...input,target:Math.abs(target),orderType:payload.orderType,state:payload.state,price:payload.price,stoplimit:payload.stoplimit,typeTime:payload.typeTime,expiration:payload.expiration});
-  return dispatch(input);
+  return executionStage('gateway_dispatch_and_broker_receipt',()=>dispatch(input));
 }

@@ -6,7 +6,8 @@ import {randomBytes} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {build} from '../../../artifacts/api-server/node_modules/esbuild/lib/main.js';
-export async function copierFixture(){
+export async function copierFixture(options={}){
+ let databaseLatencyMs=0,databaseRequests=0;
  const directory=await mkdtemp(join(tmpdir(),'ea-copier-e2e-'));
  let engine,postgres=false;
  if(process.env.EA_TEST_PG_URL){
@@ -37,11 +38,12 @@ export async function copierFixture(){
   for(const index of t.indexes){const cfg=index.config;if(cfg.unique)await engine.exec(`CREATE UNIQUE INDEX "${cfg.name}" ON "${t.name}" (${cfg.columns.map(c=>'"'+c.name+'"').join(',')})`);}
  }
  const query=async(config,params)=>{
+  databaseRequests++;if(databaseLatencyMs)await new Promise(r=>setTimeout(r,databaseLatencyMs));
   if(postgres)return engine.query(config,params);
   const r=await engine.query(typeof config==='string'?config:config.text,params,{rowMode:config.rowMode==='array'?'array':'object'});return {rows:r.rows,fields:r.fields};
  };
  globalThis.__copierSchema=schema;globalThis.__copierPool={query,connect:async()=>postgres?await engine.connect():({query,release(){}})};globalThis.__copierDb=drizzle(globalThis.__copierPool);
- await build({stdin:{contents:`export {routeSnapshot,sourceKey} from './artifacts/api-server/src/lib/ea-builder/routing';export {robotEvent} from './artifacts/api-server/src/lib/ea-builder/contracts';export {runSignal,resolveVolume} from './artifacts/api-server/src/lib/copy-engine';export {executeObserver} from './artifacts/api-server/src/lib/observer-execution';export {botSessionControls} from './artifacts/api-server/src/lib/bot-session-queue';export {encryptMT5Password} from './artifacts/api-server/src/lib/mt5-crypto';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:join(directory,'engine.mjs'),banner,logLevel:'silent',plugins:[{name:'isolated-db',setup(b){b.onResolve({filter:/^@workspace\/db$/},()=>({path:'db',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:`export const db=globalThis.__copierDb;export const pool=globalThis.__copierPool;${Object.keys(schema).filter(k=>k.endsWith('Table')).map(k=>`export const ${k}=globalThis.__copierSchema.${k};`).join('')}`,loader:'js'}));b.onResolve({filter:/^\.\.\/ws$/},()=>({path:'ws',namespace:'quiet'}));b.onResolve({filter:/^\.\/trading-activity$/},()=>({path:'activity',namespace:'quiet'}));b.onLoad({filter:/.*/,namespace:'quiet'},()=>({contents:'export const broadcastToClient=()=>{};export const recordExecutionActivity=async()=>{};',loader:'js'}));}}]});
+ await build({stdin:{contents:`export {routeSnapshot,sourceKey} from './artifacts/api-server/src/lib/ea-builder/routing';export {robotEvent} from './artifacts/api-server/src/lib/ea-builder/contracts';export {runSignal,resolveVolume} from './artifacts/api-server/src/lib/copy-engine';export {executeObserver} from './artifacts/api-server/src/lib/observer-execution';export {botSessionControls} from './artifacts/api-server/src/lib/bot-session-queue';export {encryptMT5Password} from './artifacts/api-server/src/lib/mt5-crypto';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:join(directory,'engine.mjs'),banner,logLevel:'silent',plugins:[{name:'isolated-db',setup(b){if(options.sourceOverrides)b.onLoad({filter:/\.ts$/},args=>{const contents=options.sourceOverrides.get(args.path);if(contents!==undefined)return {contents,loader:'ts'};});b.onResolve({filter:/^@workspace\/db$/},()=>({path:'db',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:`export const db=globalThis.__copierDb;export const pool=globalThis.__copierPool;${Object.keys(schema).filter(k=>k.endsWith('Table')).map(k=>`export const ${k}=globalThis.__copierSchema.${k};`).join('')}`,loader:'js'}));b.onResolve({filter:/^\.\.\/ws$/},()=>({path:'ws',namespace:'quiet'}));b.onResolve({filter:/^\.\/trading-activity$/},()=>({path:'activity',namespace:'quiet'}));b.onLoad({filter:/.*/,namespace:'quiet'},()=>({contents:'export const broadcastToClient=()=>{};export const recordExecutionActivity=async()=>{};',loader:'js'}));}}]});
  const api=await import(pathToFileURL(join(directory,'engine.mjs')));
  const token=randomBytes(32).toString('hex');let child,port;
  const start=async()=>{
@@ -54,5 +56,5 @@ export async function copierFixture(){
  const workerSource=await readFile('artifacts/api-server/src/lib/signal-worker.ts','utf8');
  const claimSQL=workerSource.match(/WITH superseded AS \([\s\S]*?RETURNING id/)[0].replaceAll('${tradeSignalsTable}','trade_signals').replaceAll('${lease}',"interval '10 minutes'");
  await start();
- return {databaseKind:postgres?'PostgreSQL16':'PGlite',api,db:globalThis.__copierDb,schema,engine,call,claimSQL,restart:async()=>{await stop();await start();},close:async()=>{await stop();await engine.close();await rm(directory,{recursive:true,force:true});delete globalThis.__copierDb;delete globalThis.__copierSchema;}};
+ return {setDatabaseLatency(ms){databaseLatencyMs=ms;databaseRequests=0;},databaseRequests:()=>databaseRequests,databaseKind:postgres?'PostgreSQL16':'PGlite',api,db:globalThis.__copierDb,schema,engine,call,claimSQL,restart:async()=>{await stop();await start();},close:async()=>{await stop();await engine.close();await rm(directory,{recursive:true,force:true});delete globalThis.__copierDb;delete globalThis.__copierSchema;}};
 }

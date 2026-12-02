@@ -1,3 +1,4 @@
+import {traceExecution,executionStage,executionTrace} from './execution-trace';
 import {copyTiming,followerConcurrency} from './copy-timing';
 import {receivingAccount} from './receiving-account';
 import {effectiveCopySettings,policyVolume} from "./copy-policy";
@@ -113,6 +114,8 @@ function vpsSummary(r: VpsResult): Record<string, unknown> {
     magic: Number.isSafeInteger(inner?.magic)?inner?.magic:null,
     symbol: typeof inner?.symbol==='string'?inner.symbol:null,
     tickets: Array.isArray(inner?.tickets)?inner.tickets.filter((v:unknown)=>typeof v==='string'&&/^\d+$/.test(v)).slice(0,100):[],
+    workerRequestMs: typeof raw?.worker_request_elapsed_ms==='number'&&Number.isFinite(raw.worker_request_elapsed_ms)&&raw.worker_request_elapsed_ms>=0?raw.worker_request_elapsed_ms:null,
+    gatewayWorkerRoundTripMs:typeof raw?.gateway_worker_round_trip_ms==='number'&&Number.isFinite(raw.gateway_worker_round_trip_ms)&&raw.gateway_worker_round_trip_ms>=0?raw.gateway_worker_round_trip_ms:null,
     detail: raw?.detail ?? null, // FastAPI error detail (e.g. "Not Found")
   };
 }
@@ -232,17 +235,18 @@ async function executeForClient(signal: TradeSignal, client: AppAccess, eaName: 
   const accountKey=receiving?JSON.stringify([receiving.login,receiving.server]):undefined;
   const skip=(reason:string)=>recordSkip(signal,client,reason,log,accountKey);
   // Idempotency: never repeat finished work or risk a duplicate fill on retry.
-  const prior = await priorOutcome(signal.id, client.id,!!signal.observerEventId,accountKey);
+  const prior = await executionStage('idempotency_read',()=>priorOutcome(signal.id, client.id,!!signal.observerEventId,accountKey));
   if (prior !== null) {
     log.info({ signalId: signal.id, clientId: client.id, prior }, "[CopyEngine] client already settled — skipping");
     if(signal.observerEventId&&prior==="failed_terminal")return prior;
     return prior === "skipped" || prior === "success" ? prior : "already_done";
   }
 
-  const [storedSettings] = await db.select().from(clientSettingsTable)
-    .where(eq(clientSettingsTable.clientId, client.id)).limit(1);
-
-  const [policy]=await db.select().from(mentorCopyPoliciesTable).where(and(eq(mentorCopyPoliciesTable.clientId,client.id),eq(mentorCopyPoliciesTable.mentorId,signal.mentorId))).limit(1);
+  const [settingsRows,policyRows]=await executionStage('client_settings_and_risk_policy',()=>Promise.all([
+    db.select().from(clientSettingsTable).where(eq(clientSettingsTable.clientId,client.id)).limit(1),
+    db.select().from(mentorCopyPoliciesTable).where(and(eq(mentorCopyPoliciesTable.clientId,client.id),eq(mentorCopyPoliciesTable.mentorId,signal.mentorId))).limit(1),
+  ]));
+  const storedSettings=settingsRows[0],policy=policyRows[0];
   const settings=storedSettings?effectiveCopySettings(storedSettings,policy):null;
   if(settings&&receiving){const selected=settings.mt5Login===receiving.login&&settings.mt5Server===receiving.server;Object.assign(settings,{mt5Login:receiving.login,mt5Server:receiving.server,mt5Broker:receiving.broker,encryptedMt5Password:receiving.encrypted_password,mt5Connected:true,accountScopedAllocation:!selected});}
   if(!settings)return skip("Explicit mentor allocation policy and valid client limits required");
@@ -289,16 +293,16 @@ async function executeForClient(signal: TradeSignal, client: AppAccess, eaName: 
     const [pending]=await db.insert(tradeExecutionsTable).values({signalId:signal.id,mentorId:signal.mentorId,clientId:client.id,signalKind:"SYNC",symbol,action:"SYNC",status:"pending",mentorTicket:signal.ticket,...(accountKey?{vpsResponse:JSON.stringify({accountKey})}:{})}).returning();
     pushUpdate(client.id,pending);
     const startedAt=Date.now(),started=performance.now();
-    const result=await executeObserver(signal,client,settings,password,symbol,async source=>{
+    const result=await executionStage('observer_validation_and_dispatch',()=>executeObserver(signal,client,settings,password,symbol,async source=>{
       let lots=resolveVolume(source,settings,customLot,true);
       if(settings.lotMode==='risk_percent'&&customLot===null){
         const raw=JSON.parse(signal.rawPayload??'null');if(!raw)throw Error("Registered observer payload required");
         lots=await sizeObserverPosition({login:settings.mt5Login!,server:settings.mt5Server!,password,symbol,side:raw.side==='SELL'?1:0,method:'risk_percent',risk_percent:Number(settings.riskPercent),stop_loss:Number(signal.stopLoss),max_lots:Number(settings.maxLotSize),...(raw.protocol==='EA_OBSERVER_PENDING_V1'?{entry_price:Number(raw.price)}:{})});
       }
       return policyVolume(lots,source,policy);
-    },observerDispatch);
-    const timing=copyTiming(signal.createdAt,startedAt,performance.now()-started);
-    log.info({signalId:signal.id,clientId:client.id,executionId:pending.id,ok:result.ok,retcode:result.retcode,timing},'[CopyEngine] observer receipt timing; broker fill requires broker evidence');
+    },observerDispatch));
+    const timing={...copyTiming(signal.createdAt,startedAt,performance.now()-started),stages:executionTrace()};
+    log.info({signalId:signal.id,clientId:client.id,executionId:pending.id,ok:result.ok,retcode:result.retcode,timing,stages:executionTrace()},'[CopyEngine] observer receipt timing; broker fill requires broker evidence');
     return settleExecution(pending.id,client.id,result,log,accountKey,timing);
   }
 
@@ -323,7 +327,11 @@ export interface SignalRunResult {
 // One client failing must NOT stop the others, so each is wrapped in try/catch.
 // Returns a per-outcome tally so the worker can decide whether to retry the signal.
 export async function runSignal(signal: TradeSignal, log: Logger, observerDispatch: typeof syncObserverPosition = syncObserverPosition, sessionRegistry: typeof receivingSessions = receivingSessions): Promise<SignalRunResult> {
-  const [clients,mentors,pairs]=await Promise.all([
+  return traceExecution(()=>runSignalMeasured(signal,log,observerDispatch,sessionRegistry));
+}
+async function runSignalMeasured(signal:TradeSignal,log:Logger,observerDispatch:typeof syncObserverPosition,sessionRegistry:typeof receivingSessions):Promise<SignalRunResult>{
+  const runStartedAt=Date.now();
+  const [clients,mentors,pairs]=await executionStage('mentor_subscribers_and_symbols',()=>Promise.all([
     db.select().from(appAccessTable)
     .where(or(eq(appAccessTable.mentorId, signal.mentorId),and(
       isNull(appAccessTable.mentorId),
@@ -333,7 +341,7 @@ export async function runSignal(signal: TradeSignal, log: Logger, observerDispat
     .from(usersTable).where(eq(usersTable.id, signal.mentorId)).limit(1),
     db.select().from(symbolPairsTable)
     .where(and(eq(symbolPairsTable.mentorId, signal.mentorId), eq(symbolPairsTable.isActive, true)))
-  ]);
+  ]));
   const eaName=(mentors[0]?.robotName??'').trim();
   const canonicalPair = resolvePairName(signal.symbol, pairs);
 
@@ -369,17 +377,21 @@ export async function runSignal(signal: TradeSignal, log: Logger, observerDispat
 
   // Additional accounts require BOTH original ownership and an explicit active
   // private SDK session. Merely linking an account never enables copying.
-  const sessions=process.env.COPY_ENGINE_MULTI_ACCOUNT==='1'?await sessionRegistry():null;
+  const sessions=process.env.COPY_ENGINE_MULTI_ACCOUNT==='1'?await executionStage('receiving_session_registry',()=>sessionRegistry()):null;
   const queue:Array<{client:AppAccess;receiving?:any}>=[];
+  const eligible=clients.filter(c=>c.status==='approved'&&sessions?.some(v=>v.owner_id===c.id));
+  const legacyRows=eligible.length?await executionStage('receiving_settings_batch',()=>db.select().from(clientSettingsTable).where(inArray(clientSettingsTable.clientId,eligible.map(c=>c.id)))):[];
+  // Include explicit inventory disconnects/other owners matching legacy identity:
+  // these must override a stale connected flag exactly as before.
+  const owned=eligible.length?await executionStage('receiving_inventory_batch',()=>pool.query("SELECT login,server,broker,account_mode,encrypted_password,owner_kind,owner_id,state,account_role FROM mt5_account_inventory WHERE (owner_kind='client' AND owner_id=ANY($1::integer[])) OR (login,server) IN (SELECT * FROM unnest($2::text[],$3::text[]))",[eligible.map(c=>c.id),legacyRows.map(r=>r.mt5Login??''),legacyRows.map(r=>r.mt5Server??'')])):null;
   for(const client of clients){
     if(!sessions){queue.push({client});continue;}
     if(client.status!=='approved')continue;
     const clientSessions=sessions.filter(v=>v.owner_id===client.id);
     if(!clientSessions.length)continue; // No authorized worker: avoid unused credential/DB requests.
-    const [legacy]=await db.select().from(clientSettingsTable).where(eq(clientSettingsTable.clientId,client.id)).limit(1);
-    const owned=(await pool.query("SELECT login,server,broker,account_mode,encrypted_password,owner_kind,owner_id,state,account_role FROM mt5_account_inventory WHERE (owner_kind='client' AND owner_id=$1) OR (login=$2 AND server=$3)",[client.id,legacy?.mt5Login??'',legacy?.mt5Server??''])).rows;
+    const legacy=legacyRows.find(r=>r.clientId===client.id);
     for(const session of clientSessions){
-      const receiving=receivingAccount(session,client.id,owned,legacy);
+      const receiving=receivingAccount(session,client.id,owned?.rows??[],legacy);
       if(!receiving){log.warn({clientId:client.id,signalId:signal.id},'Receiving account disconnected or original ownership changed; account excluded');continue;}
       queue.push({client,receiving});
     }
@@ -394,7 +406,7 @@ export async function runSignal(signal: TradeSignal, log: Logger, observerDispat
       continue;
     }
     try {
-      const outcome = await executeForClient(signal, client, eaName, canonicalPair, log,observerDispatch,receiving);
+      const outcome = await traceExecution(()=>executeForClient(signal, client, eaName, canonicalPair, log,observerDispatch,receiving));
       switch (outcome) {
         case "success": tally.succeeded++; tally.attempted++; break;
         case "failed_retryable": tally.failedRetryable++; tally.attempted++; break;
@@ -413,6 +425,6 @@ export async function runSignal(signal: TradeSignal, log: Logger, observerDispat
   };
   await Promise.all(Array.from({length:followerConcurrency(jobCount)},()=>consume()));
 
-  log.info({ mentorId: signal.mentorId, signalId: signal.id, ...tally }, "[CopyEngine] signal processing complete");
+  log.info({ mentorId: signal.mentorId, signalId: signal.id, ...tally, queueBeforeRunMs:Math.max(0,runStartedAt-new Date(signal.createdAt).getTime()),stages:executionTrace() }, "[CopyEngine] signal processing complete");
   return tally;
 }

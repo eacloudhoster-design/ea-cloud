@@ -1,6 +1,7 @@
 /** Authenticated intent only. The root controller remains the execution authority. */
 import {createHash,randomUUID} from 'node:crypto';
 import {pool,db,clientSettingsTable} from '@workspace/db';
+import {withPoolClient} from '../../../../lib/db/src/pool';
 import {eq,sql} from 'drizzle-orm';
 import {readSessionCookie} from './browser-session';
 export function botSessionQueueEnabled(){return process.env.EA_BOT_SESSION_CONTROL==='queue';}
@@ -15,8 +16,8 @@ export async function botSessionControls(clientId:number){
 }
 export async function queueBotSession(req:{headers:{cookie?:string};clientId:number},enabled:boolean,updates:Record<string,unknown>={}){
  const token=readSessionCookie(req,'client');if(!token)throw Error('BOT_SESSION_REQUIRED');
- const id=randomUUID(),hash=createHash('sha256').update(token).digest('hex'),db=await pool.connect();
- try{
+ const id=randomUUID(),hash=createHash('sha256').update(token).digest('hex');
+ return withPoolClient(pool,async db=>{try{
   await db.query('BEGIN');
   await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['ea-bot-owner:'+req.clientId]);
   // A queued Start is not copying permission. Stop revokes preference immediately.
@@ -27,7 +28,7 @@ export async function queueBotSession(req:{headers:{cookie?:string};clientId:num
   await db.query("INSERT INTO ea_bot_commands(id,owner_id,action,session_hash,state) VALUES($1,$2,$3,$4,'pending')",[id,req.clientId,enabled?'start':'stop',hash]);
   await db.query("INSERT INTO ea_bot_runtime(owner_id,command_id,desired,state) VALUES($1,$2,$3,$4) ON CONFLICT(owner_id) DO UPDATE SET command_id=excluded.command_id,desired=excluded.desired,state=excluded.state,error_code=NULL,expires_at=NULL,updated_at=clock_timestamp()",[req.clientId,id,enabled,enabled?'start_requested':'stop_requested']);
   await db.query('COMMIT');return {commandId:id,desired:enabled,state:enabled?'start_requested':'stop_requested'};
- }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
+ }catch(e){await db.query('ROLLBACK');throw e;}});
 }
 
 export function botSessionActivation(session:any){

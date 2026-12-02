@@ -146,11 +146,15 @@ async function tick(log: Logger): Promise<void> {
   if (ticking || stopped) { pendingWake = true; return; }
   ticking = true;
   try {
+    const claimStarted=performance.now();
     const ids = await claimSignals();
+    const claimMs=Math.round(performance.now()-claimStarted);
     lastHealthyPoll=Date.now();
     if (ids.length === 0) return;
 
+    const loadStarted=performance.now();
     const signals = await db.select().from(tradeSignalsTable).where(inArray(tradeSignalsTable.id, ids));
+    log.info({signalIds:ids,claimMs,loadMs:Math.round(performance.now()-loadStarted)},'[SignalWorker] claim and load timings');
     // Different mentors run in parallel; per-mentor ordering already guaranteed
     // by the claim (one signal per mentor per tick).
     await Promise.all(signals.map((s) => processSignal(s, log)));
