@@ -63,7 +63,8 @@ bool EAC_Enqueue(string value) {
  int n=ArraySize(EAC_queue);
  if(n>=256){EAC_status="OUTBOX FULL - EVENT NOT CAPTURED";Print("EA Cloud: outbox full; event not queued. Reconcile history before restarting.");EAC_Panel();return false;}
  ArrayResize(EAC_queue,n+1);EAC_queue[n]=value;
- if(!EAC_Persist()){ArrayResize(EAC_queue,n);EAC_Panel();return false;}EAC_Panel();return true;
+ if(!EAC_Persist()){ArrayResize(EAC_queue,n);EAC_Panel();return false;}
+ if(n==0&&EAC_attempt==0)EAC_next=0;EAC_Panel();return true;
 }
 bool EAC_SelectPosition(ulong identifier) {
  for(int i=0;i<PositionsTotal();i++)if(PositionGetTicket(i)>0&&(ulong)PositionGetInteger(POSITION_IDENTIFIER)==identifier)return true;

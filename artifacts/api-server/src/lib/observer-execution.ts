@@ -199,8 +199,9 @@ export async function executeObserver(
   const target =
     (settings.mentorPolicy?policyVolume(Math.min(cap,payload.sourceVolume*scale),payload.sourceVolume,settings.mentorPolicy):Math.min(cap,payload.sourceVolume*scale)) *
     (payload.side === "BUY" ? 1 : -1);
-  const [currentOwner]=await db.select({mentorId:appAccessTable.mentorId,status:appAccessTable.status}).from(appAccessTable).where(eq(appAccessTable.id,client.id)).limit(1);
-  if(currentOwner?.mentorId!==signal.mentorId || currentOwner.status!=="approved" || allocation.mentorId!==signal.mentorId)return rejected("Client ownership changed before dispatch");
+  const [currentOwner]=await db.select().from(appAccessTable).where(eq(appAccessTable.id,client.id)).limit(1);
+  const currentAccess=await resolveAppSessionAccess(currentOwner);
+  if("code" in currentAccess || currentAccess.mentorId!==signal.mentorId || allocation.mentorId!==signal.mentorId)return rejected("Client ownership changed before dispatch");
   const input={
     login: settings.mt5Login,
     password,

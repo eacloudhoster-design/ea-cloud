@@ -54,6 +54,8 @@ test('mentor database routing to five isolated HTTP workers: mapping, replay, di
    await db.insert(s.clientSettingsTable).values({clientId:i,mt5Login:String(i),mt5Server:'SimulationOnly',mt5Broker:brokers[i-1],encryptedMt5Password:api.encryptMT5Password('synthetic-password'),mt5Connected:true,copyingEnabled:true,lotMode:i===2?'multiplier':'fixed',fixedLotSize:'0.10',lotMultiplier:'2',maxLotSize:i===4?'0.08':'1'});
    await db.insert(s.clientSymbolConfigsTable).values({clientId:i,pairName:'EURUSD',selectedSymbol:'EURUSD.'+brokers[i-1],customLotSize:i===3?'0.06':null});
   }
+  // A genuine licence resolves a missing cached mentor link without rewriting the client.
+  await engine.exec('UPDATE app_access SET mentor_id=NULL WHERE id=5');
   // Measure a cold, healthy full pipeline before injecting failures.
   const coldStart=performance.now();let cold=await enqueue(1,.2,'BUY','900');
   assert.equal((await execute(cold.signal)).succeeded,5);const coldMs=performance.now()-coldStart;

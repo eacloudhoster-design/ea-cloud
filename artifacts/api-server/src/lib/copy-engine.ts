@@ -1,3 +1,4 @@
+import {copyTiming,followerConcurrency} from './copy-timing';
 import {receivingAccount} from './receiving-account';
 import {effectiveCopySettings,policyVolume} from "./copy-policy";
 import {executeObserver} from "./observer-execution";
@@ -6,6 +7,7 @@ import { recordExecutionActivity } from "./trading-activity";
 import {
   db,pool,
   appAccessTable,
+  licensesTable,
   clientSettingsTable,
   mentorCopyPoliciesTable,
   symbolPairsTable,
@@ -17,7 +19,7 @@ import {
   type ClientSettings,
   type SymbolPair,
 } from "@workspace/db";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, or, isNull, inArray, desc, sql } from "drizzle-orm";
 import type { Logger } from "pino";
 import { decryptMT5Password } from "./mt5-crypto";
 import { type VpsResult } from "./mt5-vps";
@@ -134,6 +136,7 @@ async function recordSkip(
   reason: string,
   log: Logger,
   accountKey?:string,
+  timing?:ReturnType<typeof copyTiming>,
 ): Promise<ClientOutcome> {
   const [row] = await db.insert(tradeExecutionsTable).values({
     signalId: signal.id,
@@ -205,6 +208,7 @@ async function settleExecution(
   result: VpsResult,
   log: Logger,
   accountKey?:string,
+  timing?:ReturnType<typeof copyTiming>,
 ): Promise<ClientOutcome> {
   const retryable = !result.ok && result.retriable;
   const brokerSymbol=(result.data as any)?.data?.symbol;
@@ -216,7 +220,7 @@ async function settleExecution(
     retcode: result.retcode,
     attempts: result.attempts,
     retryable: retryable ? 1 : 0,
-    vpsResponse: JSON.stringify(accountKey?{accountKey,summary:vpsSummary(result)}:vpsSummary(result)),
+    vpsResponse: JSON.stringify(accountKey?{accountKey,summary:{...vpsSummary(result),timing}}:{...vpsSummary(result),timing}),
     errorMessage: result.ok ? null : (result.message ?? "VPS execution failed"),
   }).where(eq(tradeExecutionsTable.id, executionId)).returning();
   pushUpdate(clientId, updated);
@@ -284,6 +288,7 @@ async function executeForClient(signal: TradeSignal, client: AppAccess, eaName: 
     if(receiving&&settings.accountScopedAllocation)symbol=canonicalPair||signal.symbol;
     const [pending]=await db.insert(tradeExecutionsTable).values({signalId:signal.id,mentorId:signal.mentorId,clientId:client.id,signalKind:"SYNC",symbol,action:"SYNC",status:"pending",mentorTicket:signal.ticket,...(accountKey?{vpsResponse:JSON.stringify({accountKey})}:{})}).returning();
     pushUpdate(client.id,pending);
+    const startedAt=Date.now(),started=performance.now();
     const result=await executeObserver(signal,client,settings,password,symbol,async source=>{
       let lots=resolveVolume(source,settings,customLot,true);
       if(settings.lotMode==='risk_percent'&&customLot===null){
@@ -292,7 +297,9 @@ async function executeForClient(signal: TradeSignal, client: AppAccess, eaName: 
       }
       return policyVolume(lots,source,policy);
     },observerDispatch);
-    return settleExecution(pending.id,client.id,result,log,accountKey);
+    const timing=copyTiming(signal.createdAt,startedAt,performance.now()-started);
+    log.info({signalId:signal.id,clientId:client.id,executionId:pending.id,ok:result.ok,retcode:result.retcode,timing},'[CopyEngine] observer receipt timing; broker fill requires broker evidence');
+    return settleExecution(pending.id,client.id,result,log,accountKey,timing);
   }
 
   // ── OPEN ────────────────────────────────────────────────────────────────
@@ -317,7 +324,10 @@ export interface SignalRunResult {
 // Returns a per-outcome tally so the worker can decide whether to retry the signal.
 export async function runSignal(signal: TradeSignal, log: Logger, observerDispatch: typeof syncObserverPosition = syncObserverPosition, sessionRegistry: typeof receivingSessions = receivingSessions): Promise<SignalRunResult> {
   const clients = await db.select().from(appAccessTable)
-    .where(eq(appAccessTable.mentorId, signal.mentorId));
+    .where(or(eq(appAccessTable.mentorId, signal.mentorId),and(
+      isNull(appAccessTable.mentorId),
+      inArray(appAccessTable.licenseKey,db.select({key:licensesTable.key}).from(licensesTable).where(eq(licensesTable.mentorId,signal.mentorId))),
+    )));
 
   // Resolve the mentor's CURRENT EA name (robotName) at execution time so every
   // new trade comment reflects the latest value configured in the Mentor Portal.
@@ -404,7 +414,7 @@ export async function runSignal(signal: TradeSignal, log: Logger, observerDispat
   }
 
   };
-  await Promise.all(Array.from({length:Math.min(4,jobCount)},()=>consume()));
+  await Promise.all(Array.from({length:followerConcurrency(jobCount)},()=>consume()));
 
   log.info({ mentorId: signal.mentorId, signalId: signal.id, ...tally }, "[CopyEngine] signal processing complete");
   return tally;
