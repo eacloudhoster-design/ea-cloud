@@ -4,7 +4,7 @@ export function reconciliationInclude(magic: string) {
   return (
     `input long SourceMagic=${magic};\n` +
     String.raw`
-struct EAC_Known {ulong id;string symbol;string side;bool closed;};
+struct EAC_Known {ulong id;string symbol;string side;bool closed;string snapshot;datetime snapshotAt;};
 EAC_Known EAC_known[];
 long EAC_cursorMs=0;ulong EAC_cursorDeal=0;
 string EAC_state="",EAC_counter="";
@@ -63,6 +63,8 @@ bool EAC_Snapshot(int i,bool mixed){
  string side=exists?(PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY?"BUY":"SELL"):EAC_known[i].side;
  string symbol=exists?PositionGetString(POSITION_SYMBOL):EAC_known[i].symbol;
  double price=exists?PositionGetDouble(POSITION_PRICE_OPEN):0,sl=exists?PositionGetDouble(POSITION_SL):0,tp=exists?PositionGetDouble(POSITION_TP):0;
+ string fingerprint=symbol+"|"+side+"|"+DoubleToString(volume,8)+"|"+DoubleToString(price,10)+"|"+DoubleToString(sl,10)+"|"+DoubleToString(tp,10)+"|"+(mixed?"1":"0");
+ if(EAC_known[i].snapshot==fingerprint&&TimeLocal()-EAC_known[i].snapshotAt<20)return true;
  double previous=GlobalVariableGet(EAC_counter),next=previous+1;
  if(!GlobalVariableSetOnCondition(EAC_counter,next,previous))return false;GlobalVariablesFlush();
  ulong pendingOrigin=EAC_OpeningOrder(EAC_known[i].id);
@@ -73,6 +75,7 @@ bool EAC_Snapshot(int i,bool mixed){
  ",\"dealId\":\"0\",\"orderId\":\"0\",\"positionId\":"+EAC_Json((string)EAC_known[i].id)+",\"pendingOrderId\":"+EAC_Json((string)pendingOrigin)+",\"symbol\":"+EAC_Json(symbol)+",\"side\":"+EAC_Json(side)+
  ",\"volume\":"+DoubleToString(volume,8)+",\"price\":"+DoubleToString(price,10)+",\"stopLoss\":"+DoubleToString(sl,10)+",\"takeProfit\":"+DoubleToString(tp,10)+",\"timestampMs\":"+(string)((long)TimeCurrent()*1000)+"}";
  if(!EAC_Enqueue(body))return false;
+ EAC_known[i].snapshot=fingerprint;EAC_known[i].snapshotAt=TimeLocal();
  EAC_known[i].side=side;EAC_known[i].closed=!exists;return EAC_SaveState();
 }
 void EAC_Reconcile(){
