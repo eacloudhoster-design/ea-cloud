@@ -23,6 +23,7 @@ bool EAC_SaveState(){
  FileFlush(f);FileClose(f);return FileMove(temp,0,EAC_state,FILE_REWRITE);
 }
 void EAC_ReconcileInit(){
+ ArrayResize(EAC_known,0);EAC_scanNext=0;EAC_inventory=0;EAC_historyOK=false;
  EAC_state=EAC_file+".state";EAC_LoadPending();EAC_counter="EACO_"+StringSubstr(EAC_ID,0,16)+"_"+(string)AccountInfoInteger(ACCOUNT_LOGIN);
  if(!GlobalVariableCheck(EAC_counter))GlobalVariableSet(EAC_counter,(double)TimeLocal()*1000);
  GlobalVariablesFlush();
@@ -31,8 +32,11 @@ void EAC_ReconcileInit(){
   EAC_cursorMs=(long)StringToInteger(FileReadString(f));EAC_cursorDeal=(ulong)StringToInteger(FileReadString(f));
   while(!FileIsEnding(f)&&ArraySize(EAC_known)<10000){
    string id=FileReadString(f);if(id=="")break;
-   int n=ArraySize(EAC_known);ArrayResize(EAC_known,n+1);EAC_known[n].id=(ulong)StringToInteger(id);
-   EAC_known[n].symbol=FileReadString(f);EAC_known[n].side=FileReadString(f);EAC_known[n].closed=FileReadString(f)=="1";
+   ulong identifier=(ulong)StringToInteger(id);string symbol=FileReadString(f),side=FileReadString(f);bool closed=FileReadString(f)=="1";
+   int found=-1;for(int j=0;j<ArraySize(EAC_known);j++)if(EAC_known[j].id==identifier){found=j;break;}
+   if(found>=0){EAC_known[found].closed=EAC_known[found].closed&&closed;continue;}
+   int n=ArraySize(EAC_known);ArrayResize(EAC_known,n+1);EAC_known[n].id=identifier;
+   EAC_known[n].symbol=symbol;EAC_known[n].side=side;EAC_known[n].closed=closed;
   }FileClose(f);
  }else{EAC_cursorMs=(long)TimeCurrent()*1000;EAC_SaveState();}
 }

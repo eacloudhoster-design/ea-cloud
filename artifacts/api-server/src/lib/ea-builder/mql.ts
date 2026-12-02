@@ -54,6 +54,7 @@ void EAC_Panel() {
  EAC_Label("last",106,"Last observed: "+EAC_lastSignal);
 }
 void EAC_Init() {
+ ArrayResize(EAC_queue,0);EAC_next=0;EAC_attempt=0;
  EAC_file="EACloud_"+EAC_ID+"_"+(string)AccountInfoInteger(ACCOUNT_LOGIN)+".jsonl";
  int f=FileOpen(EAC_file,FILE_READ|FILE_TXT|FILE_ANSI,0,CP_UTF8);
  if(f!=INVALID_HANDLE){while(!FileIsEnding(f)&&ArraySize(EAC_queue)<256){string line=FileReadString(f);if(StringFind(line,"{\"eventId\":")==0){int n=ArraySize(EAC_queue);ArrayResize(EAC_queue,n+1);EAC_queue[n]=line;}}FileClose(f);}
