@@ -196,6 +196,15 @@ test("existing EX5 observer reconciles account history from a separate chart and
   assert(reconcile.includes("GlobalVariablesFlush()"));
   assert(reconcile.includes("EAC_SaveState()"));
   assert(broadcast.includes("EAC_Heartbeat()"));
+  assert(broadcast.includes('TimeLocal()-EAC_heartbeatAt<10'));
+  assert(broadcast.includes('if(!sendEvent)EAC_heartbeatAt=TimeLocal()'));
+  assert(broadcast.includes('if(sendEvent){ArrayRemove'));
+  assert(broadcast.includes('User-Agent: EACloud-Observer/1.0'));
+  assert(broadcast.includes('10000,data,response,responseHeaders'));
+  assert(reconcile.includes('snapshot==fingerprint'));
+  assert(reconcile.includes('snapshotAt<20'));
+  assert(reconcile.indexOf('if(!EAC_Enqueue(body))return false;') < reconcile.indexOf('EAC_known[i].snapshot=fingerprint'));
+
   assert(
     !broadcast.includes('&&StringFind(answer,"\\\"execution\\\":false")>=0'),
   );

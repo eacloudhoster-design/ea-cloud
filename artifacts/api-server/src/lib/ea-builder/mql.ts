@@ -106,7 +106,7 @@ void EAC_Timer() {
  string path=ArraySize(EAC_queue)>0?"/api/robots/events":"/api/robots/heartbeat";
  char data[],response[];string responseHeaders;
  StringToCharArray(body,data,0,WHOLE_ARRAY,CP_UTF8);ArrayResize(data,ArraySize(data)-1);
- int code=WebRequest("POST",EAC_ORIGIN+path,"Content-Type: application/json\r\nX-EA-Robot-Token: "+EAC_TOKEN+"\r\n",2000,data,response,responseHeaders);
+ int code=WebRequest("POST",EAC_ORIGIN+path,"Content-Type: application/json\r\nAccept: application/json\r\nOrigin: "+EAC_ORIGIN+"\r\nUser-Agent: EACloud-Observer/1.0\r\nX-EA-Robot-Token: "+EAC_TOKEN+"\r\n",10000,data,response,responseHeaders);
  string answer=CharArrayToString(response,0,WHOLE_ARRAY,CP_UTF8);
  bool matches=true;
  if(ArraySize(EAC_queue)>0){

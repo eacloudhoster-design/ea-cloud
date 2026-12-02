@@ -78,8 +78,12 @@ export function toolkitPackage(opts: {
     let source = broadcastInclude(opts)
       .replace(
         'string body=ArraySize(EAC_queue)>0?EAC_queue[0]:"{}";',
-        "string body=ArraySize(EAC_queue)>0?EAC_queue[0]:EAC_Heartbeat();",
+        "bool sendEvent=ArraySize(EAC_queue)>0&&TimeLocal()-EAC_heartbeatAt<10;string body=sendEvent?EAC_queue[0]:EAC_Heartbeat();",
       )
+      .replace('string path=ArraySize(EAC_queue)>0?', 'string path=sendEvent?')
+      .replace('if(ArraySize(EAC_queue)>0){', 'if(sendEvent){')
+      .replace('if(ArraySize(EAC_queue)>0){ArrayRemove', 'if(sendEvent){ArrayRemove')
+      .replace('EAC_attempt=0;\n  if(sendEvent)', 'EAC_attempt=0;if(!sendEvent)EAC_heartbeatAt=TimeLocal();\n  if(sendEvent)')
       .replace('&&StringFind(answer,"\\\"execution\\\":false")>=0', "")
       .replace(
         "Acknowledged - capture only",
@@ -97,7 +101,7 @@ export function toolkitPackage(opts: {
           "account observer; no local orders",
         ),
     );
-    files[path] = strToU8("string EAC_Heartbeat();\n" + source);
+    files[path] = strToU8("string EAC_Heartbeat();\ndatetime EAC_heartbeatAt=0;\n" + source);
     files[`${folder}/INSTALLATION_GUIDE.txt`] =
       strToU8(`${opts.name} — CONNECT EXISTING EA OBSERVER
 Manager: ${opts.manager}
