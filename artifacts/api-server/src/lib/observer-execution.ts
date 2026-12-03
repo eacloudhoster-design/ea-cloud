@@ -1,3 +1,4 @@
+import {sourceVerificationPredicate} from './ea-builder/source-verification';
 import {executionStage} from './execution-trace';
 import {policyVolume} from "./copy-policy";
 import { createHash, randomUUID } from "node:crypto";
@@ -14,7 +15,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { resolveAppSessionAccess } from "./app-session-access";
 import { syncObserverPosition,syncObserverPending } from "./observer-vps";
-import { sourceKey, verifiedSource } from "./ea-builder/routing";
+import { sourceKey } from "./ea-builder/routing";
 import type { VpsResult } from "./mt5-vps";
 const rejected = (message: string): VpsResult => ({
   ok: false,
@@ -51,14 +52,18 @@ export async function executeObserver(
     payload.sourceVolume < 0
   )
     return rejected("Unregistered observer signal");
+  const allocationKey=(key:string)=>settings.accountScopedAllocation===true?createHash('sha256').update(JSON.stringify(['account-allocation-v1',settings.mt5Login,settings.mt5Server,key])).digest('hex'):key;
   // Fetch the authenticated source receipt and owned source context in one RTT.
-  const [context]=await executionStage('source_receipt_context',()=>db.select({event:robotEventsTable,robot:robotBuildsTable,mentor:usersTable,ea:easTable})
+  const [contextRows,access]=await executionStage('source_receipt_licence_position_allocation',()=>Promise.all([db.select({event:robotEventsTable,robot:robotBuildsTable,mentor:usersTable,ea:easTable,position:observerPositionsTable,allocation:observerAllocationsTable,sourceVerified:sourceVerificationPredicate(signal.mentorId,robotBuildsTable.sourceAccount,robotBuildsTable.sourceServer)})
     .from(robotEventsTable)
     .innerJoin(robotBuildsTable,and(eq(robotBuildsTable.id,payload.robotId),eq(robotBuildsTable.mentorId,signal.mentorId)))
     .innerJoin(usersTable,eq(usersTable.id,signal.mentorId))
     .leftJoin(easTable,and(eq(easTable.id,robotBuildsTable.eaId),eq(easTable.mentorId,signal.mentorId)))
-    .where(and(eq(robotEventsTable.id,signal.observerEventId),eq(robotEventsTable.signalId,signal.id),eq(robotEventsTable.mentorId,signal.mentorId))).limit(1));
-  const {event,robot,mentor,ea}=context??{};
+    .leftJoin(observerPositionsTable,eq(observerPositionsTable.key,payload.sourceKey))
+    .leftJoin(observerAllocationsTable,and(eq(observerAllocationsTable.clientId,client.id),eq(observerAllocationsTable.sourceKey,allocationKey(payload.sourceKey))))
+    .where(and(eq(robotEventsTable.id,signal.observerEventId),eq(robotEventsTable.signalId,signal.id),eq(robotEventsTable.mentorId,signal.mentorId))).limit(1),resolveAppSessionAccess(client)]));
+  const {event,robot,mentor,ea,position,sourceVerified}=contextRows[0]??{};
+  let allocation=contextRows[0]?.allocation;
   if (!event || !robot || !robot.copyEnabled || robot.revokedAt)
     return rejected("Observer copying disabled or revoked");
   const receipt=event.payload as any;
@@ -81,17 +86,8 @@ export async function executeObserver(
   )
     return rejected("Mentor is not approved");
   if (!ea?.isActive) return rejected("Source EA is disabled or missing");
-  const allocationKey=(key:string)=>settings.accountScopedAllocation===true?createHash('sha256').update(JSON.stringify(['account-allocation-v1',settings.mt5Login,settings.mt5Server,key])).digest('hex'):key;
-  // Independent reads share the bounded pool; no entitlement cache or skipped check.
-  const [access,sourceVerified,positions,allocations]=await executionStage('source_licence_position_allocation',()=>Promise.all([
-    resolveAppSessionAccess(client),
-    robot.sourceAccount&&robot.sourceServer?verifiedSource(db,signal.mentorId,robot.sourceAccount,robot.sourceServer):Promise.resolve(false),
-    db.select().from(observerPositionsTable).where(eq(observerPositionsTable.key,payload.sourceKey)).limit(1),
-    db.select().from(observerAllocationsTable).where(and(eq(observerAllocationsTable.clientId,client.id),eq(observerAllocationsTable.sourceKey,allocationKey(payload.sourceKey)))).limit(1),
-  ]));
   if ("code" in access || access.mentorId !== signal.mentorId)return rejected("Client licence is not authorized for this mentor");
   if(!sourceVerified)return rejected("Source verification expired; reconnect the source account");
-  const position=positions[0];let allocation=allocations[0];
   if (!position || Number(position.sequence) > payload.sequence)return {...rejected("Superseded by a newer source-position revision"),ok:true,httpStatus:200};
   if (!allocation && payload.sourceVolume === 0)
     return {

@@ -212,7 +212,7 @@ export async function routeSnapshot(
     return { state: "source_verification_expired", signalId: null };
   if (!prior && payload.volume === 0)
     return { state: "already_flat", signalId: null };
-  const [signal] = await tx
+  const signalInsert = tx
     .insert(tradeSignalsTable)
     .values({
       mentorId: robot.mentorId,
@@ -241,7 +241,9 @@ export async function routeSnapshot(
       status: "pending",
     })
     .returning({ id: tradeSignalsTable.id });
-  // PostgreSQL delivers this hint only after the surrounding transaction commits.
-  await tx.execute(sql`SELECT pg_notify('ea_copy_signals', ${String(signal.id)})`);
+  // Same transaction/commit semantics; INSERT RETURNING and its notification
+  // share one round trip. No wake is visible before the outer COMMIT.
+  const made=tx.$with('created_copy_signal').as(signalInsert);
+  const [signal]=await tx.with(made).select({id:made.id,notified:sql`pg_notify('ea_copy_signals',${made.id}::text)`}).from(made);
   return { state: "enqueued", signalId: signal.id };
 }

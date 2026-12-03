@@ -9,7 +9,7 @@ import {
   robotEventsTable,
   tradeSignalsTable,
 } from "@workspace/db";
-import { and, eq, desc } from "drizzle-orm";
+import { and, eq, desc, sql } from "drizzle-orm";
 import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { webhookLimiter } from "../lib/rate-limit";
 import {
@@ -398,7 +398,7 @@ router.post("/admin/ea-builder/robots/:id/disable-copy", requireAuth, approved, 
     res.json({enabled:false});
   } catch(error) { failure(req,res,error); }
 });
-async function capture(req: any, res: any, event: boolean) {
+export async function capture(req: any, res: any, event: boolean) {
   const ingestStarted=performance.now(),ingestStartedAtMs=Date.now();
   res.setHeader("Cache-Control", "no-store");
   const token = req.headers["x-ea-robot-token"];
@@ -415,33 +415,15 @@ async function capture(req: any, res: any, event: boolean) {
   }
   try {
     const result = await db.transaction(async (tx) => {
-      const [identity] = await tx
-        .select({ mentorId: robotBuildsTable.mentorId })
-        .from(robotBuildsTable)
-        .where(eq(robotBuildsTable.tokenHash, hash(token)))
-        .limit(1);
-      if (!identity)
-        return {
-          status: 401,
-          body: { error: "Robot credential is invalid or revoked." },
-        };
-      await lockMentor(tx, identity.mentorId);
-      const [robot] = await tx
-        .select()
-        .from(robotBuildsTable)
-        .where(eq(robotBuildsTable.tokenHash, hash(token)))
-        .for("update")
-        .limit(1);
-      if (!robot || robot.revokedAt)
-        return {
-          status: 401,
-          body: { error: "Robot credential is invalid or revoked." },
-        };
-      const [owner] = await tx
-        .select()
-        .from(usersTable)
-        .where(eq(usersTable.id, robot.mentorId))
-        .limit(1);
+      // Preserve mentor-first then robot lock ordering while loading the owner
+      // in the same round trip as that first lock; never cache token authority.
+      const [identity]=await tx.select({owner:usersTable}).from(usersTable)
+        .innerJoin(robotBuildsTable,eq(robotBuildsTable.mentorId,usersTable.id))
+        .where(eq(robotBuildsTable.tokenHash,hash(token))).for('update',{of:usersTable}).limit(1);
+      if(!identity)return {status:401,body:{error:'Robot credential is invalid or revoked.'}};
+      const owner=identity.owner;
+      const [robot]=await tx.select().from(robotBuildsTable).where(eq(robotBuildsTable.tokenHash,hash(token))).for('update').limit(1);
+      if(!robot||robot.revokedAt||robot.mentorId!==owner.id)return {status:401,body:{error:'Robot credential is invalid or revoked.'}};
       if (
         !owner ||
         owner.status !== "approved" ||
@@ -572,23 +554,16 @@ async function capture(req: any, res: any, event: boolean) {
         // A lost acknowledgement must report the stored outcome, without routing again.
         priorRouting = { state: prior.copyState, signalId: prior.signalId };
       }
-      await tx
-        .update(robotBuildsTable)
-        .set({
-          lastSeenAt: new Date(),
-          lastEventAt: new Date(),
-          sourceAccount: payload.sourceAccount,
-          sourceServer: payload.sourceServer,
-        })
-        .where(eq(robotBuildsTable.id, robot.id));
-      let routing = priorRouting;
-      if (inserted.length) {
-        routing = await routeSnapshot(tx, robot, payload, inserted[0].id);
-        await tx
-          .update(robotEventsTable)
-          .set({ copyState: routing.state, signalId: routing.signalId })
-          .where(eq(robotEventsTable.id, inserted[0].id));
-      }
+      let routing=priorRouting;
+      if(inserted.length)routing=await routeSnapshot(tx,robot,payload,inserted[0].id);
+      // Retain both durable writes in the same transaction with one round trip.
+      // The data-modifying CTE executes even when a duplicate has no new receipt.
+      await tx.execute(sql`WITH source_seen AS (
+        UPDATE ${robotBuildsTable} SET last_seen_at=clock_timestamp(),last_event_at=clock_timestamp(),
+          source_account=${payload.sourceAccount},source_server=${payload.sourceServer}
+        WHERE id=${robot.id} RETURNING id
+      ) UPDATE ${robotEventsTable} SET copy_state=${routing.state},signal_id=${routing.signalId}
+        WHERE id=${inserted[0]?.id??null}`);
       return {
         status: inserted.length ? 201 : 200,
         body: {
