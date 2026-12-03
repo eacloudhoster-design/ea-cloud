@@ -116,6 +116,7 @@ function vpsSummary(r: VpsResult): Record<string, unknown> {
     tickets: Array.isArray(inner?.tickets)?inner.tickets.filter((v:unknown)=>typeof v==='string'&&/^\d+$/.test(v)).slice(0,100):[],
     workerRequestMs: typeof raw?.worker_request_elapsed_ms==='number'&&Number.isFinite(raw.worker_request_elapsed_ms)&&raw.worker_request_elapsed_ms>=0?raw.worker_request_elapsed_ms:null,
     gatewayWorkerRoundTripMs:typeof raw?.gateway_worker_round_trip_ms==='number'&&Number.isFinite(raw.gateway_worker_round_trip_ms)&&raw.gateway_worker_round_trip_ms>=0?raw.gateway_worker_round_trip_ms:null,
+    executionMetrics:raw?.execution_metrics&&typeof raw.execution_metrics==='object'?Object.fromEntries(Object.entries(raw.execution_metrics).filter(([k,v])=>/^(authority_ms|read_(positions_get|orders_get|history_orders_get|history_deals_get|symbol_info|symbol_info_tick|symbol_select)_ms)(_calls)?$|^lock_wait_ms$/.test(k)&&typeof v==='number'&&Number.isFinite(v)&&v>=0)):null,
     detail: raw?.detail ?? null, // FastAPI error detail (e.g. "Not Found")
   };
 }
@@ -376,18 +377,19 @@ async function runSignalMeasured(signal:TradeSignal,log:Logger,observerDispatch:
   const sessions=process.env.COPY_ENGINE_MULTI_ACCOUNT==='1'?await executionStage('receiving_session_registry',()=>sessionRegistry()):null;
   const queue:Array<{client:AppAccess;receiving?:any}>=[];
   const eligible=clients.filter(c=>c.status==='approved'&&sessions?.some(v=>v.owner_id===c.id));
-  const legacyRows=eligible.length?await executionStage('receiving_settings_batch',()=>db.select().from(clientSettingsTable).where(inArray(clientSettingsTable.clientId,eligible.map(c=>c.id)))):[];
-  // Include explicit inventory disconnects/other owners matching legacy identity:
-  // these must override a stale connected flag exactly as before.
-  const owned=eligible.length?await executionStage('receiving_inventory_batch',()=>pool.query("SELECT login,server,broker,account_mode,encrypted_password,owner_kind,owner_id,state,account_role FROM mt5_account_inventory WHERE (owner_kind='client' AND owner_id=ANY($1::integer[])) OR (login,server) IN (SELECT * FROM unnest($2::text[],$3::text[]))",[eligible.map(c=>c.id),legacyRows.map(r=>r.mt5Login??''),legacyRows.map(r=>r.mt5Server??'')])):null;
+  // Same fresh owned/disconnected/foreign legacy records, in one round trip.
+  const receivingRows=eligible.length?await executionStage('receiving_settings_inventory_batch',()=>db.select({owner:appAccessTable.id,legacy:clientSettingsTable,inventory:sql<any[]>`(SELECT coalesce(json_agg(json_build_object('login',i.login,'server',i.server,'broker',i.broker,'account_mode',i.account_mode,'encrypted_password',i.encrypted_password,'owner_kind',i.owner_kind,'owner_id',i.owner_id,'state',i.state,'account_role',i.account_role)),'[]'::json) FROM mt5_account_inventory i WHERE (i.owner_kind='client' AND i.owner_id=${appAccessTable.id}) OR (i.login=${clientSettingsTable.mt5Login} AND i.server=${clientSettingsTable.mt5Server}))`})
+    .from(appAccessTable).leftJoin(clientSettingsTable,eq(clientSettingsTable.clientId,appAccessTable.id))
+    .where(inArray(appAccessTable.id,eligible.map(c=>c.id)))):[];
   for(const client of clients){
     if(!sessions){queue.push({client});continue;}
     if(client.status!=='approved')continue;
     const clientSessions=sessions.filter(v=>v.owner_id===client.id);
     if(!clientSessions.length)continue; // No authorized worker: avoid unused credential/DB requests.
-    const legacy=legacyRows.find(r=>r.clientId===client.id);
+    const accountRows=receivingRows.find(r=>r.owner===client.id);
+    const legacy=accountRows?.legacy;
     for(const session of clientSessions){
-      const receiving=receivingAccount(session,client.id,owned?.rows??[],legacy);
+      const receiving=receivingAccount(session,client.id,accountRows?.inventory??[],legacy);
       if(!receiving){log.warn({clientId:client.id,signalId:signal.id},'Receiving account disconnected or original ownership changed; account excluded');continue;}
       queue.push({client,receiving});
     }
