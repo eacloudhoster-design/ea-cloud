@@ -109,17 +109,19 @@ export async function syncObserverPosition(input:PositionTarget):Promise<VpsResu
 export async function syncObserverPending(input:PendingTarget):Promise<VpsResult>{return syncTarget(input,true)}
 async function syncTarget(input:PositionTarget|PendingTarget,pending:boolean):Promise<VpsResult> {
   if(nonTradingRelease())return financialExecutionBlocked();
+  const atomic=process.env.OBSERVER_MT5_ATOMIC_SYNC==='1';
   let config: Awaited<ReturnType<typeof configuration>>;
   try {
     config = await executionStage('gateway_assignment_configuration',()=>configuration());
     if (!/^[1-9]\d*$/.test(input.login) || !config.assignments.some((row: any) => row.login === Number(input.login) && row.server === input.server)) throw Error("Unassigned account");
-    await executionStage('gateway_account_capabilities',()=>verifyGateway(config,input,pending));
+    if(!atomic)await executionStage('gateway_account_capabilities',()=>verifyGateway(config,input,pending));
   } catch {
     return {ok:false,httpStatus:0,ticket:null,retcode:null,message:"Assigned authoritative gateway unavailable or unverified",data:{code:"GATEWAY_ASSIGNMENT_UNVERIFIED",uncertain:false,submission_started:false},retriable:false,attempts:0};
   }
   try {
     const { url, token } = config;
-    const r = await executionStage('gateway_sync_http',()=>fetch(new URL(pending?"/observer/sync-pending":"/observer/sync-position", url), {
+    const path=(pending?"/observer/sync-pending":"/observer/sync-position")+(atomic?'-verified':'');
+    const r = await executionStage('gateway_sync_http',()=>fetch(new URL(path, url), {
       method: "POST",
       redirect:"error",
       headers: executionGatewayHeaders(url.origin,token),
@@ -127,7 +129,9 @@ async function syncTarget(input:PositionTarget|PendingTarget,pending:boolean):Pr
       signal: AbortSignal.timeout(20000),
     }));
     const data: any = await r.json().catch(() => null);
-    const malformed = !data || typeof data !== "object" || Array.isArray(data) || typeof data.success !== "boolean" ||
+    const proof=data?.atomic_capabilities;
+    const badProof=atomic&&data?.success===true&&(!proof||proof.version!==1||proof.login!==Number(input.login)||proof.server!==input.server||['persistentJournal','absoluteTargets','pendingOrders'].some(k=>proof[k]!==true));
+    const malformed = badProof || !data || typeof data !== "object" || Array.isArray(data) || typeof data.success !== "boolean" ||
       ["uncertain","retriable"].some(key => data[key] !== undefined && typeof data[key] !== "boolean");
     const ok = !malformed && r.status === 200 && data?.success === true && data?.simulation === false && ["demo","live"].includes(data?.account_mode) && data?.uncertain !== true && data?.retriable !== true;
     const noSubmission = !malformed && data?.success === false && data?.submission_started === false && data?.uncertain !== true;

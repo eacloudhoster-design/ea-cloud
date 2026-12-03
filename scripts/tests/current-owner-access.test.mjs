@@ -1,0 +1,9 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {eq} from '../../lib/db/node_modules/drizzle-orm/index.js';import {copierFixture} from './helpers/copier-fixture.mjs';
+test('fresh combined owner/licence snapshot preserves explicit-key, ownership, status and expiry decisions',async()=>{
+ const f=await copierFixture();try{const {db,schema:s,api}=f;await db.insert(s.appAccessTable).values({id:1,firstName:'Fixture',lastName:'Client',email:' CLIENT@example.invalid ',mentorId:7,status:'approved',licenseKey:' KEY '});await db.insert(s.licensesTable).values([{key:'KEY',mentorId:7,clientName:'Fixture',clientEmail:'client@example.invalid',duration:'1month'},{key:'EMAIL',mentorId:7,clientName:'Fixture',clientEmail:'client@example.invalid',duration:'1month'}]);
+ const check=async()=>{const [client]=await db.select().from(s.appAccessTable).where(eq(s.appAccessTable.id,1));assert.deepEqual(await api.resolveCurrentAppSessionAccess(1),await api.resolveAppSessionAccess(client));};await check();
+ for(const status of ['revoked','expired','inactive','unknown','active']){await db.update(s.licensesTable).set({status}).where(eq(s.licensesTable.key,'KEY'));await check();}
+ await db.update(s.licensesTable).set({expiresAt:new Date(0)}).where(eq(s.licensesTable.key,'KEY'));await check();await db.update(s.licensesTable).set({expiresAt:null,clientEmail:'other@example.invalid'}).where(eq(s.licensesTable.key,'KEY'));await check();
+ await db.update(s.appAccessTable).set({licenseKey:null}).where(eq(s.appAccessTable.id,1));await check();await db.update(s.appAccessTable).set({status:'pending'}).where(eq(s.appAccessTable.id,1));await check();await db.delete(s.appAccessTable).where(eq(s.appAccessTable.id,1));assert.equal((await api.resolveCurrentAppSessionAccess(1)).code,'ACCOUNT_NOT_FOUND');
+ }finally{await f.close()}
+});

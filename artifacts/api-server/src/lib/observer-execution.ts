@@ -13,7 +13,7 @@ import {
   robotEventsTable,
 } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
-import { resolveAppSessionAccess } from "./app-session-access";
+import { resolveAppSessionAccess,resolveCurrentAppSessionAccess } from "./app-session-access";
 import { syncObserverPosition,syncObserverPending } from "./observer-vps";
 import { sourceKey } from "./ea-builder/routing";
 import type { VpsResult } from "./mt5-vps";
@@ -145,8 +145,7 @@ export async function executeObserver(
   const target =
     (settings.mentorPolicy?policyVolume(Math.min(cap,payload.sourceVolume*scale),payload.sourceVolume,settings.mentorPolicy):Math.min(cap,payload.sourceVolume*scale)) *
     (payload.side === "BUY" ? 1 : -1);
-  const [currentOwner]=await db.select().from(appAccessTable).where(eq(appAccessTable.id,client.id)).limit(1);
-  const currentAccess=await executionStage('fresh_owner_licence',()=>resolveAppSessionAccess(currentOwner));
+  const currentAccess=await executionStage('fresh_owner_licence',()=>resolveCurrentAppSessionAccess(client.id));
   if("code" in currentAccess || currentAccess.mentorId!==signal.mentorId || allocation.mentorId!==signal.mentorId)return rejected("Client ownership changed before dispatch");
   const input={
     login: settings.mt5Login,

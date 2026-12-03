@@ -1,4 +1,4 @@
-import { db, licensesTable } from "@workspace/db";
+import { db, licensesTable, appAccessTable } from "@workspace/db";
 import { and, eq, sql } from "drizzle-orm";
 type Client = { status: string; mentorId: number | null; licenseKey: string | null; email: string };
 export type AppSessionAccess = { mentorId: number; licenseKey: string } | { code: string; error: string };
@@ -16,6 +16,13 @@ export async function resolveAppSessionAccess(client: Client | undefined, now = 
     : client.mentorId && email(client.email)
       ? await db.select().from(licensesTable).where(and(eq(licensesTable.mentorId, client.mentorId), sql`lower(trim(${licensesTable.clientEmail})) = ${email(client.email)}`))
       : [];
+  return validateAppSessionAccess(client,rows,now);
+}
+
+export function validateAppSessionAccess(client:Client|undefined,rows:Array<any>,now=Date.now()):AppSessionAccess {
+  if(!client)return denied("ACCOUNT_NOT_FOUND","Your account was not found. Sign in again.");
+  if(client.status!=="approved")return denied("ACCOUNT_NOT_APPROVED","Your account is not approved. Contact support.");
+  const key=client.licenseKey?.trim();
   if (!rows.length) return denied(key ? "LICENCE_NOT_FOUND" : "LICENCE_NOT_LINKED", key ? "Your linked EA licence was not found. Ask support to check the licence association." : "No EA licence is linked to this account. Activate your licence or ask support to check the association.");
   const owned = rows.filter(row => (!client.mentorId || row.mentorId === client.mentorId) &&
     (email(row.clientEmail) ? email(row.clientEmail) === email(client.email) : !!key && !!client.mentorId));
@@ -33,4 +40,16 @@ export async function resolveAppSessionAccess(client: Client | undefined, now = 
   const mentorId = valid[0].mentorId;
   if (!Number.isSafeInteger(mentorId) || mentorId < 1) return denied("MENTOR_NOT_LINKED", "Your licence has no valid mentor association. Contact support.");
   return { mentorId, licenseKey: valid[0].key };
+}
+
+/** Fresh owner and original licence in one database snapshot; no entitlement cache. */
+export async function resolveCurrentAppSessionAccess(clientId:number):Promise<AppSessionAccess> {
+ const result=await db.execute(sql`SELECT json_build_object('status',a.status,'mentorId',a.mentor_id,'licenseKey',a.license_key,'email',a.email) AS client,
+ coalesce(json_agg(json_build_object('key',l.key,'mentorId',l.mentor_id,'clientEmail',l.client_email,'status',l.status,'expiresAt',l.expires_at)) FILTER(WHERE l.id IS NOT NULL),'[]'::json) AS licences
+ FROM ${appAccessTable} a LEFT JOIN ${licensesTable} l ON
+ (nullif(trim(a.license_key),'') IS NOT NULL AND l.key=trim(a.license_key)) OR
+ (nullif(trim(a.license_key),'') IS NULL AND a.mentor_id IS NOT NULL AND lower(trim(a.email))<>'' AND l.mentor_id=a.mentor_id AND lower(trim(l.client_email))=lower(trim(a.email)))
+ WHERE a.id=${clientId} GROUP BY a.id`);
+ const row=result.rows[0] as any;
+ return validateAppSessionAccess(row?.client,row?.licences??[]);
 }

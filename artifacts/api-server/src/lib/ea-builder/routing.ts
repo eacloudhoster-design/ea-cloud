@@ -10,6 +10,7 @@ import {
 import { and, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { robotEvent } from "./contracts";
+import {sourceVerificationPredicate} from './source-verification';
 export const sourceKey = (
   mentor: number,
   account: string,
@@ -169,30 +170,27 @@ export async function routeSnapshot(
       payload.kind==="PENDING"?"pending:"+payload.orderId:payload.positionId,
     ),
     sequence = payload.sequence!;
-  const [prior] = await tx
-    .select()
-    .from(observerPositionsTable)
-    .where(eq(observerPositionsTable.key, key))
-    .for("update")
-    .limit(1);
+  // Mentor-first locking remains in capture. Read/advance the position and its
+  // fresh source proof in one statement; concurrent/stale updates fail closed.
+  const result=await tx.execute(sql`WITH prior AS MATERIALIZED (
+    SELECT sequence,symbol FROM ${observerPositionsTable} WHERE key=${key} FOR UPDATE
+  ), advanced AS (
+    INSERT INTO ${observerPositionsTable}(key,robot_id,mentor_id,position_id,sequence,volume,side,symbol,updated_at)
+    SELECT ${key},${robot.id},${robot.mentorId},${payload.kind==='PENDING'?'pending:'+payload.orderId:payload.positionId},${String(sequence)}::bigint,${String(payload.volume)},${payload.side},${payload.symbol},now()
+    WHERE NOT EXISTS(SELECT 1 FROM prior WHERE sequence>=${String(sequence)}::bigint OR symbol<>${payload.symbol})
+    ON CONFLICT(key) DO UPDATE SET sequence=excluded.sequence,volume=excluded.volume,side=excluded.side,updated_at=excluded.updated_at,robot_id=excluded.robot_id,mentor_id=excluded.mentor_id,position_id=excluded.position_id
+    WHERE observer_positions.sequence<excluded.sequence AND observer_positions.symbol=excluded.symbol
+    RETURNING key
+  ) SELECT (SELECT sequence FROM prior) AS sequence,(SELECT symbol FROM prior) AS symbol,
+    EXISTS(SELECT 1 FROM prior) AS existed,EXISTS(SELECT 1 FROM advanced) AS advanced,
+    ${sourceVerificationPredicate(robot.mentorId,payload.sourceAccount,payload.sourceServer)} AS verified`);
+  const current=(result.rows??result)[0];
+  const prior=current.existed?current:null;
   if (prior && Number(prior.sequence) >= sequence)
     return { state: "stale_snapshot", signalId: null };
   if (prior && prior.symbol !== payload.symbol)
     return {state:"blocked_position_identity_change",signalId:null};
-  const value = {
-    robotId: robot.id,
-    mentorId: robot.mentorId,
-    positionId: payload.kind==="PENDING"?"pending:"+payload.orderId:payload.positionId,
-    sequence: String(sequence),
-    volume: String(payload.volume),
-    side: payload.side,
-    symbol: payload.symbol,
-    updatedAt: new Date(),
-  };
-  await tx
-    .insert(observerPositionsTable)
-    .values({ key, ...value })
-    .onConflictDoUpdate({ target: observerPositionsTable.key, set: value });
+  if(!current.advanced)return {state:'stale_snapshot',signalId:null};
   if (!robot.copyEnabled || sequence <= Number(robot.startSequence || 0))
     return { state: "capture_only", signalId: null };
   if (
@@ -202,12 +200,7 @@ export async function routeSnapshot(
   )
     return { state: "blocked_source_filter", signalId: null };
   if (
-    !(await verifiedSource(
-      tx,
-      robot.mentorId,
-      payload.sourceAccount,
-      payload.sourceServer,
-    ))
+    !current.verified
   )
     return { state: "source_verification_expired", signalId: null };
   if (!prior && payload.volume === 0)
