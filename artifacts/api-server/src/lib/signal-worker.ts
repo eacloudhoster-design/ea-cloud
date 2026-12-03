@@ -1,6 +1,6 @@
 import {nonTradingRelease,externalSignalConsumer} from "./release-mode";
 import { db, tradeSignalsTable, tradeExecutionsTable, type TradeSignal } from "@workspace/db";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, getTableColumns, sql } from "drizzle-orm";
 import type { Logger } from "pino";
 import { runSignal } from "./copy-engine";
 
@@ -46,7 +46,9 @@ function backoffMs(attempts: number): number {
 // re-checks the claimable predicate so a row another worker just transitioned is
 // not re-claimed. The whole thing is one statement -> the pending->executing flip
 // cannot race with itself.
-async function claimSignals(): Promise<number[]> {
+export async function claimSignals(): Promise<TradeSignal[]> {
+  const columns=getTableColumns(tradeSignalsTable);
+  const projection=sql.join(Object.entries(columns).filter(([key])=>key!=='id').map(([key,column])=>sql`${column} AS ${sql.identifier(key)}`),sql`, `);
   const lease = sql`make_interval(secs => ${EXECUTING_LEASE_SECONDS})`;
   const rows = await db.execute(sql`
     WITH superseded AS (
@@ -91,10 +93,12 @@ async function claimSignals(): Promise<number[]> {
         (status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= now()))
         OR (status = 'executing' AND updated_at < now() - ${lease})
       )
-    RETURNING id
+    RETURNING id, ${projection}
   `);
-  const list = (rows as unknown as { rows?: Array<{ id: number }> }).rows ?? (rows as unknown as Array<{ id: number }>);
-  return Array.isArray(list) ? list.map((r) => Number(r.id)) : [];
+  const list=(rows as unknown as {rows?:Array<Record<string,unknown>>}).rows??rows as unknown as Array<Record<string,unknown>>;
+  // Apply the same schema decoders as the removed SELECT, including timestamps.
+  return Array.isArray(list)?list.map(row=>Object.fromEntries(Object.entries(columns).map(([key,column])=>[key,row[key]==null?row[key]:column.mapFromDriverValue(row[key] as never)])) as TradeSignal):[];
+
 }
 
 // Process one claimed signal and move it to a terminal/retry state.
@@ -147,14 +151,13 @@ async function tick(log: Logger): Promise<void> {
   ticking = true;
   try {
     const claimStarted=performance.now();
-    const ids = await claimSignals();
+    const signals = await claimSignals();
+    const ids=signals.map(signal=>signal.id);
     const claimMs=Math.round(performance.now()-claimStarted);
     lastHealthyPoll=Date.now();
     if (ids.length === 0) return;
 
-    const loadStarted=performance.now();
-    const signals = await db.select().from(tradeSignalsTable).where(inArray(tradeSignalsTable.id, ids));
-    log.info({signalIds:ids,claimMs,loadMs:Math.round(performance.now()-loadStarted)},'[SignalWorker] claim and load timings');
+    log.info({signalIds:ids,claimMs,loadMs:0,loadIncludedInClaim:true},'[SignalWorker] claim and load timings');
     // Different mentors run in parallel; per-mentor ordering already guaranteed
     // by the claim (one signal per mentor per tick).
     await Promise.all(signals.map((s) => processSignal(s, log)));

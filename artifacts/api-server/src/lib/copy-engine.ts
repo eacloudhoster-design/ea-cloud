@@ -167,17 +167,12 @@ async function recordSkip(
 //   pending                        -> in-flight elsewhere -> do not touch
 //   no row                         -> first attempt
 // Returns "already_done" when the client should be skipped this pass.
-async function priorOutcome(signalId: number, clientId: number, idempotent=false,accountKey?:string): Promise<ClientOutcome | null> {
-  const [prev] = await db.select({ status: tradeExecutionsTable.status, retryable: tradeExecutionsTable.retryable })
-    .from(tradeExecutionsTable)
-    .where(and(eq(tradeExecutionsTable.signalId, signalId), eq(tradeExecutionsTable.clientId, clientId),accountKey?sql`(${tradeExecutionsTable.vpsResponse}::jsonb->>'accountKey')=${accountKey}`:sql`(${tradeExecutionsTable.vpsResponse} IS NULL OR ${tradeExecutionsTable.vpsResponse}::jsonb->>'accountKey' IS NULL)`))
-    .orderBy(desc(tradeExecutionsTable.createdAt),desc(tradeExecutionsTable.id))
-    .limit(1);
-  if (!prev) return null;
-  if (prev.status === "success") return "success";
-  if (prev.status === "skipped") return "skipped";
-  if (prev.status === "pending") return idempotent?null:"already_done";
-  if (prev.status === "failed") return prev.retryable === 1 ? null : "failed_terminal";
+function outcomeFromExecution(prev:{status:string;retryable:number}|null,idempotent=false):ClientOutcome|null {
+  if(!prev)return null;
+  if(prev.status==='success')return 'success';
+  if(prev.status==='skipped')return 'skipped';
+  if(prev.status==='pending')return idempotent?null:'already_done';
+  if(prev.status==='failed')return prev.retryable===1?null:'failed_terminal';
   return null;
 }
 
@@ -234,19 +229,20 @@ async function settleExecution(
 async function executeForClient(signal: TradeSignal, client: AppAccess, eaName: string, canonicalPair: string | null, log: Logger, observerDispatch: typeof syncObserverPosition, receiving?:any): Promise<ClientOutcome> {
   const accountKey=receiving?JSON.stringify([receiving.login,receiving.server]):undefined;
   const skip=(reason:string)=>recordSkip(signal,client,reason,log,accountKey);
-  // Idempotency: never repeat finished work or risk a duplicate fill on retry.
-  const prior = await executionStage('idempotency_read',()=>priorOutcome(signal.id, client.id,!!signal.observerEventId,accountKey));
-  if (prior !== null) {
-    log.info({ signalId: signal.id, clientId: client.id, prior }, "[CopyEngine] client already settled — skipping");
-    if(signal.observerEventId&&prior==="failed_terminal")return prior;
-    return prior === "skipped" || prior === "success" ? prior : "already_done";
+  const [configuration]=await executionStage('client_settings_risk_and_symbol',()=>db.select({settings:clientSettingsTable,policy:mentorCopyPoliciesTable,symbol:clientSymbolConfigsTable,prior:sql<{status:string;retryable:number}|null>`(SELECT json_build_object('status',status,'retryable',retryable) FROM ${tradeExecutionsTable} WHERE signal_id=${signal.id} AND client_id=${client.id} AND ${accountKey?sql`(vps_response::jsonb->>'accountKey')=${accountKey}`:sql`(vps_response IS NULL OR vps_response::jsonb->>'accountKey' IS NULL)`} ORDER BY created_at DESC,id DESC LIMIT 1)`})
+    .from(appAccessTable)
+    .leftJoin(clientSettingsTable,eq(clientSettingsTable.clientId,appAccessTable.id))
+    .leftJoin(mentorCopyPoliciesTable,and(eq(mentorCopyPoliciesTable.clientId,client.id),eq(mentorCopyPoliciesTable.mentorId,signal.mentorId)))
+    .leftJoin(clientSymbolConfigsTable,canonicalPair?and(eq(clientSymbolConfigsTable.clientId,client.id),eq(clientSymbolConfigsTable.pairName,canonicalPair)):sql`false`)
+    .where(eq(appAccessTable.id,client.id)).limit(1));
+  // Same latest-row guard and account scope, in the configuration snapshot.
+  const prior=outcomeFromExecution(configuration?.prior??null,!!signal.observerEventId);
+  if(prior!==null){
+    log.info({signalId:signal.id,clientId:client.id,prior},'[CopyEngine] client already settled — skipping');
+    if(signal.observerEventId&&prior==='failed_terminal')return prior;
+    return prior==='skipped'||prior==='success'?prior:'already_done';
   }
-
-  const [settingsRows,policyRows]=await executionStage('client_settings_and_risk_policy',()=>Promise.all([
-    db.select().from(clientSettingsTable).where(eq(clientSettingsTable.clientId,client.id)).limit(1),
-    db.select().from(mentorCopyPoliciesTable).where(and(eq(mentorCopyPoliciesTable.clientId,client.id),eq(mentorCopyPoliciesTable.mentorId,signal.mentorId))).limit(1),
-  ]));
-  const storedSettings=settingsRows[0],policy=policyRows[0];
+  const storedSettings=configuration?.settings,policy=configuration?.policy;
   const settings=storedSettings?effectiveCopySettings(storedSettings,policy):null;
   if(settings&&receiving){const selected=settings.mt5Login===receiving.login&&settings.mt5Server===receiving.server;Object.assign(settings,{mt5Login:receiving.login,mt5Server:receiving.server,mt5Broker:receiving.broker,encryptedMt5Password:receiving.encrypted_password,mt5Connected:true,accountScopedAllocation:!selected});}
   if(!settings)return skip("Explicit mentor allocation policy and valid client limits required");
@@ -288,7 +284,7 @@ async function executeForClient(signal: TradeSignal, client: AppAccess, eaName: 
   if(signal.signal==="SYNC") {
     if(!signal.observerEventId)return skip("Unregistered observer signal");
     let symbol=signal.symbol,customLot:number|null=null;
-    if(canonicalPair){const [cfg]=await db.select().from(clientSymbolConfigsTable).where(and(eq(clientSymbolConfigsTable.clientId,client.id),eq(clientSymbolConfigsTable.pairName,canonicalPair))).limit(1);if(cfg?.selectedSymbol)symbol=cfg.selectedSymbol;customLot=num(cfg?.customLotSize);}
+    if(canonicalPair){const cfg=configuration?.symbol;if(cfg?.selectedSymbol)symbol=cfg.selectedSymbol;customLot=num(cfg?.customLotSize);}
     if(receiving&&settings.accountScopedAllocation)symbol=canonicalPair||signal.symbol;
     const [pending]=await db.insert(tradeExecutionsTable).values({signalId:signal.id,mentorId:signal.mentorId,clientId:client.id,signalKind:"SYNC",symbol,action:"SYNC",status:"pending",mentorTicket:signal.ticket,...(accountKey?{vpsResponse:JSON.stringify({accountKey})}:{})}).returning();
     pushUpdate(client.id,pending);
