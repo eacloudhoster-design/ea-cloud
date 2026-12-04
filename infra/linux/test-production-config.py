@@ -14,4 +14,9 @@ class ConfigurationTests(unittest.TestCase):
    self.assertEqual(next(Path(directory).glob('*.before-*')).read_text(),'first')
  def test_environment_rejects_multiline(self):
   with self.assertRaises(ValueError):m.environment({'KEY':'value\nINJECTED=1'})
+ def test_b2_repository_preserves_region_and_fixed_prefix(self):
+  self.assertEqual(m.b2_repository('https://s3.eu-central-003.backblazeb2.com/','ea-cloud-recovery-example'),
+   's3:https://s3.eu-central-003.backblazeb2.com/ea-cloud-recovery-example/production')
+  for endpoint in ['s3.eu-central-003.backblazeb2.com.attacker.example','user:secret@s3.eu-central-003.backblazeb2.com','http://s3.eu-central-003.backblazeb2.com']:
+   with self.assertRaises(ValueError):m.b2_repository(endpoint,'ea-cloud-recovery-example')
 if __name__=='__main__':unittest.main()
