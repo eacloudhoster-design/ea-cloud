@@ -64,6 +64,19 @@ class RealAdapterTests(unittest.TestCase):
         return RealMt5Adapter(self.cfg,self.gateway,self.frame(**kw),self.key,secret,stop_checker=lambda:self.stop,clock=lambda:self.clock,monotonic=lambda:self.monotonic,sdk_loader=loader)
     def own(self,driver):
         SyncJournal(self.cfg.journal_path).open().close();lease=StateLease(self.cfg.journal_path);lease.acquire();driver.attach_owner(lease);self.leases.append(lease);return lease
+    def test_root_issuer_selects_a_consumed_predecessor_not_an_unused_matching_grant(self):
+        from session_authority import journal_predecessor
+        from real_mt5_adapter import legacy_binding
+        old=self.frame();d=self.driver();lease=self.own(d);self.connect(d);d.shutdown();lease.close()
+        legacy=legacy_binding(assignment_digest(self.cfg,self.gateway),self.key)
+        with sqlite3.connect(self.cfg.journal_path) as db:db.execute('UPDATE real_sdk_state SET binding=?',[legacy])
+        Path(self.cfg.journal_path+'.real-sdk-binding').write_text(legacy)
+        root=Path(self.tmp.name)
+        (root/'mt5-session-authorization').write_bytes(self.frame(authorization_id='f'*32))
+        (root/'issued-consumed.json').write_bytes(old)
+        with patch('session_authority.private_file',side_effect=lambda path:Path(path).read_bytes()):
+            self.assertEqual(journal_predecessor(root,self.cfg,self.gateway,self.key),old)
+
     def test_signed_renewal_extends_exact_session_without_sdk_restart_or_epoch_change(self):
         d=self.driver();self.own(d);self.connect(d)
         self.clock=150000;self.monotonic=150

@@ -29,3 +29,51 @@ Before rollout record each effective unit `ExecStart`, root drop-in and pinned r
 New comments and direct scanner execution require a fresh bounded demo authorization before actual broker-side verification. Reuse already accepted copy opening/modification/closure evidence; request only necessary new financial checks. No live-money authorization is implied.
 
 Disk is98% of58GiB with~1.7GiB free; RAM4GiB and swap2GiB are constrained. New accounts require image size plus2GiB disk reserve and512MiB available RAM. Cache-only cleanup is insufficient to claim scale readiness. No infrastructure purchase, database migration or location change is authorized. Aiven ordinary capacity is17 connections; bounded existing pools plus one scanner coordinator must stay within that budget. The current remote database RTT is a reliability/capacity consideration, not a reason to repeat latency acceptance.
+
+## Deployed checkpoint and precise owner actions
+
+PR181 merged as2837f43; PR182 merged asa476242. Render deployment `dep-dc999au7bikc73f2pg6g` is live. VPS release `/opt/ea-cloud/releases/production-workflows-20261204-e8374818` runs the gateway, main Start controller, independent Stop controller and disabled scanner coordinator. Both original protected sessions and their existing demo794→588 relationship verify through the official website. Actual read-only broker snapshots show both accounts flat, no pending orders and AutoTrading off. Financial worker/copier remain inactive; emergency latches remain asserted.
+
+An additional nonfinancial preflight found an issuer edge case: different grants can share an assignment digest, but only a consumed predecessor proves journal continuity. The issuer now selects a signed grant present in that account's consumed-authorization table. A read-only check confirmed the original follower has this proof and no journal hold. It did not migrate or change the live journal.
+
+Offline regression evidence:56 native adapter tests,35 controller tests;64 clients/128 sessions across2 mentors with isolated routing, revocation, Stop and replay checks;5-broker synthetic end-to-end restart, partial/full close and failure-isolation checks. These simulations placed no broker orders and are not broker certification. Test logs are under `/var/lib/ea-cloud/validation/production-*20261204.log`.
+
+The original follower owner's scanner request correctly returns403 `SCANNER_ACCESS_REQUIRED`: no scanner entitlement exists. The owner must use the existing `https://eacloudhoster.online/superadmin/scanner` page, sign in normally, unlock Scanner Management with their password privately, find the existing follower client's account and select **Manage access**. A narrowly bounded acceptance grant can use Active,1 scan credit, an explicit expiry and audit reference `bounded-demo-acceptance-20261204`. Do not create a client/licence, enable unlimited credits, change customer subscriptions or send credentials/cookies in chat. Only the actual authorized superadmin can make that decision.
+
+A fresh unsigned proposal is `/root/ea-cloud-production-verification.pending.json`. It is not an approval or execution grant. Once original-owner consent is confirmed, verify current sessions with `/usr/local/sbin/ea-cloud-owner-auth --role both --verify`; re-login is unnecessary while valid. Proposed testing uses the existing demo794/588 pair, one sequential0.01-lot copy entry and one client-confirmed scanner entry,0.02 maximum exposure,2-position limit and3600 seconds. A temporary demo-only drawdown exception requires explicit fresh confirmation; permanent policies/history stay unchanged. Partial-close broker testing remains deferred under the0.01 cap. No live-money authority is requested or implied.
+
+Cache-only cleanup removed35,145,131 bytes. Disk remains98% full:~1.72GB free versus~2.35GB required for the next sanitized image plus reserve. No account terminal, credential, database or recovery backup was removed. Current database observation:6 service connections of20 total (3 reserved),284ms warm roundtrip and1916ms new TLS connection. Physical admission remains enforced. More RAM and disk are the cost-effective scale improvement; an8GiB-RAM/80GiB-disk VPS tier is a recommendation for headroom, not a purchase or measured account capacity guarantee. No database migration or regional move was performed.
+
+## Safe rollback commands
+
+Run only with financial execution already stopped and both emergency latches asserted. Keep the v2-compatible SDK after any real journal transition. Read the selected release's `DEPLOYMENT.json` and `OVERRIDES_BEFORE.json` first.
+
+```sh
+sudo systemctl disable --now ea-scanner-session-controller.service
+sudo python3 - /opt/ea-cloud/releases/REVIEWED_RELEASE <<'PY'
+import json,sys
+from pathlib import Path
+release=Path(sys.argv[1]).resolve()
+if release.parent!=Path('/opt/ea-cloud/releases') or not release.name.startswith('production-workflows-'):raise SystemExit('Reviewed release required')
+before=json.loads((release/'OVERRIDES_BEFORE.json').read_text())
+for value in json.loads((release/'DEPLOYMENT_OVERRIDES.json').read_text()):
+    path=Path(value)
+    if not str(path).startswith('/etc/systemd/system/'):raise SystemExit('Unexpected override')
+    if value in before:path.write_text(before[value])
+    else:path.unlink(missing_ok=True)
+# A read-only service config backup contains paths and pinned hashes, never new
+# customer records. Restore it only if this release changed the driver pin.
+saved=release/'READONLY_SERVICE_BEFORE.json'
+if saved.exists():
+    import os
+    target=Path('/etc/ea-cloud/private-provisioner/config.json')
+    temporary=target.with_name('.reviewed-rollback')
+    fd=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    with os.fdopen(fd,'wb') as stream:stream.write(saved.read_bytes())
+    os.replace(temporary,target)
+PY
+sudo systemctl daemon-reload
+sudo systemctl restart ea-engine-gateway ea-bot-session-controller ea-bot-stop-controller ea-private-provisioner
+```
+
+Do not delete releases, SQLite journals, holds or original evidence as part of rollback. Restoring an older API does not grant financial execution.

@@ -10,9 +10,9 @@ test('mentor database routing to five isolated HTTP workers: mapping, replay, di
  const f=await copierFixture();const {db,schema:s,api,engine}=f;const errors=[];
  const log={info(){},warn(){},error(v){errors.push(String(v.err?.message||'client failure'));}};
  const brokers=['deriv','exness','justmarkets','xm','rcg'];
- let calls=0,lostAck=false,gate=null,healthyDone=0,release;const samples=[];
+ let calls=0,lostAck=false,gate=null,healthyDone=0,release,firstDispatch;const samples=[];
  const transport=async input=>{
-  calls++;
+  calls++;if(input.login==='1')firstDispatch={...input};
   if(gate&&input.login==='1')await gate;
   const {status,data}=await f.call('/observer/sync-position',input);
   assert.equal(data.simulation,true,'Only synthetic transport receipts accepted by this fixture');
@@ -42,7 +42,7 @@ test('mentor database routing to five isolated HTTP workers: mapping, replay, di
   assert.deepEqual(errors,[]);return result;
  };
  try{
-  await db.insert(s.usersTable).values({id:1,email:'mentor@example.invalid',password:'fixture',role:'mentor',status:'approved'});
+  await db.insert(s.usersTable).values({id:1,email:'mentor@example.invalid',password:'fixture',role:'mentor',status:'approved',robotName:'Fixture Licensed Mentor'});
   await db.insert(s.easTable).values({id:1,mentorId:1,name:'Synthetic observer'});
   [robot]=await db.insert(s.robotBuildsTable).values({id:'synthetic-robot',mentorId:1,eaId:1,displayName:'Synthetic',managerName:'Fixture',mode:'existing-observer',sourceMagic:'12345',copyEnabled:true,startSequence:'0',templateVersion:'fixture',tokenHash:'synthetic-token-hash',sourceAccount:'700',sourceServer:'SyntheticMentor'}).returning();
   await db.insert(s.mt5ConnectionsTable).values({mentorId:1,mt5Login:700,mt5Server:'SyntheticMentor'});
@@ -77,8 +77,9 @@ test('mentor database routing to five isolated HTTP workers: mapping, replay, di
   assert.equal((await enqueue(2,.12,'BUY','100',{symbol:'OTHER'})).routed.state,'blocked_position_identity_change');
   // Restart the complete HTTP/process gateway, then replay the identical target.
   await f.restart();const key=api.sourceKey(1,'700','SyntheticMentor','100');
-  const replay=await transport({login:'1',password:'synthetic-password',server:'SimulationOnly',sourceKey:key,revision:signal.id,symbol:'EURUSD.deriv',target:.1,sl:0,tp:0,maxVolume:1,maxOpenTrades:10,maxDailyDrawdown:5,maxExposureLots:5});
-  assert.equal(replay.ok,true);assert.equal(await count(),beforeDuplicate);
+  assert.equal(firstDispatch.mentorBotName,'Fixture Licensed Mentor');assert.equal(firstDispatch.sourceKey,key);
+  const replay=await transport({...firstDispatch});
+  assert.equal(replay.ok,true,JSON.stringify(replay));assert.equal(await count(),beforeDuplicate);
   // Lost acknowledgement: backend retry must read the worker's journal.
   ({signal}=await enqueue(2,.12));lostAck=true;tally=await execute(signal);assert.equal(tally.failedRetryable,1);
   const beforeRetry=await count();tally=await execute(signal);assert.equal(tally.succeeded,5);assert.equal(await count(),beforeRetry);
@@ -112,7 +113,7 @@ test('mentor database routing to five isolated HTTP workers: mapping, replay, di
   const baseline=(await f.call('/test/state')).data;assert.ok(Object.values(baseline).every(a=>a.positions.length===0));
   assert.ok(Object.values(baseline).every(a=>a.mappings.length===a.fills.length&&a.mappings.every(m=>m.phase==='acknowledged'&&JSON.parse(m.receipt).deal>0)));
   // Receipt tampering fails before dispatch, regardless of its claimed volume.
-  await db.insert(s.usersTable).values({id:2,email:'other-mentor@example.invalid',password:'fixture',role:'mentor',status:'approved'});
+  await db.insert(s.usersTable).values({id:2,email:'other-mentor@example.invalid',password:'fixture',role:'mentor',status:'approved',robotName:'Fixture Licensed Mentor'});
   await db.insert(s.appAccessTable).values({id:6,firstName:'Other',lastName:'Client',email:'other@example.invalid',mentorId:2,status:'approved',licenseKey:'OTHER'});
   await db.insert(s.licensesTable).values({key:'OTHER',mentorId:2,clientName:'Other',clientEmail:'other@example.invalid',duration:'1month'});
   const callCount=calls;const tampered={...signal,rawPayload:JSON.stringify({...JSON.parse(signal.rawPayload),sourceVolume:.9})};
