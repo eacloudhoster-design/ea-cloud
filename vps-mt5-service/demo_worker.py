@@ -234,7 +234,7 @@ def create_demo_app(config,mt5,password,token,stop_checker=None):
                         type_filling=2 if pending else filling_policy(mt5,info))
                     result=mt5.scanner_order_check(req);checked=result is not None and result.retcode==0
                     if result is not None and result.retcode==10018:q['marketOpen']=False
-                return dict(quote=q,requestedSymbol=payload.symbol,brokerChecked=checked,financial_orders_submitted=0)
+                return dict(quote=q,requestedSymbol=payload.symbol,brokerChecked=checked,checkErrorCode=getattr(mt5,'scanner_check_error',None) if check else None,financial_orders_submitted=0)
             except Exception:return JSONResponse({'success':False,'message':'Broker quote or order check unavailable; verify account permissions and contract'},status_code=409)
             finally:getattr(mt5,'release_request',getattr(mt5,'shutdown',lambda:None))()
     @app.post('/v1/scanner-quote')
