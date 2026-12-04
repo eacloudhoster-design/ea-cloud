@@ -28,7 +28,7 @@ try {
    const input=JSON.parse(line);if(!allowed.has(input.action))throw Error('INVALID_HOST_COMMAND');
    output=await runBotHostCommand(input);
   } catch(error) {
-   const code=error instanceof Error&&['OWNER_SESSION_UNAVAILABLE','OWNER_ENTITLEMENT_UNAVAILABLE','MENTOR_ALLOCATION_REQUIRED','ACCOUNT_NOT_CONNECTED','EXISTING_POLICY_REVIEW_REQUIRED'].includes(error.message)?error.message:'BOT_HOST_OPERATION_HELD';output={error:code};
+   const code=error instanceof Error&&['OWNER_SESSION_UNAVAILABLE','OWNER_ENTITLEMENT_UNAVAILABLE','MENTOR_ALLOCATION_REQUIRED','ACCOUNT_NOT_CONNECTED','EXISTING_POLICY_REVIEW_REQUIRED','ACCOUNT_OWNERSHIP_REQUIRED','SCANNER_ACCESS_DENIED','SCANNER_WORKER_POLICY_REQUIRED','SCANNER_ORDER_BLOCKED','MT5_QUOTES_UNAVAILABLE'].includes(error.message)?error.message:'BOT_HOST_OPERATION_HELD';output={error:code};
   }
   process.stdout.write(JSON.stringify(output)+'\n');
  }

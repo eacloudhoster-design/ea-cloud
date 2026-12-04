@@ -20,14 +20,13 @@ export function buildDirectionalReport(raw: unknown): DirectionalChartReport {
   const entry = reliableLevels ? p.entry! : null, stopLoss = reliableLevels ? p.stopLoss! : null, takeProfit = reliableLevels ? p.takeProfit! : null;
   const confidenceReason = textOrNull(p.confidenceReason);
   const confidence = chartClarity === "clear" && confidenceReason && confidenceReason.length >= 20 ? p.confidence ?? null : null;
-  const reasons = ["MT5 execution is not integrated.", "Live quotes and market session have not been verified."];
+  const reasons = ["Live quotes, original SL/TP and account permissions require broker validation before market execution."];
   if (p.marketStatus === "closed") reasons.push("The chart indicates a closed market; reopening must be verified.");
   if (chartClarity === "limited") reasons.push("Overall chart clarity limits execution assessment; separately readable price levels remain chart references.");
   if (confidence === null) reasons.push("Directional confidence is uncalibrated.");
   else if (confidence < 60) reasons.push("Estimated directional confidence is insufficient for this setup.");
   if (entry === null) reasons.push(`Chart levels unavailable: ${code}. ${textOrNull(p.levelsUnavailableReason) ?? "Readable price-scale evidence and a complete supported setup are required."}`);
   const ratio = entry !== null && stopLoss !== null && takeProfit !== null ? Math.abs(takeProfit - entry) / Math.abs(entry - stopLoss) : null;
-  if (ratio !== null && ratio < 2) reasons.push("Chart reference levels do not meet the minimum 1:2 target risk-to-reward.");
   return directionalChartReportSchema.parse({ priceEvidence: evidence ?? null, levelsUnavailableReason: reliableLevels ? null : textOrNull(p.levelsUnavailableReason), levelAssessment: { code, providerFields }, signal: p.signal, reasoning: p.reasoning, symbol, timeframe, entry, stopLoss, takeProfit,
     limitOrderAppropriate: p.limitOrderAppropriate ?? false, limitOrderReason: textOrNull(p.limitOrderReason),
     limitations: textOrNull(p.limitations), confidence, confidenceReason, chartClarity,
