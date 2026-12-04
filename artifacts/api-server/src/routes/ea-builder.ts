@@ -137,7 +137,7 @@ router.post("/admin/ea-builder/package", requireAuth, approved, (req, res) => {
       const trading = input.data.purpose === "trading";
       const branding = trading
         ? {
-            name: user.robotName?.trim() || ea.name,
+            name: user.robotName?.trim() || '',
             manager:
               user.mentorName?.trim() ||
               [user.firstName, user.lastName].filter(Boolean).join(" ").trim(),

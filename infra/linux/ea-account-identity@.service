@@ -1,0 +1,15 @@
+[Unit]
+Description=EA Cloud private account Unix identity %i
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+ExecStart=/usr/bin/python3 /opt/ea-engine/infra/provisioning/account-identity.py %i
+TimeoutStartSec=15
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=true
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=64M
+TasksMax=24

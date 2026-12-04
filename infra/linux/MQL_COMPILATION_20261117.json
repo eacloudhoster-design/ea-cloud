@@ -1,0 +1,31 @@
+{
+  "observed_at": 1794868573.5105815,
+  "sources": [
+    {
+      "name": "EAEngineCompileOnly_Relay.mq5",
+      "errors": 0,
+      "warnings": 0,
+      "source_sha256": "11a5adef0a7f624416d0a3f5a8ee7436c0e23ef2a97c6fdae1b0d2835081d8ae",
+      "ex5_created": true,
+      "attached": false
+    },
+    {
+      "name": "EAEngineCompileOnly.mq5",
+      "errors": 0,
+      "warnings": 0,
+      "source_sha256": "8f9bd309fbbb43d8398f45f4941b6a8afeebdd0d9c760d9df5d54133aebe6197",
+      "ex5_created": true,
+      "attached": false
+    },
+    {
+      "name": "EACloudEngineObserver.mq5",
+      "errors": 0,
+      "warnings": 0,
+      "source_sha256": "47d0a2e452ecbf346f88823975b182956bca45515291638d9f28b945040875b6",
+      "ex5_created": true,
+      "attached": false
+    }
+  ],
+  "strategy_started": false,
+  "orders_requested": 0
+}

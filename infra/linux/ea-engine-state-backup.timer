@@ -1,0 +1,8 @@
+[Unit]
+Description=EA Cloud daily private execution state recovery bundle
+[Timer]
+OnBootSec=20min
+OnUnitActiveSec=24h
+Persistent=true
+[Install]
+WantedBy=timers.target

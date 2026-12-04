@@ -103,7 +103,7 @@ export function toolkitPackage(opts: {
           "account observer; no local orders",
         ),
     );
-    files[path] = strToU8("string EAC_Heartbeat();\ndatetime EAC_heartbeatAt=0;\n" + source);
+    files[path] = strToU8(source);
     files[`${folder}/INSTALLATION_GUIDE.txt`] =
       strToU8(`${opts.name} — CONNECT EXISTING EA OBSERVER
 Manager: ${opts.manager}
@@ -127,7 +127,7 @@ This ZIP does NOT contain or replace the original SMC Blueprint EX5 or strategy.
 DEMO acceptance: BUY/SELL, partial fill, partial/full close, SL/TP, reversal, unrelated/manual trades, two clients with distinct sizing/symbols, disconnect/restart, source verification expiry, revocation, duplicate HTTP and uncertain execution. No live deployment, broker validation or strategy reconstruction is claimed.
 `);
     files[`${folder}/MQL5/Experts/${stem}/EACloudReconcile.mqh`] = strToU8(
-      reconciliationInclude(opts.sourceMagic || "12345"),
+      reconciliationInclude(opts.sourceMagic || "12345", true),
     );
   }
   if (opts.bitmap) {

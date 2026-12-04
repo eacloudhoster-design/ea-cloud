@@ -1,0 +1,926 @@
+{
+  "observed_at": "2026-11-16T23:18:14.381241+00:00",
+  "release": "/opt/ea-cloud/releases/engine-95a0468c7403",
+  "broker_orders_submitted": 0,
+  "execution_readiness_claimed": false,
+  "gateway": {
+    "status": "ok",
+    "service": "isolated-account-router",
+    "accounts": 6,
+    "standbyAccounts": 6,
+    "ownedAccounts": 0,
+    "simulation": false,
+    "execution_readiness_claimed": false
+  },
+  "workers": {
+    "accounts": [
+      {
+        "alias": "deriv-demo",
+        "broker": "deriv",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "exness-demo",
+        "broker": "exness",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "jm-client-demo",
+        "broker": "justmarkets",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "jm-demo",
+        "broker": "justmarkets",
+        "role": "mentor",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "rcg-demo",
+        "broker": "rcg",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "xm-demo",
+        "broker": "xm",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      }
+    ],
+    "execution_readiness_claimed": false
+  },
+  "router_unauthenticated_status": 401,
+  "execution_capability_http_status": 503,
+  "brokers": [
+    {
+      "alias": "jm-demo",
+      "broker": "justmarkets",
+      "http_status": 200,
+      "preflight": {
+        "read_only": true,
+        "order_send_called": false,
+        "financial_trades": 0,
+        "execution_enabled": false,
+        "checks": [
+          {
+            "order_type": 2,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 3,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 4,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 5,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 6,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 7,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          }
+        ],
+        "symbol": "EURUSD.m",
+        "volume": 0.01,
+        "broker_order_mode": 127,
+        "broker_expiration_mode": 15,
+        "quote_timestamp_msc": 1794878293612,
+        "observed_at": 1794871094.6332386,
+        "positions_unchanged": true,
+        "orders_unchanged": true,
+        "success": true
+      },
+      "terminal_active": true,
+      "adapter_active": true
+    },
+    {
+      "alias": "jm-client-demo",
+      "broker": "justmarkets",
+      "http_status": 200,
+      "preflight": {
+        "read_only": true,
+        "order_send_called": false,
+        "financial_trades": 0,
+        "execution_enabled": false,
+        "checks": [
+          {
+            "order_type": 2,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 3,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 4,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 5,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 6,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 7,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          }
+        ],
+        "symbol": "EURUSD.m",
+        "volume": 0.01,
+        "broker_order_mode": 127,
+        "broker_expiration_mode": 15,
+        "quote_timestamp_msc": 1794878293612,
+        "observed_at": 1794871095.3092656,
+        "positions_unchanged": true,
+        "orders_unchanged": true,
+        "success": true
+      },
+      "terminal_active": true,
+      "adapter_active": true
+    },
+    {
+      "alias": "deriv-demo",
+      "broker": "deriv",
+      "http_status": 200,
+      "preflight": {
+        "read_only": true,
+        "order_send_called": false,
+        "financial_trades": 0,
+        "execution_enabled": false,
+        "checks": [
+          {
+            "order_type": 2,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 3,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 4,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 5,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 6,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 7,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          }
+        ],
+        "symbol": "EURUSD",
+        "volume": 0.01,
+        "broker_order_mode": 63,
+        "broker_expiration_mode": 15,
+        "quote_timestamp_msc": 1794871093597,
+        "observed_at": 1794871095.5474715,
+        "positions_unchanged": true,
+        "orders_unchanged": true,
+        "success": true
+      },
+      "terminal_active": true,
+      "adapter_active": true
+    },
+    {
+      "alias": "xm-demo",
+      "broker": "xm",
+      "http_status": 200,
+      "preflight": {
+        "read_only": true,
+        "order_send_called": false,
+        "financial_trades": 0,
+        "execution_enabled": false,
+        "checks": [
+          {
+            "order_type": 2,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 3,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 4,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 5,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 6,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 7,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          }
+        ],
+        "symbol": "EURUSD",
+        "volume": 0.01,
+        "broker_order_mode": 127,
+        "broker_expiration_mode": 15,
+        "quote_timestamp_msc": 1794878293537,
+        "observed_at": 1794871095.690524,
+        "positions_unchanged": true,
+        "orders_unchanged": true,
+        "success": true
+      },
+      "terminal_active": true,
+      "adapter_active": true
+    },
+    {
+      "alias": "exness-demo",
+      "broker": "exness",
+      "http_status": 200,
+      "preflight": {
+        "read_only": true,
+        "order_send_called": false,
+        "financial_trades": 0,
+        "execution_enabled": false,
+        "checks": [
+          {
+            "order_type": 2,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 3,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 4,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 5,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 6,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 7,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          }
+        ],
+        "symbol": "EURUSDm",
+        "volume": 0.01,
+        "broker_order_mode": 127,
+        "broker_expiration_mode": 15,
+        "quote_timestamp_msc": 1794871080945,
+        "observed_at": 1794871095.3072264,
+        "positions_unchanged": true,
+        "orders_unchanged": true,
+        "success": true
+      },
+      "terminal_active": true,
+      "adapter_active": true
+    },
+    {
+      "alias": "rcg-demo",
+      "broker": "rcg",
+      "http_status": 200,
+      "preflight": {
+        "read_only": true,
+        "order_send_called": false,
+        "financial_trades": 0,
+        "execution_enabled": false,
+        "checks": [
+          {
+            "order_type": 2,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 3,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 4,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 5,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 6,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          },
+          {
+            "order_type": 7,
+            "advertised": true,
+            "retcode": 0,
+            "submitted": false
+          }
+        ],
+        "symbol": "EURUSD",
+        "volume": 0.01,
+        "broker_order_mode": 127,
+        "broker_expiration_mode": 15,
+        "quote_timestamp_msc": 1794878294590,
+        "observed_at": 1794871095.2675788,
+        "positions_unchanged": true,
+        "orders_unchanged": true,
+        "success": true
+      },
+      "terminal_active": true,
+      "adapter_active": true
+    }
+  ],
+  "restart": {
+    "alias": "jm-client-demo",
+    "old_pid": "840972",
+    "new_pid": "843183",
+    "process_alive": true,
+    "journal_unchanged": true,
+    "journal_preserved": true
+  },
+  "hot_publish_gateway_pid_unchanged": true,
+  "workers_after_restart": {
+    "accounts": [
+      {
+        "alias": "deriv-demo",
+        "broker": "deriv",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "exness-demo",
+        "broker": "exness",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "jm-client-demo",
+        "broker": "justmarkets",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "jm-demo",
+        "broker": "justmarkets",
+        "role": "mentor",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "rcg-demo",
+        "broker": "rcg",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "xm-demo",
+        "broker": "xm",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      }
+    ],
+    "execution_readiness_claimed": false
+  },
+  "enrollment_states": [
+    {
+      "state": "awaiting_owner",
+      "accounts": 6,
+      "owned": 0
+    }
+  ],
+  "isolation": [
+    {
+      "alias": "jm-demo",
+      "uid": 985,
+      "home": "/var/lib/ea-cloud/accounts/jm-demo",
+      "wine_prefix": "/var/lib/ea-cloud/accounts/jm-demo/wine",
+      "journal": "/var/lib/ea-cloud/accounts/jm-demo/engine-state.sqlite3",
+      "journal_counts": {
+        "allocations": 0,
+        "pending_allocations": 0,
+        "order_mappings": 0,
+        "pending_intents": 0
+      },
+      "standby_enabled": true
+    },
+    {
+      "alias": "jm-client-demo",
+      "uid": 983,
+      "home": "/var/lib/ea-cloud/accounts/jm-client-demo",
+      "wine_prefix": "/var/lib/ea-cloud/accounts/jm-client-demo/wine",
+      "journal": "/var/lib/ea-cloud/accounts/jm-client-demo/engine-state.sqlite3",
+      "journal_counts": {
+        "allocations": 0,
+        "pending_allocations": 0,
+        "order_mappings": 0,
+        "pending_intents": 0
+      },
+      "standby_enabled": true
+    },
+    {
+      "alias": "deriv-demo",
+      "uid": 982,
+      "home": "/var/lib/ea-cloud/accounts/deriv-demo",
+      "wine_prefix": "/var/lib/ea-cloud/accounts/deriv-demo/wine",
+      "journal": "/var/lib/ea-cloud/accounts/deriv-demo/engine-state.sqlite3",
+      "journal_counts": {
+        "allocations": 0,
+        "pending_allocations": 0,
+        "order_mappings": 0,
+        "pending_intents": 0
+      },
+      "standby_enabled": true
+    },
+    {
+      "alias": "xm-demo",
+      "uid": 980,
+      "home": "/var/lib/ea-cloud/accounts/xm-demo",
+      "wine_prefix": "/var/lib/ea-cloud/accounts/xm-demo/wine",
+      "journal": "/var/lib/ea-cloud/accounts/xm-demo/engine-state.sqlite3",
+      "journal_counts": {
+        "allocations": 0,
+        "pending_allocations": 0,
+        "order_mappings": 0,
+        "pending_intents": 0
+      },
+      "standby_enabled": true
+    },
+    {
+      "alias": "exness-demo",
+      "uid": 981,
+      "home": "/var/lib/ea-cloud/accounts/exness-demo",
+      "wine_prefix": "/var/lib/ea-cloud/accounts/exness-demo/wine",
+      "journal": "/var/lib/ea-cloud/accounts/exness-demo/engine-state.sqlite3",
+      "journal_counts": {
+        "allocations": 0,
+        "pending_allocations": 0,
+        "order_mappings": 0,
+        "pending_intents": 0
+      },
+      "standby_enabled": true
+    },
+    {
+      "alias": "rcg-demo",
+      "uid": 979,
+      "home": "/var/lib/ea-cloud/accounts/rcg-demo",
+      "wine_prefix": "/var/lib/ea-cloud/accounts/rcg-demo/wine",
+      "journal": "/var/lib/ea-cloud/accounts/rcg-demo/engine-state.sqlite3",
+      "journal_counts": {
+        "allocations": 0,
+        "pending_allocations": 0,
+        "order_mappings": 0,
+        "pending_intents": 0
+      },
+      "standby_enabled": true
+    }
+  ],
+  "stops": {
+    "XAUUSD.STOP": {
+      "active": true,
+      "sha256": "f5af7f1ae285ad596e1a8ee7c3bf218d2954043140bc9f7db0537f0c9f6df693"
+    },
+    "XAUUSD.CLEANUP_STOP": {
+      "active": true,
+      "sha256": "9a69fa9ede35017b0b6e8f82470aa2937f3552c0cee4d38d8cce25e6ad88849b"
+    }
+  },
+  "failed_units": [],
+  "workers_after_final_update": {
+    "accounts": [
+      {
+        "alias": "deriv-demo",
+        "broker": "deriv",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "exness-demo",
+        "broker": "exness",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "jm-client-demo",
+        "broker": "justmarkets",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "jm-demo",
+        "broker": "justmarkets",
+        "role": "mentor",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "rcg-demo",
+        "broker": "rcg",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "xm-demo",
+        "broker": "xm",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      }
+    ],
+    "execution_readiness_claimed": false
+  },
+  "global_financial_capabilities_http": 503,
+  "fresh_original_relay_proofs": [
+    {
+      "alias": "jm-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "identity_matches": true,
+      "broker": "justmarkets",
+      "role": "mentor",
+      "account_mode": "demo",
+      "read_only": true,
+      "execution_enabled": false,
+      "positions": 0,
+      "pending_orders": 0
+    },
+    {
+      "alias": "jm-client-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "identity_matches": true,
+      "broker": "justmarkets",
+      "role": "client",
+      "account_mode": "demo",
+      "read_only": true,
+      "execution_enabled": false,
+      "positions": 0,
+      "pending_orders": 0
+    },
+    {
+      "alias": "deriv-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "identity_matches": true,
+      "broker": "deriv",
+      "role": "client",
+      "account_mode": "demo",
+      "read_only": true,
+      "execution_enabled": false,
+      "positions": 0,
+      "pending_orders": 0
+    },
+    {
+      "alias": "xm-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "identity_matches": true,
+      "broker": "xm",
+      "role": "client",
+      "account_mode": "demo",
+      "read_only": true,
+      "execution_enabled": false,
+      "positions": 0,
+      "pending_orders": 0
+    },
+    {
+      "alias": "exness-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "identity_matches": true,
+      "broker": "exness",
+      "role": "client",
+      "account_mode": "demo",
+      "read_only": true,
+      "execution_enabled": false,
+      "positions": 0,
+      "pending_orders": 0
+    },
+    {
+      "alias": "rcg-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "identity_matches": true,
+      "broker": "rcg",
+      "role": "client",
+      "account_mode": "demo",
+      "read_only": true,
+      "execution_enabled": false,
+      "positions": 0,
+      "pending_orders": 0
+    }
+  ],
+  "api_checks": {
+    "healthz": {
+      "http_status": 200,
+      "data": {
+        "status": "ok"
+      }
+    },
+    "readyz": {
+      "http_status": 200,
+      "data": {
+        "status": "ok"
+      }
+    },
+    "release": {
+      "http_status": 200,
+      "data": {
+        "commit": "95a0468c7403a6c01f56bffebdb4a23c36d8e2af",
+        "mode": "management",
+        "executionDisabled": true
+      }
+    },
+    "app/mt5-accounts": {
+      "http_status": 401
+    },
+    "admin/mt5-accounts": {
+      "http_status": 401
+    }
+  },
+  "api_financial_write_http": 403,
+  "private_provisioner_unauthenticated_http": 401,
+  "fresh_original_owner_bindings": 0,
+  "component_releases": {
+    "management_gateway_relay": "/opt/ea-cloud/releases/engine-95a0468c7403",
+    "execution_workers": "/opt/ea-cloud/releases/engine-execution-6fee8fb2bcd9",
+    "private_driver": "/opt/ea-cloud/releases/engine-driver-50ebd0ce1617",
+    "copy_session_tools": "/opt/ea-cloud/releases/engine-copier-6fee8fb2bcd9",
+    "recovery_backup": "/opt/ea-cloud/releases/engine-ops-44c62b1201f4"
+  },
+  "services": {
+    "ea-engine-gateway": "active",
+    "ea-engine-management": "active",
+    "ea-private-provisioner": "active",
+    "ea-readonly-account-relay": "active",
+    "ea-execution-gates": "active",
+    "ea-engine-enrollment.timer": "active",
+    "ea-engine-inventory.timer": "active",
+    "ea-engine-alerts.timer": "active",
+    "ea-engine-state-backup.timer": "active"
+  },
+  "copier_service": {
+    "ActiveState": "inactive",
+    "UnitFileState": "static",
+    "ExecMainPID": "0"
+  },
+  "copy_authorization_exists": false,
+  "execution_worker_services_active": 0,
+  "original_stop_hashes_unchanged": true,
+  "engine_monitor_alerts": [],
+  "host_monitor_alerts": [
+    "External alert destination not configured",
+    "Offsite backup not verified",
+    "Disk free below 15 percent"
+  ],
+  "disk_free_bytes": 4260388864,
+  "final_observed_at": "2026-11-17T11:16:15.736608+00:00",
+  "verification": {
+    "focused_python_tests": 175,
+    "provisioning_python_tests": 47,
+    "node_transport_tests": 4,
+    "copier_permit_filter_test_passed": true,
+    "mql_compile_errors": 0,
+    "mql_compile_warnings": 0,
+    "real_broker_order_checks": 36,
+    "real_broker_order_check_retcode_zero": 36,
+    "real_broker_order_send_calls": 0,
+    "live_financial_execution_verified": false,
+    "full_host_reboot_verified": false,
+    "offsite_restore_verified": false
+  },
+  "identity_helper_verification": {
+    "observed_at": 1794871111.7239795,
+    "actual_systemd_identity_helper_passed": true,
+    "unprivileged_uid": true,
+    "locked_nologin": true,
+    "exact_home": true,
+    "no_home_created": true,
+    "broker_connections": 0,
+    "credentials_installed": 0,
+    "diagnostic_identity_removed": true
+  },
+  "dynamic_readonly_boot_dependency_verification": {
+    "observed_at": 1794871256.7333894,
+    "actual_dependency_created": true,
+    "dependency_removed": true,
+    "no_unit_activated": true,
+    "financial_routes_called": false,
+    "broker_connections": 0
+  },
+  "copier_guard_verification": {
+    "boot_without_operator_permit_rejected": true,
+    "original_credentials_not_supplied": true,
+    "financial_worker_started": false,
+    "broker_orders_submitted": 0,
+    "actual_systemd_start_skipped_without_permit": true,
+    "unit_state": {
+      "ExecMainPID": "0",
+      "ActiveState": "inactive",
+      "UnitFileState": "static",
+      "ConditionResult": "no"
+    }
+  },
+  "engine_recovery_restore": {
+    "observed_at": 1794871599.1408918,
+    "archive": "/var/backups/ea-cloud/engine-state/20261116T232525078691Z.tar.gz",
+    "archive_sha256": "e2cfe45874789b361852b81a2fa093c8a6accd785186f58afab743668d66bbb8",
+    "actual_isolated_filesystem_restore": true,
+    "sqlite_databases_integrity_verified": 8,
+    "enrollment_records_restored": 6,
+    "encrypted_credentials_decrypted": 18,
+    "restored_host_key_matches_current": true,
+    "credential_verification_used_current_host_key": true,
+    "cross_host_recovery_verified": false,
+    "broker_connections": 0,
+    "orders_submitted": 0
+  },
+  "remaining_external_dependencies": [
+    "Authenticated original-owner account enrollment (currently zero linked original bindings)",
+    "Explicit user-controlled execution session and signed account risk policies; no financial execution performed",
+    "Hosted source API transport/consumer integration deployment by its owner; separately hosted deployments unchanged",
+    "External alert destination and authentication",
+    "Initialized remote restic repository and credentials for offsite backup/restore",
+    "Independent provider rescue access for actual whole-VPS reboot acceptance",
+    "Disk capacity headroom: host currently reports free space below 15 percent"
+  ]
+}

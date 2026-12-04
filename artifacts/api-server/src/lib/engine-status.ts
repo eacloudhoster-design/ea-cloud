@@ -1,4 +1,4 @@
-import {effectiveCopySettings} from "./copy-policy";
+import {effectiveCopySettings,automaticClientPolicy} from "./copy-policy";
 import { db, appAccessTable,mentorCopyPoliciesTable,clientSettingsTable, tradeExecutionsTable, observerAllocationsTable } from "@workspace/db";
 import { and, eq, desc } from "drizzle-orm";
 import { decryptMT5Password } from "./mt5-crypto";
@@ -22,7 +22,8 @@ export async function clientEngineStatus(clientId: number, probe = false, mentor
     } catch(error) { live=null;code=accountBindingFailure(error).code; }
   }
   const [owner]=await db.select({mentorId:appAccessTable.mentorId}).from(appAccessTable).where(eq(appAccessTable.id,clientId)).limit(1);
-  const [policy]=await db.select().from(mentorCopyPoliciesTable).where(and(eq(mentorCopyPoliciesTable.clientId,clientId),eq(mentorCopyPoliciesTable.mentorId,owner?.mentorId??0))).limit(1);
+  let [policy]=await db.select().from(mentorCopyPoliciesTable).where(and(eq(mentorCopyPoliciesTable.clientId,clientId),eq(mentorCopyPoliciesTable.mentorId,owner?.mentorId??0))).limit(1);
+  if(!policy && process.env.EA_AUTOMATIC_LICENSE_ROUTING==='1')policy=automaticClientPolicy(settings) as any;
   const allocationApproved=!!(settings && policy?.enabled===true && effectiveCopySettings(settings,policy));
   const copyingRequested=settings?.copyingEnabled === true;
   return { clientId,observedAt:new Date().toISOString(),account:settings?.mt5Login ? {login:settings.mt5Login,server:settings.mt5Server,broker:settings.mt5Broker,storedConnected:settings.mt5Connected}:null,

@@ -29,7 +29,7 @@ def bind_identity(journal,identity):
         if row:
             if row[0]!=expected:raise ValueError('Account journal identity mismatch')
             return
-        for name in ('allocations','daily_risk','order_mappings'):
+        for name in ('allocations','daily_risk','order_mappings','pending_allocations','pending_intents'):
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",[name]).fetchone() and db.execute('SELECT 1 FROM '+name+' LIMIT 1').fetchone():
                 raise ValueError('Legacy account journal needs offline identity verification')
         db.execute('INSERT INTO worker_identity VALUES(1,?)',[expected]);db.commit()

@@ -23,7 +23,7 @@ class HistoryTests(unittest.TestCase):
   r=self.request;position=self.broker.positions[0].ticket
   self.orders=[NS(ticket=500,state=4,type=r['type'],magic=r['magic'],position_id=position,volume_initial=.1,volume_current=0,symbol=r['symbol'],comment=r['comment'])]
   self.deals=[NS(ticket=700,order=500,type=r['type'],entry=0,magic=r['magic'],position_id=position,volume=.1,symbol=r['symbol'])]
-  self.broker.history_orders_get=lambda *a:self.orders;self.broker.history_deals_get=lambda *a:self.deals;self.broker.orders_get=lambda:()
+  self.broker.history_orders_get=lambda *a:self.orders;self.broker.history_deals_get=lambda *a:self.deals;self.broker.orders_get=lambda **kwargs:()
  def tearDown(self):self.temp.cleanup()
  def run_reconcile(self,record=False):return reconcile(self.broker,self.journal,self.config,1,record=record)
  def phase(self):
@@ -65,8 +65,8 @@ class HistoryTests(unittest.TestCase):
   self.assertEqual(assess(modified,{})['classification'],'inconclusive')
  def test_wrong_entry_active_order_or_deal_volume_cannot_confirm(self):
   self.deals[0].entry=1;self.assertEqual(self.run_reconcile()['classification'],'inconclusive')
-  self.deals[0].entry=0;self.broker.orders_get=lambda:tuple(self.orders);self.assertEqual(self.run_reconcile()['classification'],'inconclusive')
-  self.broker.orders_get=lambda:();self.deals[0].volume=.2;self.assertEqual(self.run_reconcile()['classification'],'inconclusive')
+  self.deals[0].entry=0;self.broker.orders_get=lambda **kwargs:tuple(self.orders);self.assertEqual(self.run_reconcile()['classification'],'inconclusive')
+  self.broker.orders_get=lambda **kwargs:();self.deals[0].volume=.2;self.assertEqual(self.run_reconcile()['classification'],'inconclusive')
  def test_operator_race_requires_fresh_evidence(self):
   original=self.broker.history_orders_get
   def changed(*args):

@@ -1,0 +1,14 @@
+{
+  "sdk_imported_or_called": false,
+  "orders_requested": 0,
+  "separate_journal": true,
+  "process_liveness": {
+    "service": "account-worker",
+    "process_alive": true,
+    "sdk_checked": false,
+    "execution_readiness_claimed": false
+  },
+  "wine_bootstrap_pass": true,
+  "unauthenticated_rejected": true,
+  "stops_active": true
+}

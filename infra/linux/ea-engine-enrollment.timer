@@ -1,0 +1,9 @@
+[Unit]
+Description=EA Cloud owner binding synchronization
+[Timer]
+OnBootSec=90
+OnUnitActiveSec=60
+AccuracySec=5
+Persistent=true
+[Install]
+WantedBy=timers.target

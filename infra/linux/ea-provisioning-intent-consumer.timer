@@ -1,0 +1,9 @@
+[Unit]
+Description=Process original authenticated read-only enrollment requests
+[Timer]
+OnBootSec=25
+OnUnitInactiveSec=5
+AccuracySec=1
+Unit=ea-provisioning-intent-consumer.service
+[Install]
+WantedBy=timers.target

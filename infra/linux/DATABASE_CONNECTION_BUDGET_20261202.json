@@ -1,0 +1,18 @@
+{
+  "database_max_connections": 20,
+  "superuser_reserved_connections": 3,
+  "services": [
+    {"name":"hosted-api","connections_per_instance":4,"normal_instances":1,"rolling_instances":2},
+    {"name":"vps-management","connections_per_instance":1,"normal_instances":1,"rolling_instances":1},
+    {"name":"start-watch-controller","connections_per_instance":1,"normal_instances":1,"rolling_instances":1},
+    {"name":"independent-stop-controller","connections_per_instance":1,"normal_instances":1,"rolling_instances":1},
+    {"name":"copier-including-LISTEN","connections_per_instance":3,"normal_instances":1,"rolling_instances":1},
+    {"name":"database-scheduler","connections_per_instance":1,"normal_instances":1,"rolling_instances":1}
+  ],
+  "normal_upper_bound":11,
+  "rolling_upper_bound":15,
+  "ordinary_connection_slots":17,
+  "rolling_spare_slots":2,
+  "account_limit":null,
+  "change_rule":"Recalculate before increasing service replicas or pools. SDK workers and terminals use no PostgreSQL connections. Normal work queues within service pools."
+}

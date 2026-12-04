@@ -19,3 +19,28 @@ class InventoryTests(unittest.TestCase):
    self.assertEqual(module.owned_journal(journal,'one',base),journal)
    self.assertIsNone(module.owned_journal(base/'one/../two/journal.db','one',base))
    (base/'one/link.db').symlink_to(other);self.assertIsNone(module.owned_journal(base/'one/link.db','one',base))
+
+ def test_sdk_hold_without_order_intents_is_monitored(self):
+  import tempfile,sqlite3
+  with tempfile.TemporaryDirectory() as t:
+   p=Path(t)/'engine-state.sqlite3'
+   with sqlite3.connect(p) as db:db.executescript('CREATE TABLE allocations(phase text);CREATE TABLE pending_allocations(phase text);CREATE TABLE real_sdk_state(held integer);INSERT INTO real_sdk_state VALUES(1);')
+   self.assertEqual(module.execution_holds(p),1)
+   with sqlite3.connect(p) as db:db.execute('UPDATE real_sdk_state SET held=0')
+   Path(str(p)+'.real-sdk-hold').touch();self.assertEqual(module.execution_holds(p),1)
+   with sqlite3.connect(p) as db:db.execute('DROP TABLE pending_allocations')
+   with self.assertRaises(sqlite3.OperationalError):module.execution_holds(p)
+
+ def test_active_execution_metadata_requires_authentic_unexpired_account_grant(self):
+  import tempfile,json
+  from types import SimpleNamespace as NS
+  from unittest.mock import patch
+  from private_ipc import sign
+  with tempfile.TemporaryDirectory() as t:
+   root=Path(t);key=b'k'*32;payload=dict(protocol='ea-mt5-session-v1',scope='connect-execute-demo',issued_ms=1000,expires_ms=2000)
+   file=root/'mt5-session-authorization';file.write_bytes(sign(payload,key));file.chmod(0o600)
+   (root/'mt5-session-verifier-key.cred').write_bytes(b'ENCRYPTED_FIXTURE');(root/'mt5-session-verifier-key.cred').chmod(0o600)
+   config=dict(role='client',enabled=True,execution_approved=True,account_mode='demo')
+   with patch.object(module.subprocess,'run',return_value=NS(stdout=key.hex().encode())):
+    self.assertTrue(module.signed_execution_grant(root,config,1.5));self.assertFalse(module.signed_execution_grant(root,config,2))
+    value=json.loads(file.read_bytes());value['message']['expires_ms']=3000;file.write_text(json.dumps(value));self.assertFalse(module.signed_execution_grant(root,config,1.5))

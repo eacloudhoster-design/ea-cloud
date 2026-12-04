@@ -73,7 +73,7 @@ export async function observerCapabilities(mentorId?:number, demoOnly=false) {
   if(process.env.EA_OBSERVER_READINESS_SOURCE==='controller'){
     if(process.env.EA_SIGNAL_WORKER_MODE!=='external'||process.env.EA_BOT_SESSION_CONTROL!=='queue'||!Number.isSafeInteger(mentorId)||(mentorId??0)<1)throw Error('Authenticated controller readiness required');
     const {pool}=await import('@workspace/db');
-    const r=await pool.query("SELECT 1 FROM ea_bot_runtime r JOIN app_access a ON a.id=r.owner_id JOIN client_settings c ON c.client_id=a.id JOIN mentor_copy_policies p ON p.client_id=a.id AND p.mentor_id=a.mentor_id WHERE a.mentor_id=$1 AND a.status='approved' AND p.enabled=true AND c.mt5_connected=true AND c.copying_enabled=true AND r.state='active' AND r.desired=true AND r.expires_at>now() AND r.updated_at>now()-interval '15 seconds' LIMIT 1",[mentorId]);
+    const r=await pool.query("SELECT 1 FROM ea_bot_runtime r JOIN app_access a ON a.id=r.owner_id JOIN client_settings c ON c.client_id=a.id LEFT JOIN mentor_copy_policies p ON p.client_id=a.id AND p.mentor_id=a.mentor_id WHERE a.mentor_id=$1 AND a.status='approved' AND (p.enabled=true OR (p.client_id IS NULL AND $2)) AND c.mt5_connected=true AND c.copying_enabled=true AND r.state='active' AND r.desired=true AND r.expires_at>now() AND r.updated_at>now()-interval '15 seconds' LIMIT 1",[mentorId,process.env.EA_AUTOMATIC_LICENSE_ROUTING==='1']);
     if(!r.rows.length)throw Error('No fresh authorized receiving controller for this mentor');return true;
   }
   if(mentorId===undefined)return verifyGateway(await configuration());
@@ -88,6 +88,7 @@ export async function observerCapabilities(mentorId?:number, demoOnly=false) {
   return Promise.any(Array.from({length:Math.min(8,queue.length)},probe));
 }
 export interface PositionTarget {
+  mentorBotName?: string;
   login: string;
   password: string;
   server: string;
@@ -107,6 +108,15 @@ export interface PositionTarget {
 export interface PendingTarget extends PositionTarget {orderType:2|3|4|5|6|7;state:"active"|"cancel";price:number;stoplimit:number;typeTime:0|1|2|3;expiration:number}
 export async function syncObserverPosition(input:PositionTarget):Promise<VpsResult>{return syncTarget(input,false)}
 export async function syncObserverPending(input:PendingTarget):Promise<VpsResult>{return syncTarget(input,true)}
+export async function scannerAccountRead(input:{login:string;server:string;password:string}, path:'quote'|'check-order', body:Record<string,unknown>):Promise<unknown>{
+  const config=await configuration();
+  if(!config.assignments.some((r:any)=>String(r.login)===input.login&&r.server===input.server))throw Error('MT5_ACCOUNT_UNASSIGNED');
+  const response=await fetch(new URL('/observer/scanner-'+path,config.url),{method:'POST',redirect:'error',
+    headers:executionGatewayHeaders(config.url.origin,config.token),signal:AbortSignal.timeout(12000),
+    body:JSON.stringify({...body,...input,login:Number(input.login)})});
+  if(!response.ok)throw Error('MT5_BROKER_CHECK_UNAVAILABLE');
+  return response.json();
+}
 async function syncTarget(input:PositionTarget|PendingTarget,pending:boolean):Promise<VpsResult> {
   if(nonTradingRelease())return financialExecutionBlocked();
   const atomic=process.env.OBSERVER_MT5_ATOMIC_SYNC==='1';

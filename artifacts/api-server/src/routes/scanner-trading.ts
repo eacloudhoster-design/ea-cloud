@@ -1,3 +1,5 @@
+import {queueScannerExecution,scannerExecutionStatus} from '../lib/scanner-execution-queue';
+import {executeScannerPlan} from '../lib/scanner-execution';
 import {scannerExecutionReceiptSchema} from "../../../../lib/api-zod/src/scanner-execution";
 import {recordTradingActivity} from "../lib/trading-activity";
 import { Router, type Request } from "express";
@@ -11,7 +13,7 @@ import { scannerMt5Read } from "../lib/scanner-mt5";
 import { planScannerOrder } from "../lib/scanner-order-policy";
 interface ClientRequest extends Request {scannerClientId?:number}
 const router=Router();
-const input=z.object({scanId:z.string().uuid(),lotSize:z.number().positive().max(50),positions:z.number().int().min(1).max(20)}).strict();
+const input=z.object({scanId:z.string().uuid(),lotSize:z.number().positive(),positions:z.number().int().min(1)}).strict();
 router.post('/preflight',rateLimit({windowMs:60_000,limit:12,keyGenerator:req=>String((req as ClientRequest).scannerClientId)}),async(req:ClientRequest,res)=>{
  const parsed=input.safeParse(req.body);if(!parsed.success){res.status(400).json({error:'Valid scan ID, lot size and positions required.'});return;}
  const {scanId,lotSize,positions}=parsed.data;
@@ -35,12 +37,11 @@ router.post('/preflight',rateLimit({windowMs:60_000,limit:12,keyGenerator:req=>S
    }
   }catch{/* Safe unavailable state; never expose bridge credentials or upstream bodies. */}
   if(!brokerChecked){plan.eligible=false;plan.reasons.push('Broker-side order validation has not passed.');}
-  // No order sender is installed. Fresh policy checks are not execution permission.
-  res.json({plan,brokerChecked,submissionEnabled:false});
+  res.json({plan,brokerChecked,submissionEnabled:brokerChecked && plan.eligible && process.env.EA_MT5_MANAGEMENT_ONLY !== '1' && process.env.EA_RELEASE_MODE !== 'nontrading'});
  }catch{res.status(503).json({error:'Scanner order preflight is unavailable. No order was submitted.'});}
 });
 // Confirmation is interactive but never implies that a scanner sender exists.
-const submission = input.extend({requestId:z.string().uuid(),confirmed:z.literal(true)}).strict().refine(v=>Math.abs(v.lotSize*100-Math.round(v.lotSize*100))<1e-8,{message:'Use lot increments of 0.01.'});
+const submission = input.extend({requestId:z.string().uuid(),confirmed:z.literal(true)}).strict();
 router.post('/execute',rateLimit({windowMs:60_000,limit:12,keyGenerator:req=>String((req as ClientRequest).scannerClientId),message:{error:'Please wait before confirming another trade.',code:'SCANNER_ORDER_RATE_LIMITED'}}),async(req:ClientRequest,res)=>{
  const parsed=submission.safeParse(req.body);
  if(!parsed.success){res.status(400).json({error:'Confirm a valid trade size and number of trades. No order was submitted.',code:'SCANNER_ORDER_INVALID'});return;}
@@ -63,6 +64,7 @@ router.post('/execute',rateLimit({windowMs:60_000,limit:12,keyGenerator:req=>Str
   if(!ordered||!Number.isFinite(ratio)||ratio<2||!Number.isFinite(createdAt)||createdAt>Date.now()+1000||Date.now()-createdAt>15*60_000){res.status(409).json({error:'Scan a current chart with a valid trading setup.',code:'SCANNER_SETUP_INVALID'});return;}
   const [account]=await db.select().from(clientSettingsTable).where(eq(clientSettingsTable.clientId,req.scannerClientId!)).limit(1);
   if(!account?.mt5Connected||!account.mt5Login||!account.mt5Server||!account.encryptedMt5Password){res.status(503).json({error:'Connect your MT5 account to execute this trade.',code:'MT5_ACCOUNT_REQUIRED'});return;}
+  if(process.env.EA_SCANNER_EXECUTION_QUEUE==='1'){const queued=await queueScannerExecution(req,parsed.data,{mt5Login:account.mt5Login,mt5Server:account.mt5Server});res.status(queued.httpStatus).json(queued.body);return;}
   const setup={...p,generatedAtMs:new Date(row.createdAt).getTime(),signal:p.signal as 'BUY'|'SELL',chartClarity:'chartClarity' in p?p.chartClarity:undefined,confidence:'confidence' in p?p.confidence:null};
   try{
    const quote=await scannerMt5Read(req.scannerClientId!,'quote',{symbol:p.symbol}) as {quote?:unknown};
@@ -70,10 +72,16 @@ router.post('/execute',rateLimit({windowMs:60_000,limit:12,keyGenerator:req=>Str
    if(parsedQuote.success&&!parsedQuote.data.connected){res.status(503).json({error:'Connect your MT5 account to execute this trade.',code:'MT5_ACCOUNT_REQUIRED'});return;}
    const plan=planScannerOrder(setup,quote?.quote,lotSize,positions);
    if(!plan.eligible){res.status(409).json({error:'This setup cannot be submitted at the current price.',code:'SCANNER_ORDER_BLOCKED'});return;}
-   // Broker validation must be performed again by a future durable sender after
-   // confirmation. Neither this route nor preflight ever calls order_send.
-  }catch{res.status(503).json({error:'Trade execution is not available yet.',code:'MT5_EXECUTION_UNAVAILABLE'});return;}
+   const receipt = await executeScannerPlan(req.scannerClientId!, {...parsed.data, symbol:p.symbol!, direction:p.signal as 'BUY'|'SELL'}, plan);
+   res.json(receipt); return;
+  }catch(error){const code=error instanceof Error && /^[A-Z_]+$/.test(error.message) ? error.message : 'MT5_EXECUTION_UNAVAILABLE';res.status(503).json({error:({MENTOR_BOT_NAME_REQUIRED:'Your licensed mentor must configure a bot name before execution.',MENTOR_BOT_NAME_INVALID:'Your licensed mentor bot name is invalid.',MT5_INSUFFICIENT_MARGIN:'The broker rejected the trade: insufficient margin.',MT5_INVALID_VOLUME:'The broker rejected the requested lot size.',MT5_INVALID_STOPS:'The broker rejected the Stop Loss or Take Profit.',MT5_MARKET_CLOSED:'The broker trading session is closed.',MT5_QUOTES_UNAVAILABLE:'Fresh broker quotes are unavailable.',MT5_TRADING_DISABLED:'Trading is disabled for this account or symbol.'} as Record<string,string>)[code] ?? 'Trade could not be broker-confirmed. Check account permissions and execution status before retrying.',code});return;}
   res.status(503).json({error:'Trade execution is not available yet.',code:'MT5_EXECUTION_UNAVAILABLE'});
  }catch{res.status(503).json({error:'Trade execution is not available yet.',code:'MT5_EXECUTION_UNAVAILABLE'});}
+});
+router.post('/execution-status',async(req:ClientRequest,res)=>{
+ const parsed=z.object({requestId:z.string().uuid()}).strict().safeParse(req.body);
+ if(!parsed.success){res.status(400).json({error:'Valid execution request ID required.',code:'SCANNER_ORDER_INVALID'});return;}
+ try{const result=await scannerExecutionStatus(req.scannerClientId!,parsed.data.requestId);res.status(result.httpStatus).json(result.body);}
+ catch{res.status(503).json({error:'Execution status unavailable. Check MT5 before retrying.',code:'SCANNER_EXECUTION_UNCERTAIN'});}
 });
 export default router;

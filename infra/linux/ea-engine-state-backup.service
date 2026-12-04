@@ -1,0 +1,14 @@
+[Unit]
+Description=EA Cloud consistent enrollment and execution recovery bundle
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/ea-engine/infra/linux/backup-engine-state.py
+TimeoutStartSec=180
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/backups/ea-cloud /run

@@ -1,0 +1,34 @@
+[Unit]
+Description=EA Cloud signed account execution session %i
+Requires=ea-account-display@%i.service ea-account-terminal@%i.service ea-execution-gates.service
+After=network-online.target ea-account-display@%i.service ea-account-terminal@%i.service ea-execution-gates.service
+Conflicts=ea-account-readonly@%i.service ea-engine-standby@%i.service
+ConditionPathExists=/etc/ea-cloud/engine-accounts/%i/mt5-session-authorization
+StartLimitIntervalSec=300
+StartLimitBurst=3
+[Service]
+User=ea-account-%i
+Group=ea-account-%i
+EnvironmentFile=/etc/ea-cloud/accounts/%i/runtime.env
+EnvironmentFile=/etc/ea-cloud/engine-accounts/%i/runtime.env
+LoadCredential=account.json:/etc/ea-cloud/engine-accounts/%i/account.json
+LoadCredentialEncrypted=broker-password:/etc/ea-cloud/engine-accounts/%i/broker-password.cred
+LoadCredentialEncrypted=api-token:/etc/ea-cloud/engine-accounts/%i/api-token.cred
+LoadCredential=gateway-id:/etc/ea-cloud/engine-accounts/%i/gateway-id
+LoadCredentialEncrypted=mt5-session-verifier-key:/etc/ea-cloud/engine-accounts/%i/mt5-session-verifier-key.cred
+LoadCredential=mt5-session-authorization:/etc/ea-cloud/engine-accounts/%i/mt5-session-authorization
+ExecStart=/opt/ea-cloud/infra/linux/.venv/bin/python /opt/ea-engine/infra/linux/engine-supervisor.py
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=10
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/ea-cloud/accounts/%i /tmp
+MemoryHigh=384M
+MemoryMax=768M
+TasksMax=160
+[Install]
+WantedBy=multi-user.target

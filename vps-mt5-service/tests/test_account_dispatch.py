@@ -22,7 +22,7 @@ class DispatchTests(unittest.TestCase):
   self.assertEqual(client.get('/observer/capabilities',headers=self.headers).status_code,503)
   self.assertEqual(client.post('/observer/sync-position',headers=self.headers,json=self.payload).status_code,503)
  def test_remote_worker_and_live_mode_are_rejected(self):
-  for changed in [{'url':'http://203.0.113.1:8201'},{'mode':'live'}]:
+  for changed in [{'url':'http://203.0.113.1:8201'},{'mode':'contest'}]:
    with self.assertRaises(ValueError):create_dispatch_app([{**self.binding,**changed}],'b'*64,self.forward)
  def test_real_http_forward_preserves_only_safe_pre_submission_retry(self):
   import http.server,json,threading
@@ -83,3 +83,83 @@ class DispatchTests(unittest.TestCase):
    self.assertEqual(client.get('/observer/capabilities',headers=self.headers).status_code,503)
    if not ack['execution_enabled']:pass
    else:self.assertEqual(client.post('/observer/account-status',headers=self.headers,json={'login':1,'server':'DemoFixture','password':'fixture'}).status_code,503)
+
+ def test_router_advertises_only_exact_receiving_assignments_without_credentials(self):
+  response=self.client.get('/observer/capabilities',headers=self.headers)
+  data=response.json();self.assertEqual(data['service'],'ea-cloud-account-router-v1')
+  self.assertEqual(data['assignments'],[dict(login=1,server='DemoFixture',broker='deriv',role='client')])
+  self.assertNotIn('a'*64,response.text);self.assertNotIn('8201',response.text)
+  with self.assertRaises(ValueError):create_dispatch_app([self.binding,{**self.binding,'broker':'xm','url':'http://127.0.0.1:8202','token':'c'*64}],'b'*64,self.forward)
+
+ def test_contradictory_or_queued_receipts_are_uncertain_not_success(self):
+  base=dict(success=True,simulation=False,account_mode='demo')
+  for status,data in [(200,{**base,'uncertain':True}),(200,{**base,'retriable':True}),(200,{**base,'uncertain':'true'}),(202,base),(200,{})]:
+   with self.subTest(status=status,data=data):
+    client=TestClient(create_dispatch_app([self.binding],'b'*64,lambda *a:(status,data)))
+    response=client.post('/observer/sync-position',headers=self.headers,json=self.payload)
+    self.assertEqual(response.status_code,503);self.assertFalse(response.json()['success']);self.assertTrue(response.json()['uncertain'])
+
+ def test_runtime_registry_hot_reload_does_not_restart_or_fallback(self):
+  rows=[];failed=False
+  def loader():
+   if failed:raise ValueError('Private loader unavailable')
+   return list(rows)
+  client=TestClient(create_dispatch_app([],'b'*64,self.forward,registry_loader=loader))
+  self.assertEqual(client.get('/healthz',headers=self.headers).json()['accounts'],0)
+  rows.append(self.binding)
+  self.assertEqual(client.get('/healthz',headers=self.headers).json()['accounts'],1)
+  self.assertEqual(client.post('/observer/sync-position',headers=self.headers,json=self.payload).status_code,200)
+  failed=True
+  r=client.post('/observer/sync-position',headers=self.headers,json=self.payload)
+  self.assertEqual(r.status_code,503);self.assertFalse(r.json()['submission_started'])
+
+ def test_receiving_sessions_expose_only_explicit_owned_sessions_without_tokens(self):
+  self.assertEqual(self.client.get('/observer/receiving-sessions',headers=self.headers).json()['sessions'],[])
+  binding={**self.binding,'owner_kind':'client','owner_id':7,'standby':False,'enrollment_state':'owned_session'}
+  client=TestClient(create_dispatch_app([binding],'b'*64,self.forward))
+  data=client.get('/observer/receiving-sessions',headers=self.headers).json()
+  self.assertEqual(len(data['sessions']),1);self.assertEqual(data['sessions'][0]['owner_id'],7)
+  self.assertNotIn('token',str(data));self.assertNotIn('url',str(data))
+
+ def test_suspended_owner_is_denied_before_any_worker_call(self):
+  binding={**self.binding,'owner_kind':'client','owner_id':7,'standby':False,'enrollment_state':'owner_suspended'}
+  client=TestClient(create_dispatch_app([binding],'b'*64,self.forward));self.calls.clear()
+  self.assertEqual(client.post('/observer/sync-position',headers=self.headers,json=self.payload).status_code,403)
+  self.assertEqual(client.post('/observer/account-capabilities',headers=self.headers,json={k:self.payload[k] for k in ['login','server','password']}).status_code,403)
+  self.assertEqual(self.calls,[])
+
+ def test_authoritative_assignment_roster_is_authenticated_and_contains_no_worker_secrets(self):
+  self.assertEqual(self.client.get('/observer/assignments').status_code,401)
+  result=self.client.get('/observer/assignments',headers=self.headers).json()
+  self.assertEqual(result,{'version':1,'assignments':[{'login':1,'server':'DemoFixture','broker':'deriv','role':'client'}]})
+  self.assertNotIn(self.binding['token'],str(result));self.assertNotIn(self.binding['url'],str(result))
+
+ def inline_proof(self,**changes):
+  return dict(success=True,connected=True,simulation=False,account_mode='demo',broker='deriv',role='client',login=1,server='DemoFixture',execution_enabled=True,emergency_stop_active=False,journal_bound=True,journal_holds=0,open_positions=0,pending_orders=0,observerInterfaceVersion=2,persistentJournal=True,absoluteTargets=True,pendingOrders=True,**changes)
+ def test_inline_capability_proof_uses_one_fresh_credential_bound_request(self):
+  calls=[]
+  def forward(binding,path,payload=None):calls.append(path);return 200,self.inline_proof()
+  client=TestClient(create_dispatch_app([self.binding],'b'*64,forward));r=client.post('/observer/account-capabilities',headers=self.headers,json={'login':1,'server':'DemoFixture','password':'fixture-private'})
+  self.assertEqual(r.status_code,200);self.assertTrue(r.json()['execution_enabled']);self.assertEqual(calls,['/v1/account-status']);self.assertNotIn('fixture-private',r.text)
+ def test_partial_or_invalid_inline_capability_facts_never_fall_back(self):
+  for changes in [{'pendingOrders':False},{'observerInterfaceVersion':True},{'persistentJournal':False},{'journal_holds':1}]:
+   proof=self.inline_proof();proof.update(changes);calls=[]
+   def forward(binding,path,payload=None):calls.append(path);return 200,proof
+   client=TestClient(create_dispatch_app([self.binding],'b'*64,forward));r=client.post('/observer/account-capabilities',headers=self.headers,json={'login':1,'server':'DemoFixture','password':'fixture-private'})
+   self.assertEqual(r.status_code,503);self.assertEqual(calls,['/v1/account-status'])
+ def test_old_worker_retains_separate_capability_validation(self):
+  proof=self.inline_proof();[proof.pop(k) for k in ('observerInterfaceVersion','persistentJournal','absoluteTargets','pendingOrders')];calls=[]
+  def forward(binding,path,payload=None):
+   calls.append(path)
+   return 200,proof if path=='/v1/account-status' else dict(login=1,server='DemoFixture',account_mode='demo',simulation=False,execution_enabled=True,emergency_stop_active=False,journal_holds=0,persistentJournal=True,absoluteTargets=True,version=2,pendingOrders=True)
+  client=TestClient(create_dispatch_app([self.binding],'b'*64,forward));r=client.post('/observer/account-capabilities',headers=self.headers,json={'login':1,'server':'DemoFixture','password':'fixture-private'})
+  self.assertEqual(r.status_code,200);self.assertEqual(calls,['/v1/account-status','/observer/capabilities'])
+
+ def test_atomic_dispatch_is_one_bound_rpc_and_requires_scoped_proof(self):
+  calls=[];proof=dict(version=1,login=1,server='DemoFixture',persistentJournal=True,absoluteTargets=True,pendingOrders=True)
+  def forward(binding,path,payload):
+   calls.append(path);self.assertEqual(payload['password'],self.payload['password']);return 200,dict(success=True,simulation=False,account_mode='demo',atomic_capabilities=proof)
+  client=TestClient(create_dispatch_app([self.binding],'b'*64,forward));r=client.post('/observer/sync-position-verified',headers=self.headers,json=self.payload);self.assertEqual(r.status_code,200);self.assertEqual(calls,['/observer/sync-position-verified'])
+  proof['server']='Other';r=client.post('/observer/sync-position-verified',headers=self.headers,json=self.payload);self.assertEqual(r.status_code,503);self.assertTrue(r.json()['uncertain']);self.assertFalse(r.json()['retriable'])
+ def test_atomic_dispatch_never_falls_back_to_unverified_worker(self):
+  client=TestClient(create_dispatch_app([self.binding],'b'*64,self.forward));r=client.post('/observer/sync-position-verified',headers=self.headers,json=self.payload);self.assertEqual(r.status_code,503);self.assertTrue(r.json()['uncertain']);self.assertEqual(len(self.calls),1)

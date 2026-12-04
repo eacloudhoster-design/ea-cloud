@@ -33,7 +33,7 @@ bool EAC_PendingSnapshot(int index){
  if(!exists&&!HistoryOrderSelect(ticket))return false;
  long kind=exists?OrderGetInteger(ORDER_TYPE):HistoryOrderGetInteger(ticket,ORDER_TYPE);
  long magic=exists?OrderGetInteger(ORDER_MAGIC):HistoryOrderGetInteger(ticket,ORDER_MAGIC);
- if(kind<ORDER_TYPE_BUY_LIMIT||kind>ORDER_TYPE_SELL_STOP_LIMIT||magic!=SourceMagic)return false;
+ if(kind<ORDER_TYPE_BUY_LIMIT||kind>ORDER_TYPE_SELL_STOP_LIMIT||(!EAC_AllMasterTrades&&magic!=SourceMagic))return false;
  long state=exists?OrderGetInteger(ORDER_STATE):HistoryOrderGetInteger(ticket,ORDER_STATE);
  string phase=exists?"active":(state==ORDER_STATE_FILLED||state==ORDER_STATE_PARTIAL?"triggered":"cancel");
  if(!exists&&state!=ORDER_STATE_FILLED&&state!=ORDER_STATE_PARTIAL&&state!=ORDER_STATE_CANCELED&&state!=ORDER_STATE_EXPIRED&&state!=ORDER_STATE_REJECTED)return false;
@@ -56,7 +56,7 @@ bool EAC_PendingSnapshot(int index){
 }
 bool EAC_ReconcilePending(){
  for(int i=0;i<OrdersTotal();i++){
-  ulong ticket=OrderGetTicket(i);if(ticket==0||OrderGetInteger(ORDER_MAGIC)!=SourceMagic)continue;
+  ulong ticket=OrderGetTicket(i);if(ticket==0||(!EAC_AllMasterTrades&&OrderGetInteger(ORDER_MAGIC)!=SourceMagic))continue;
   long kind=OrderGetInteger(ORDER_TYPE);if(kind<ORDER_TYPE_BUY_LIMIT||kind>ORDER_TYPE_SELL_STOP_LIMIT)continue;
   EAC_inventory++;bool found=false;
   for(int j=0;j<ArraySize(EAC_pending);j++)if(EAC_pending[j].id==ticket){found=true;break;}

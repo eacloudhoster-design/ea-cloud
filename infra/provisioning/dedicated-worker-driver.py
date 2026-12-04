@@ -3,7 +3,7 @@
 Uses sanitized, manifest-pinned images and pre-authorized isolated OS identities.
 Never copies an existing account/prefix and never accepts paths/commands from the API.
 """
-import fcntl,hashlib,json,os,re,secrets,shutil,sqlite3,stat,subprocess,sys,time
+import fcntl,hashlib,json,os,re,secrets,shutil,sqlite3,stat,subprocess,sys,time,socket
 from pathlib import Path
 
 def require(v):
@@ -21,10 +21,10 @@ def validate(v):
  require(set(v)=={'requestId','ownerKind','ownerId','broker','login','server','password','role','accountMode','executionEnabled'})
  require(type(v['requestId']) is str and re.fullmatch('[0-9a-fA-F-]{36}',v['requestId']) and type(v['ownerId']) is int and v['ownerId']>0)
  require(v['ownerKind'] in ('client','mentor') and v['role']==('client' if v['ownerKind']=='client' else 'mentor'))
- require(v['broker'] in ('justmarkets','deriv','exness','xm','rcg') and v['accountMode'] in ('demo','live') and v['executionEnabled'] is False)
+ require(v['broker'] in ('justmarkets','deriv','exness','xm','rcg') and v['accountMode'] in ('demo','live','auto') and v['executionEnabled'] is False)
  require(type(v['login']) is str and re.fullmatch('[1-9][0-9]*',v['login']) and int(v['login'])<=9007199254740991)
  require(type(v['server']) is str and 0<len(v['server'])<=256 and v['server']==v['server'].strip() and not any(ord(c)<32 or ord(c)==127 for c in v['server']))
- require(type(v['password']) is str and 0<len(v['password'])<=1024)
+ require(type(v['password']) is str and 0<len(v['password'])<=1024 and not any(ord(c)<32 or ord(c)==127 for c in v['password']))
 
 def inspect_image(root,manifest):
  root=Path(root);require(root.is_dir() and not root.is_symlink())
@@ -35,6 +35,11 @@ def inspect_image(root,manifest):
  require({'python/python.exe','terminal/terminal64.exe'}.issubset(manifest))
  # Hash allowlist must be an independently reviewed sanitized image, not a known account home.
 
+def verify_proof(proof,login,server,mode):
+ require(all(proof.get(k) is True for k in ('success','read_only','initialized','identity_verified','portable_paths_verified','connected','positions_read_verified','orders_read_verified')))
+ require(proof.get('automated_trading_enabled') is False and proof.get('execution_enabled') is False and type(proof.get('financial_trades')) is int and proof['financial_trades']==0)
+ require(proof.get('account',{}).get('login')==login and proof['account'].get('server')==server and proof['account'].get('mode')==mode)
+
 class Driver:
  def __init__(self,config,host):
   self.config=config;self.host=host;self.root=Path(config['state_root'])
@@ -42,12 +47,17 @@ class Driver:
  def db(self):
   path=self.root/'allocations.sqlite3';require(not path.is_symlink())
   db=sqlite3.connect(path,timeout=1);os.chmod(path,0o600);db.execute('PRAGMA synchronous=FULL')
-  db.executescript('CREATE TABLE IF NOT EXISTS allocations(request TEXT PRIMARY KEY,account TEXT UNIQUE,owner TEXT,slot TEXT UNIQUE,state TEXT);CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,request TEXT,event TEXT,observed REAL);')
+  db.executescript('CREATE TABLE IF NOT EXISTS allocations(request TEXT PRIMARY KEY,account TEXT UNIQUE,owner TEXT,slot TEXT UNIQUE,state TEXT);CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,request TEXT,event TEXT,observed REAL);CREATE TABLE IF NOT EXISTS runtime_slots(id TEXT PRIMARY KEY,config TEXT NOT NULL);')
   return db
+ def slot(self,identifier):
+  declared=next((s for s in self.config['slots'] if s['id']==identifier),None)
+  if declared:return declared
+  with self.db() as db:row=db.execute('SELECT config FROM runtime_slots WHERE id=?',(identifier,)).fetchone()
+  require(row is not None);return json.loads(row[0])
  def gate(self):
-  require(self.config.get('enabled') is True and len(self.config['stops'])==2 and all(Path(p).is_file() for p in self.config['stops']))
+  require(self.config.get('enabled') is True and len(self.config['stops'])==2 and (self.config.get('isolated_readonly_provisioning') is True or all(Path(p).is_file() for p in self.config['stops'])))
  def create(self,v):
-  validate(v);self.gate();require(v['accountMode']=='demo' or self.config.get('allow_live_readonly') is True);owner=[v['ownerKind'],v['ownerId']]
+  validate(v);self.gate();require(v['accountMode'] in ('demo','auto') or self.config.get('allow_live_readonly') is True);owner=[v['ownerKind'],v['ownerId']]
   registry=self.config.get('existing_registry')
   if registry is not None:
    path=Path(registry);meta=path.lstat()
@@ -63,16 +73,19 @@ class Driver:
     # No replay/recovery by rerunning driver, even if prior host action may have completed.
     require(existing is None)
     require(db.execute('SELECT 1 FROM allocations WHERE account=?',(account,)).fetchone() is None)
-    maximum=self.config.get('max_active_workers',len(self.config['slots']))
-    require(type(maximum) is int and maximum>0)
-    active=db.execute("SELECT count(*) FROM allocations WHERE state IN ('reserved','verified_readonly','held')").fetchone()[0]
-    require(active<maximum)
     used={x[0] for x in db.execute('SELECT slot FROM allocations')}
     candidates=[s for s in self.config['slots'] if s['id'] not in used and s['broker']==v['broker']]
-    require(candidates);slot=candidates[0]
-    require(type(slot.get('servers')) is list and v['server'] in slot['servers'])
+    if candidates:slot=candidates[0]
+    else:
+     template=self.config.get('dynamic_images',{}).get(v['broker'])
+     require(template is not None and hasattr(self.host,'allocate_slot'))
+     inspect_image(Path(template['image']),template['manifest'])
+     slot=self.host.allocate_slot(v,template)
+     require(slot['id'] not in used)
+     db.execute('INSERT INTO runtime_slots VALUES(?,?)',(slot['id'],canonical(slot)));db.commit()
+    require(type(slot.get('servers')) is list and (v['server'] in slot['servers'] or slot.get('discover_server') is True))
     require(re.fullmatch('ss-[a-z0-9]{1,20}',slot['id']) and type(slot['uid']) is int and slot['uid']>0 and type(slot['gid']) is int and slot['gid']>0)
-    require(type(slot['port']) is int and 10000<=slot['port']<=11000 and type(slot['display']) is int and 100<=slot['display']<=999)
+    require(type(slot['port']) is int and 1024<=slot['port']<=65535 and type(slot['display']) is int and 100<=slot['display']<=65535)
     require(len({s['id'] for s in self.config['slots']})==len(self.config['slots']))
     for field in ('uid','port','display','home'):
      require(len({s[field] for s in self.config['slots']})==len(self.config['slots']))
@@ -83,19 +96,23 @@ class Driver:
    try:
     self.gate();shutil.copytree(image,home,symlinks=False);os.chmod(home,0o700)
     secrets_dir=self.root/(slot['id']+'-credentials');secrets_dir.mkdir(mode=0o700)
-    cfg={'broker':v['broker'],'login':int(v['login']),'server':v['server'],'role':v['role'],'account_mode':v['accountMode'],'allow_live_readonly':v['accountMode']=='live','enabled':False,'execution_approved':False,'terminal_path':'Z:'+str(home/'terminal/terminal64.exe').replace('/','\\'),'journal_path':'Z:'+str(home/'readonly-unused.sqlite3').replace('/','\\')}
+    cfg={'broker':v['broker'],'login':int(v['login']),'server':v['server'],'role':v['role'],'account_mode':v['accountMode'],'allow_live_readonly':self.config.get('allow_live_readonly') is True,'enabled':False,'execution_approved':False,'terminal_path':'Z:'+str(home/'terminal/terminal64.exe').replace('/','\\'),'journal_path':'Z:'+str(home/'readonly-unused.sqlite3').replace('/','\\')}
     token=secrets.token_urlsafe(48)
     # systemd encrypted credentials at rest. Only transient private stdin carries plaintext.
-    for name,value in [('account.json',canonical(cfg)),('broker-password',v['password']),('api-token',token),('terminal-login.ini','[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n')]:
+    for name,value in [('account.json',canonical(cfg)),('broker-password',v['password']),('api-token',token),('terminal-login.ini','[Common]\nLogin='+v['login']+'\nServer='+v['server']+'\nPassword='+v['password']+'\nKeepPrivate=0\n[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n')]:
      self.host.encrypt(name,value,secrets_dir/name)
     self.host.prepare(slot)
     self.gate();self.host.start(slot,secrets_dir)
     proof=self.host.snapshot(slot,token)
-    require(all(proof.get(k) is True for k in ('success','read_only','initialized','identity_verified','portable_paths_verified','connected','positions_read_verified','orders_read_verified')))
-    require(proof.get('automated_trading_enabled') is False and proof.get('execution_enabled') is False and proof.get('financial_trades')==0)
-    require(proof.get('account',{}).get('login')==int(v['login']) and proof['account'].get('server')==v['server'] and proof['account'].get('mode')==v['accountMode'])
+    actual=proof.get('account',{}).get('mode')
+    require(actual in ('demo','live') and (v['accountMode']=='auto' or actual==v['accountMode']) and (actual!='live' or self.config.get('allow_live_readonly') is True))
+    verify_proof(proof,int(v['login']),v['server'],actual)
+    if v['accountMode']=='auto':
+     cfg['account_mode']=actual
+     updated=secrets_dir/'account-mode.json';self.host.encrypt('account.json',canonical(cfg),updated);os.replace(updated,secrets_dir/'account.json')
     # Private descriptor, not a claim that the existing static relay hot-reloaded.
-    save(self.root/(slot['id']+'-enrollment.json'),{'requestId':v['requestId'],'owner':owner,'slot':slot['id'],'broker':v['broker'],'login':int(v['login']),'server':v['server'],'role':v['role'],'url':'http://127.0.0.1:'+str(slot['port']),'credentials':str(secrets_dir),'executionEnabled':False,'accountMode':v['accountMode']})
+    save(self.root/(slot['id']+'-enrollment.json'),{'requestId':v['requestId'],'owner':owner,'slot':slot['id'],'broker':v['broker'],'login':int(v['login']),'server':v['server'],'role':v['role'],'url':'http://127.0.0.1:'+str(slot['port']),'credentials':str(secrets_dir),'executionEnabled':False,'accountMode':actual})
+    self.host.persist(slot,True)
     with self.db() as db:
      db.execute("UPDATE allocations SET state='verified_readonly' WHERE request=?",(v['requestId'],));db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(v['requestId'],'verified_readonly',time.time()))
     return {'state':'verified_readonly','slot':slot['id'],'executionEnabled':False}
@@ -108,11 +125,47 @@ class Driver:
      db.execute("UPDATE allocations SET state='held' WHERE request=?",(v['requestId'],));db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(v['requestId'],'held_stopped' if stopped else 'held_shutdown_uncertain',time.time()))
     raise RuntimeError('WORKER_CREATION_HELD') from None
   finally:os.close(lock)
+ def verify_retained(self,request_id):
+  # Explicit root reconciliation of a previously verified descriptor. This never
+  # starts/rebuilds/reallocates a worker or retries a claimed provisioning job.
+  self.gate();lock=os.open(self.root/'allocator.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+  try:
+   fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+   with self.db() as db:
+    row=db.execute('SELECT account,owner,slot,state FROM allocations WHERE request=?',(request_id,)).fetchone()
+    require(row and row[3]=='stopped_retained')
+   slot=self.slot(row[2]);path=self.root/(slot['id']+'-enrollment.json');meta=path.lstat()
+   require(stat.S_ISREG(meta.st_mode) and meta.st_uid==os.geteuid() and meta.st_mode&0o077==0)
+   descriptor=json.loads(path.read_text());owner=json.loads(row[1]);require(descriptor['requestId']==request_id and descriptor['slot']==slot['id'] and descriptor['owner']==owner and descriptor['executionEnabled'] is False)
+   credentials=self.root/(slot['id']+'-credentials');require(descriptor['credentials']==str(credentials))
+   cfg=json.loads(self.host.decrypt('account.json',credentials/'account.json'));token=self.host.decrypt('api-token',credentials/'api-token')
+   require(cfg['enabled'] is False and cfg['execution_approved'] is False and cfg['role']==owner[0] and cfg['broker']==slot['broker'] and cfg['login']==descriptor['login'] and cfg['server']==descriptor['server'] and (cfg['server'] in slot['servers'] or slot.get('discover_server') is True))
+   require(cfg['account_mode']==descriptor['accountMode'] and (cfg['account_mode']=='demo' or self.config.get('allow_live_readonly') is True))
+   require(hashlib.sha256(canonical([str(cfg['login']),cfg['server']]).encode()).hexdigest()==row[0])
+   registry=self.config.get('existing_registry')
+   if registry is not None:
+    registry_path=Path(registry);meta=registry_path.lstat();require(str(registry_path)=='/etc/ea-cloud/readonly-relay/registry.json' and stat.S_ISREG(meta.st_mode) and meta.st_uid==0 and meta.st_mode&0o077==0)
+    require(not any(str(item.get('login'))==str(cfg['login']) and item.get('server')==cfg['server'] for item in json.loads(registry_path.read_text())['accounts']))
+   with self.db() as db:
+    db.execute("UPDATE allocations SET state='reserved' WHERE request=?",(request_id,));db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(request_id,'operator_reverification_started',time.time()))
+   try:
+    self.gate();verify_proof(self.host.snapshot(slot,token),cfg['login'],cfg['server'],cfg['account_mode'])
+    self.host.persist(slot,True)
+    with self.db() as db:
+     db.execute("UPDATE allocations SET state='verified_readonly' WHERE request=?",(request_id,));db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(request_id,'operator_reverified_readonly',time.time()))
+   except BaseException:
+    try:self.host.stop(slot)
+    finally:
+     with self.db() as db:
+      db.execute("UPDATE allocations SET state='held' WHERE request=?",(request_id,));db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(request_id,'operator_reverification_held',time.time()))
+    raise RuntimeError('WORKER_REVERIFICATION_HELD') from None
+   return {'state':'verified_readonly','executionEnabled':False}
+  finally:os.close(lock)
  def cleanup(self,request_id):
   # Explicit maintenance only; no automatic cleanup of uncertain allocation or registry.
   with self.db() as db:row=db.execute('SELECT slot,state FROM allocations WHERE request=?',(request_id,)).fetchone()
   require(row and row[1] in ('reserved','held','verified_readonly','stopped_retained'))
-  slot=next(s for s in self.config['slots'] if s['id']==row[0]);self.host.stop(slot);require(self.host.inactive(slot))
+  slot=self.slot(row[0]);self.host.stop(slot);require(self.host.inactive(slot))
   # Retain homes/credentials until authenticated relay removal and retention approval.
   with self.db() as db:
    db.execute("UPDATE allocations SET state='stopped_retained' WHERE request=?",(request_id,));db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(request_id,'stopped_retained',time.time()))
@@ -123,6 +176,37 @@ class SystemdHost:
  def __init__(self,config):self.config=config
  def run(self,args,data=None,timeout=6):
   return subprocess.run(args,input=data,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=timeout,check=True).stdout
+ def allocate_slot(self,v,template):
+  import pwd
+  alias='ss-'+hashlib.sha256(canonical([v['login'],v['server']]).encode()).hexdigest()[:18]
+  home=Path(self.config['accounts_root'])/alias
+  require(not home.exists())
+  image=Path(template['image']);image_bytes=sum(p.stat().st_size for p in image.rglob('*') if p.is_file())
+  # Admission uses physical resources, never an account-count quota.
+  reserve=int(self.config.get('wine_prefix_reserve_bytes',2*1024*1024*1024))
+  require(shutil.disk_usage(home.parent).free>=image_bytes+reserve)
+  mem={x.split(':')[0]:int(x.split()[1])*1024 for x in Path('/proc/meminfo').read_text().splitlines()}
+  require(mem.get('MemAvailable',0)>=int(self.config.get('worker_memory_reserve_bytes',512*1024*1024)))
+  used_ports={s['port'] for s in self.config.get('slots',[])}
+  with sqlite3.connect(Path(self.config['state_root'])/'allocations.sqlite3') as db:
+   for row in db.execute('SELECT config FROM runtime_slots'):used_ports.add(json.loads(row[0])['port'])
+  port=None
+  for candidate in range(10000,65536):
+   if candidate in used_ports:continue
+   with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as probe:
+    try:probe.bind(('127.0.0.1',candidate));port=candidate;break
+    except OSError:continue
+  require(port is not None)
+  taken={s['display'] for s in self.config.get('slots',[])}
+  with sqlite3.connect(Path(self.config['state_root'])/'allocations.sqlite3') as db:
+   for row in db.execute('SELECT config FROM runtime_slots'):taken.add(json.loads(row[0])['display'])
+  display=next((x for x in range(100,65536) if x not in taken and not Path('/tmp/.X11-unix/X'+str(x)).exists() and not Path('/tmp/.X'+str(x)+'-lock').exists()),None)
+  require(display is not None)
+  try:user=pwd.getpwnam('ea-account-'+alias)
+  except KeyError:
+   self.run(['/usr/bin/systemctl','start','ea-account-identity@'+alias+'.service'],timeout=20);user=pwd.getpwnam('ea-account-'+alias)
+  require(user.pw_dir==str(home) and user.pw_uid!=0)
+  return dict(id=alias,broker=v['broker'],servers=[],discover_server=True,uid=user.pw_uid,gid=user.pw_gid,port=port,display=display,home=str(home),image=str(image),manifest=template['manifest'])
  def verify_slot(self,s):
   import pwd
   user=pwd.getpwuid(s['uid']);require(user.pw_name=='ea-account-'+s['id'] and user.pw_gid==s['gid'])
@@ -136,6 +220,9 @@ class SystemdHost:
   result=self.run(['/usr/bin/systemd-creds','encrypt','--name='+name,'-','-'],value.encode())
   fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
   with os.fdopen(fd,'wb') as f:f.write(result);f.flush();os.fsync(f.fileno())
+ def decrypt(self,name,path):
+  meta=Path(path).lstat();require(stat.S_ISREG(meta.st_mode) and meta.st_uid==0 and meta.st_mode&0o077==0)
+  return self.run(['/usr/bin/systemd-creds','decrypt','--name='+name,str(path),'-']).decode().rstrip('\r\n')
  def prepare(self,s):
   runtime=Path(self.config['state_root'])/(s['id']+'-runtime.env')
   home=str(Path(s['home']));require(not any(c in home for c in '\r\n\" '))
@@ -159,7 +246,14 @@ class SystemdHost:
   self.run(['/usr/bin/systemctl','start','ea-selfservice-bootstrap@'+s['id']+'.service'],timeout=185)
   self.run(['/usr/bin/systemctl','start','ea-selfservice-terminal@'+s['id']+'.service'],timeout=65)
   self.run(['/usr/bin/systemctl','start','ea-selfservice-readonly@'+s['id']+'.service'])
+ def persist(self,s,enabled):
+  require(re.fullmatch('ss-[a-z0-9]{1,20}',s['id']))
+  unit='ea-selfservice-readonly@'+s['id']+'.service'
+  self.run(['/usr/bin/systemctl','add-wants','ea-demo-status.target',unit] if enabled else ['/usr/bin/systemctl','disable',unit])
  def stop(self,s):
+  active=subprocess.run(['/usr/bin/systemctl','is-active','ea-engine-worker@'+s['id']+'.service'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,timeout=3)
+  require(active.returncode in (3,4) and active.stdout.strip() in ('inactive','failed','unknown'))
+  self.persist(s,False)
   self.run(['/usr/bin/systemctl','stop','ea-selfservice-readonly@'+s['id']+'.service','ea-selfservice-terminal@'+s['id']+'.service','ea-selfservice-bootstrap@'+s['id']+'.service','ea-selfservice-display@'+s['id']+'.service'],timeout=35)
  def inactive(self,s):
   for name in ('readonly','terminal','bootstrap','display'):
@@ -168,7 +262,7 @@ class SystemdHost:
   result=subprocess.run(['/usr/bin/pgrep','-u',str(s['uid'])],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=2)
   return result.returncode==1
  def snapshot(self,s,token):
-  import urllib.request
+  import urllib.request,urllib.error
   class NoRedirect(urllib.request.HTTPRedirectHandler):
    def redirect_request(self,*a,**kw):return None
   opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect)
@@ -180,7 +274,22 @@ class SystemdHost:
    try:
     with opener.open(request,timeout=min(17,remaining)) as response:
      raw=response.read(32769);require(len(raw)<=32768 and response.status==200);return json.loads(raw)
-   except (OSError,TimeoutError):
+   except (OSError,TimeoutError) as error:
+    if isinstance(error,urllib.error.HTTPError):
+     # Allowlisted scalar evidence only. Never retain arbitrary worker messages,
+     # account fields, HTTP headers or credentials from a failed response.
+     diagnostic={'observed':time.time(),'http_status':error.code}
+     try:
+      raw=error.read(4097);body=json.loads(raw) if len(raw)<=4096 else {}
+      for key in ('initialized','identity_verified','portable_paths_verified','connected'):
+       if type(body.get(key)) is bool:diagnostic[key]=body[key]
+      if type(body.get('sdk_error_code')) is int and -2147483648<=body['sdk_error_code']<=2147483647:diagnostic['sdk_error_code']=body['sdk_error_code']
+     except (ValueError,OSError):pass
+     path=Path(self.config['state_root'])/(s['id']+'-startup.ndjson')
+     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_APPEND|os.O_NOFOLLOW,0o600)
+     with os.fdopen(fd,'w') as stream:
+      meta=os.fstat(stream.fileno());require(stat.S_ISREG(meta.st_mode) and meta.st_uid==os.geteuid() and meta.st_mode&0o077==0)
+      if meta.st_size<32768:stream.write(canonical(diagnostic)+'\n');stream.flush();os.fsync(stream.fileno())
     if time.monotonic()>=deadline:raise RuntimeError('WORKER_STARTUP_UNAVAILABLE') from None
     time.sleep(min(1,max(0,deadline-time.monotonic())))
 
@@ -191,6 +300,8 @@ def main():
  require(stat.S_ISREG(meta.st_mode) and meta.st_uid==0 and meta.st_mode&0o077==0)
  config=json.loads(config_path.read_text());raw=sys.stdin.buffer.read(8193);require(len(raw)<=8192)
  driver=Driver(config,SystemdHost(config))
+ if len(sys.argv)==3 and sys.argv[1]=='--verify-retained':
+  require(re.fullmatch('[0-9a-fA-F-]{36}',sys.argv[2]));driver.verify_retained(sys.argv[2]);return
  if len(sys.argv)==3 and sys.argv[1]=='--stop-retain':
   require(re.fullmatch('[0-9a-fA-F-]{36}',sys.argv[2]));driver.cleanup(sys.argv[2]);return
  require(len(sys.argv)==1);driver.create(json.loads(raw))

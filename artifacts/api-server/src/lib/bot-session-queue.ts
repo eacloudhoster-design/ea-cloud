@@ -25,8 +25,13 @@ export async function queueBotSession(req:{headers:{cookie?:string};clientId:num
   const entries=Object.entries(updates);if(entries.some(([k])=>!names[k]))throw Error('INVALID_BOT_SETTINGS');
   const set=entries.map(([k],i)=>names[k]+'=$'+(i+2));
   await db.query('UPDATE client_settings SET copying_enabled=false,updated_at=clock_timestamp()'+(set.length?','+set.join(','):'')+' WHERE client_id=$1',[req.clientId,...entries.map(([,v])=>v)]);
-  await db.query("INSERT INTO ea_bot_commands(id,owner_id,action,session_hash,state) VALUES($1,$2,$3,$4,'pending')",[id,req.clientId,enabled?'start':'stop',hash]);
+  if(process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated'){
+   const proof=await db.query("SELECT s.credential_hash,a.password FROM browser_sessions s JOIN app_access a ON a.id=s.account_id WHERE s.token_hash=$1 AND s.account_id=$2 AND s.kind='client' AND s.expires_at>now() AND s.absolute_expires_at>now()",[hash,req.clientId]);
+   const owner=proof.rows[0];if(!owner||createHash('sha256').update(owner.password).digest('hex')!==owner.credential_hash)throw Error('OWNER_SESSION_UNAVAILABLE');
+   await db.query("INSERT INTO ea_bot_commands(id,owner_id,action,session_hash,state,owner_credential_hash,consent_started_at) VALUES($1,$2,$3,$4,'pending',$5,clock_timestamp())",[id,req.clientId,enabled?'start':'stop',hash,owner.credential_hash]);
+  }else await db.query("INSERT INTO ea_bot_commands(id,owner_id,action,session_hash,state) VALUES($1,$2,$3,$4,'pending')",[id,req.clientId,enabled?'start':'stop',hash]);
   await db.query("INSERT INTO ea_bot_runtime(owner_id,command_id,desired,state) VALUES($1,$2,$3,$4) ON CONFLICT(owner_id) DO UPDATE SET command_id=excluded.command_id,desired=excluded.desired,state=excluded.state,error_code=NULL,expires_at=NULL,updated_at=clock_timestamp()",[req.clientId,id,enabled,enabled?'start_requested':'stop_requested']);
+  if(!enabled&&process.env.EA_SCANNER_EXECUTION_QUEUE==='1')await db.query("UPDATE scanner_execution_requests SET state='blocked',error_code='STOP_REQUESTED',updated_at=clock_timestamp() WHERE owner_id=$1 AND state IN ('queued','preparing')",[req.clientId]);
   await db.query('COMMIT');return {commandId:id,desired:enabled,state:enabled?'start_requested':'stop_requested'};
  }catch(e){await db.query('ROLLBACK');throw e;}});
 }

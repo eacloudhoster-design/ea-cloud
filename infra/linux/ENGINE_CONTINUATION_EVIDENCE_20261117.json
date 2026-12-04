@@ -1,0 +1,269 @@
+{
+  "observed_at": "2026-11-17T12:24:05.922201+00:00",
+  "gateway": {
+    "status": "ok",
+    "service": "isolated-account-router",
+    "accounts": 6,
+    "standbyAccounts": 6,
+    "ownedAccounts": 0,
+    "simulation": false,
+    "execution_readiness_claimed": false
+  },
+  "workers": {
+    "accounts": [
+      {
+        "alias": "deriv-demo",
+        "broker": "deriv",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "exness-demo",
+        "broker": "exness",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "jm-client-demo",
+        "broker": "justmarkets",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "jm-demo",
+        "broker": "justmarkets",
+        "role": "mentor",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "rcg-demo",
+        "broker": "rcg",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      },
+      {
+        "alias": "xm-demo",
+        "broker": "xm",
+        "role": "client",
+        "enrollment_state": "awaiting_owner",
+        "http_status": 200,
+        "process_alive": true,
+        "operational_mode": "standby",
+        "sdk_dispatch_permitted": false,
+        "execution_readiness_claimed": false
+      }
+    ],
+    "execution_readiness_claimed": false
+  },
+  "assignment_roster": {
+    "http_status": 200,
+    "receivers": 5,
+    "only_safe_fields": true
+  },
+  "api": {
+    "healthz": {
+      "http_status": 200,
+      "data": {
+        "status": "ok"
+      }
+    },
+    "readyz": {
+      "http_status": 200,
+      "data": {
+        "status": "ok"
+      }
+    },
+    "release": {
+      "http_status": 200,
+      "data": {
+        "commit": "9aff0426c5e164d3de350690c64fee6fe76bad37",
+        "mode": "management",
+        "executionDisabled": true
+      }
+    },
+    "app/mt5-accounts": {
+      "http_status": 401
+    },
+    "admin/mt5-accounts": {
+      "http_status": 401
+    },
+    "financial_write_http": 403
+  },
+  "original_data": {
+    "inventory": 0,
+    "client_credentials": 0,
+    "connected_clients": 0,
+    "mentor_connections": 0,
+    "provisioning_requests": 0
+  },
+  "ownership_snapshot": {
+    "approved": 0,
+    "verified": 0,
+    "unavailable": 0,
+    "conflicts": 0
+  },
+  "broker_proofs": [
+    {
+      "alias": "jm-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "read_only": true,
+      "account_mode": "demo",
+      "execution_enabled": false,
+      "open_positions": 0,
+      "pending_orders": 0,
+      "identity_matches": true
+    },
+    {
+      "alias": "jm-client-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "read_only": true,
+      "account_mode": "demo",
+      "execution_enabled": false,
+      "open_positions": 0,
+      "pending_orders": 0,
+      "identity_matches": true
+    },
+    {
+      "alias": "deriv-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "read_only": true,
+      "account_mode": "demo",
+      "execution_enabled": false,
+      "open_positions": 0,
+      "pending_orders": 0,
+      "identity_matches": true
+    },
+    {
+      "alias": "xm-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "read_only": true,
+      "account_mode": "demo",
+      "execution_enabled": false,
+      "open_positions": 0,
+      "pending_orders": 0,
+      "identity_matches": true
+    },
+    {
+      "alias": "exness-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "read_only": true,
+      "account_mode": "demo",
+      "execution_enabled": false,
+      "open_positions": 0,
+      "pending_orders": 0,
+      "identity_matches": true
+    },
+    {
+      "alias": "rcg-demo",
+      "http_status": 200,
+      "success": true,
+      "connected": true,
+      "read_only": true,
+      "account_mode": "demo",
+      "execution_enabled": false,
+      "open_positions": 0,
+      "pending_orders": 0,
+      "identity_matches": true
+    }
+  ],
+  "services": {
+    "ea-engine-gateway": "active",
+    "ea-engine-management": "active",
+    "ea-private-provisioner": "active",
+    "ea-readonly-account-relay": "active",
+    "ea-execution-gates": "active",
+    "ea-engine-enrollment.timer": "active",
+    "ea-engine-inventory.timer": "active",
+    "ea-engine-alerts.timer": "active",
+    "ea-engine-state-backup.timer": "active",
+    "ea-copy-engine": "inactive"
+  },
+  "failed_units": [],
+  "enrollment": [
+    {
+      "state": "awaiting_owner",
+      "accounts": 6,
+      "owners": 0
+    }
+  ],
+  "original_emergency_stops_unchanged": true,
+  "copier_permit_exists": false,
+  "orders_submitted": 0,
+  "financial_execution_enabled": false,
+  "new_checks": {
+    "owner_export_node_tests": 4,
+    "dispatcher_tests": 16,
+    "enrollment_controller_cohort_tests": 9,
+    "hosted_contract_tests": 8,
+    "legacy_disconnect_sql_regression": true,
+    "real_account_session_negative_http": 401,
+    "previous_175_kernel_suite_repeated": false,
+    "standby_and_emergency_guard_tests": 44,
+    "test_broker_transport_is_synthetic": true
+  },
+  "releases": {
+    "api_gateway_ownership_monitor": "/opt/ea-cloud/releases/engine-api-9aff0426c5e1",
+    "copier_tools": "/opt/ea-cloud/releases/engine-copier-6b50e376c674",
+    "execution_workers": "/opt/ea-cloud/releases/engine-execution-a68f4dd766b2"
+  },
+  "standby_lifecycle_rollout": {
+    "commit": "a68f4dd766b25ab096239159c2de996ca94546a5",
+    "execution_release": "/opt/ea-cloud/releases/engine-execution-a68f4dd766b2",
+    "standbys_verified": [
+      "deriv-demo",
+      "exness-demo",
+      "jm-client-demo",
+      "jm-demo",
+      "rcg-demo",
+      "xm-demo"
+    ],
+    "sdk_sessions_started": 0,
+    "orders_submitted": 0,
+    "terminals_restarted": false
+  },
+  "original_owner_input_missing": true,
+  "hosted_backend_deployment_access_available": false,
+  "remote_deployments_modified": false,
+  "engine_alerts": [],
+  "host_alerts": [
+    "External alert destination not configured",
+    "Offsite backup not verified",
+    "Disk free below 15 percent"
+  ],
+  "disk_free_bytes": 4027518976
+}

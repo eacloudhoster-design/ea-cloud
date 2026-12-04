@@ -11,10 +11,15 @@ const url=new URL(binding.DATABASE_URL);url.searchParams.set('sslmode','verify-f
 // Commands are serial; one connection preserves shared database headroom.
 process.env.EA_DB_CONNECTION_MAX='1';
 process.env.EA_DB_APPLICATION_NAME='ea-cloud-bot-controller';
+if(process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated'){
+ const privateToken=(path:string)=>{const f=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW);try{const m=fstatSync(f);if(!m.isFile()||m.uid!==0||m.mode&0o077)throw Error('PRIVATE_EXECUTION_TOKEN_REQUIRED');return readFileSync(f,'utf8').trim();}finally{closeSync(f);}};
+ process.env.OBSERVER_MT5_VPS_URL='http://127.0.0.1:8004';process.env.OBSERVER_MT5_VPS_TOKEN=privateToken('/etc/ea-cloud/engine-router/router-token');
+ process.env.OBSERVER_MT5_ACCOUNT_ASSIGNMENTS_SOURCE='gateway';delete process.env.OBSERVER_MT5_ACCOUNT_ASSIGNMENTS;delete process.env.OBSERVER_MT5_ACCOUNT_ASSIGNMENTS_FILE;process.env.OBSERVER_MT5_ATOMIC_SYNC='1';
+}
 const {pool}=await import('@workspace/db');
 import {createInterface} from 'node:readline';
 const {runBotHostCommand}=await import('./bot-session-host-ops');
-const allowed=new Set(['watch','poll','validate-active','heartbeat','latest','authorize','claim','finish','prepare-policy']);
+const allowed=new Set(['watch','poll','validate-active','heartbeat','latest','authorize','claim','finish','prepare-policy','renew','source-package','activate-source','scanner-poll','scanner-authorize','scanner-execute','scanner-block','scanner-cleanup']);
 try {
  for await(const line of createInterface({input:process.stdin,crlfDelay:Infinity})) {
   let output;

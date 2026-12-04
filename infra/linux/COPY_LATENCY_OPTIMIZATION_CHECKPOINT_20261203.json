@@ -1,0 +1,50 @@
+{
+  "at": "2026-12-03T02:11:55.579246+00:00",
+  "phase": "incremental_latency_optimization",
+  "financial_execution_enabled": false,
+  "fresh_demo_authorization_required": true,
+  "app_pr": 179,
+  "app_merge_commit": "95f886e47a7964b0c5a79b4a3974fc484e2737d7",
+  "python_commit": "475b79b",
+  "broker_verified_new_latency": false,
+  "latest_actual_open_seconds": [
+    11.552,
+    12.087
+  ],
+  "model_291ms_rtt_seconds": {
+    "open_before": 8.629,
+    "open_after": 6.238,
+    "sltp_before": 8.249,
+    "sltp_after": 5.913,
+    "close_before": 8.25,
+    "close_after": 5.936
+  },
+  "database_requests_saved_per_event": 10,
+  "simulation_clients": 64,
+  "simulation_sessions": 128,
+  "accounts": [
+    "master***794",
+    "follower***588"
+  ],
+  "application_design_changed": false,
+  "report": "COPY_LATENCY_OPTIMIZATION_20261203.md",
+  "previous_checkpoint": "OPTIMIZED_DEMO_ACCEPTANCE_CHECKPOINT_20261203.json",
+  "render_deploy": "dep-dc8cupm0tbcc73fdcnqg",
+  "render_deploy_state": "live",
+  "render_live_at": "2026-12-03T02:11:03.77905Z",
+  "automated_checks": {
+    "typescript": true,
+    "account_dispatch_python": 19,
+    "adapter_python": 46,
+    "demo_worker_python": 12,
+    "focused_node": 3,
+    "ingestion_atomicity": true,
+    "copier_integration": true,
+    "comparative_latency": true,
+    "scalability_64_clients": true,
+    "scalability_8_clients_291ms": true
+  },
+  "database_snapshot_sessions": 7,
+  "emergency_stops_present": true,
+  "copier_and_sdk_active": false
+}

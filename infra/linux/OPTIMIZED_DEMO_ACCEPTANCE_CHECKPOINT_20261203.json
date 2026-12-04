@@ -1,0 +1,190 @@
+{
+  "observed_at": "2026-12-03T01:30:11.216701+00:00",
+  "state": "window_closed_cleanup_broker_confirmed_protections_restored",
+  "master_masked": "***794",
+  "follower_masked": "***588",
+  "symbol": "BTCUSD.m",
+  "fixed_lot": 0.01,
+  "allocation_percent": 100,
+  "max_lot": 0.01,
+  "max_exposure_lots": 0.02,
+  "max_open_trades": 2,
+  "max_daily_drawdown_percent": 1,
+  "max_source_entries": 2,
+  "source_sides": [
+    "BUY"
+  ],
+  "entries_observed": 2,
+  "issued_at": 1796259070.1543293,
+  "expires_at": 1796262670.1543293,
+  "permit_expires_at": 1796262669.3194957,
+  "sdk_grant_expires_ms": 1796262685001,
+  "owner_sessions_verified": true,
+  "existing_licence_relationship_verified": true,
+  "original_window_extended": false,
+  "original_broker_evidence_preserved": true,
+  "client_command_id": "6df7452c-389e-4e97-855d-67c4516afd62",
+  "client_bot_running": false,
+  "source_sharing_enabled": false,
+  "source_history_healthy": true,
+  "source_inventory": 0,
+  "source_queue_depth": 0,
+  "sdk_active": false,
+  "copier_ready": false,
+  "listener_connected": true,
+  "warm_database_connections": 3,
+  "copier_max_database_connections": 3,
+  "monitor_unit": "ea-demo-acceptance-monitor-1796259070",
+  "cleanup_unit": "ea-btc-owner-cleanup-1796259070",
+  "automatic_stop_restoration_armed": false,
+  "broker_confirmed_test_trade_this_window": true,
+  "follower_flat_baseline": true,
+  "baseline_file": "/var/lib/ea-cloud/validation/optimized-demo-baseline-20261203.json",
+  "preflight_file": "/var/lib/ea-cloud/validation/optimized-demo-final-preflight-20261203.json",
+  "render_deploy": "dep-dc8bp159el5s73fnvit0",
+  "application_commit": "673741d5cb3caa0b0023b14b33b55dee848a36e4",
+  "next": "No active authorization. Preserve working engine, original source/follower ownership and licences. Any further broker test needs fresh explicit scope matching owner-entered volume/direction; SLTP was not retested in this window. Ideal5s remains unmet; ingestion/DB validation dominate native broker147/154ms.",
+  "first_entry": {
+    "source_position": "2808143719",
+    "source_deal": "2396962958",
+    "follower_deal": "634383617",
+    "broker_retcode": 10009,
+    "master_fill_utc_ms": 1796260003793,
+    "follower_fill_utc_ms": 1796260015203,
+    "broker_fill_latency_ms": 11410,
+    "broker_confirmation_observed_at_ms": 1796260015345,
+    "complete_confirmation_latency_ms": 11552,
+    "clock_offsets_seconds": {
+      "source": 7200,
+      "follower": 7200
+    },
+    "source_volume": 0.02,
+    "follower_volume": 0.01,
+    "source_entry_size_matches_requested": false,
+    "follower_position": "1095301107",
+    "evidence_file": "/var/lib/ea-cloud/validation/optimized-demo-first-entry-proof-20261203.json",
+    "pipeline_wall_breakdown_ms": {
+      "source_fill_to_ingestion_handler": 1308,
+      "authenticated_ingestion_and_commit": 3122,
+      "commit_to_claim_begin": 58,
+      "claim_and_load": 596,
+      "run_setup": 3,
+      "routing_and_receiving_metadata": 1216,
+      "follower_preparation_validation_gateway_and_broker_receipt": 5249,
+      "total": 11552
+    }
+  },
+  "first_closure": {
+    "broker_fill_latency_ms": 9674,
+    "complete_confirmation_latency_ms": 9808,
+    "maximum_15s_target_passed": true,
+    "evidence_file": "/var/lib/ea-cloud/validation/optimized-demo-first-closure-proof-20261203.json"
+  },
+  "active_stop": {
+    "command_id": "7d210b52-2ef7-482e-9b49-7b025b780e4c",
+    "request_to_sdk_stop_ms": 6877,
+    "ack_to_sdk_stop_ms": 1676,
+    "manual_sdk_shutdown_used": false,
+    "active_sdk_stop_verified": true,
+    "follower_algorithmic_trading_enabled": false,
+    "persistent_stopped_verified": true,
+    "both_accounts_flat": true,
+    "evidence_file": "/var/lib/ea-cloud/validation/optimized-demo-active-stop-proof-20261203.json"
+  },
+  "emergency_stops_restored": true,
+  "second_entry": {
+    "source_position": "2808341779",
+    "source_deal": "2396999438",
+    "follower_deal": "634394492",
+    "broker_retcode": 10009,
+    "master_fill_utc_ms": 1796260639473,
+    "follower_fill_utc_ms": 1796260651394,
+    "broker_fill_latency_ms": 11921,
+    "broker_confirmation_observed_at_ms": 1796260651560,
+    "complete_confirmation_latency_ms": 12087,
+    "clock_offsets_seconds": {
+      "source": 7200,
+      "follower": 7200
+    },
+    "source_side": "SELL",
+    "source_volume": 0.02,
+    "requested_source_side": "BUY",
+    "requested_source_volume": 0.01,
+    "follower_volume": 0.01,
+    "follower_position": "1095323365",
+    "scope_matches_requested": false,
+    "evidence_file": "/var/lib/ea-cloud/validation/optimized-demo-second-entry-proof-20261203.json",
+    "pipeline_wall_breakdown_ms": {
+      "source_fill_to_ingestion_handler": 528,
+      "authenticated_ingestion_and_commit_response": 3734,
+      "commit_response_and_claim_overlap": -166,
+      "claim_and_load": 574,
+      "run_setup": 1,
+      "routing_and_receiving_metadata": 1140,
+      "follower_preparation_validation_gateway_and_broker_receipt": 6276,
+      "total": 12087,
+      "overlap_explained": "DB commit/notification became visible before hosted handler received commit ACK; durations are not strictly sequential."
+    }
+  },
+  "execution_approval_retired": true,
+  "copier_permit_active": false,
+  "root_start_disabled": true,
+  "render_management_only": true,
+  "render_restoration": {
+    "id": "dep-dc8c8hu8bjmc73d3lfe0",
+    "status": "live",
+    "commit": "673741d5cb3caa0b0023b14b33b55dee848a36e4"
+  },
+  "post_stop_broker_inventory": {
+    "at": "2026-12-03T01:29:27.824128+00:00",
+    "both_flat": true,
+    "accounts": {
+      "jm-client-demo": {
+        "identity_verified": true,
+        "account_mode": "demo",
+        "open_positions": 0,
+        "pending_orders": 0,
+        "automated_trading_enabled": false
+      },
+      "ss-bc3fce5a82f10114ec": {
+        "identity_verified": true,
+        "account_mode": "demo",
+        "open_positions": 0,
+        "pending_orders": 0,
+        "automated_trading_enabled": false
+      }
+    },
+    "journal_holds": 0,
+    "pending_intents": 0,
+    "pending_allocations": 0,
+    "evidence_file": "/var/lib/ea-cloud/validation/optimized-demo-final-cleanup-confirmed-20261203.json"
+  },
+  "acceptance_results": {
+    "opening_confirmation_ms": [
+      11552,
+      12087
+    ],
+    "both_measured_openings_below_15s": true,
+    "ideal_5s_met": false,
+    "requested_source_entry_parameters_matched": false,
+    "first_source_volume": 0.02,
+    "first_source_direction": "BUY",
+    "second_source_volume": 0.02,
+    "second_source_direction": "SELL",
+    "follower_fixed_lot_cap_held": true,
+    "first_full_closure_confirmation_ms": 9808,
+    "automatic_active_worker_stop_verified": true,
+    "stop_ack_to_sdk_halt_ms": 1676,
+    "stop_request_begin_to_sdk_halt_ms": 6877,
+    "persistent_stopped_verified": true,
+    "sltp_test_completed_this_window": false,
+    "test_exposure_cleanup_complete": true
+  },
+  "remaining_blockers": [
+    "No source entries remain authorized. Source orders twice differed from requested0.01 BUY; review terminal account/order parameters before another acceptance window.",
+    "Current-window SLTP not completed; preserve earlier broker-confirmed SLTP evidence, do not claim a new pass.",
+    "Ingestion3.122/3.734s plus follower validation/dispatch5.249/6.276s dominate; native order_send147/154ms. Ideal5s unachieved."
+  ],
+  "owner_cleanup_confirmed": true,
+  "all_test_exposure_closed": true
+}

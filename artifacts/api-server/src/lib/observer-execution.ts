@@ -1,3 +1,4 @@
+import {formatTradeComment} from './trade-comment';
 import {sourceVerificationPredicate} from './ea-builder/source-verification';
 import {executionStage} from './execution-trace';
 import {policyVolume} from "./copy-policy";
@@ -89,6 +90,7 @@ export async function executeObserver(
   if ("code" in access || access.mentorId !== signal.mentorId)return rejected("Client licence is not authorized for this mentor");
   if(!sourceVerified)return rejected("Source verification expired; reconnect the source account");
   if (!position || Number(position.sequence) > payload.sequence)return {...rejected("Superseded by a newer source-position revision"),ok:true,httpStatus:200};
+  if(!allocation && payload.sourceVolume>0 && settings.executionStartedAt && new Date(signal.createdAt).getTime()<new Date(settings.executionStartedAt).getTime())return rejected('Stale entry predates the current client Start');
   if (!allocation && payload.sourceVolume === 0)
     return {
       ...rejected("Already flat; no allocation was opened"),
@@ -147,7 +149,11 @@ export async function executeObserver(
     (payload.side === "BUY" ? 1 : -1);
   const currentAccess=await executionStage('fresh_owner_licence',()=>resolveCurrentAppSessionAccess(client.id));
   if("code" in currentAccess || currentAccess.mentorId!==signal.mentorId || allocation.mentorId!==signal.mentorId)return rejected("Client ownership changed before dispatch");
+  let mentorBotName: string;
+  try { mentorBotName = mentor.robotName?.trim() ?? ''; formatTradeComment(mentorBotName); }
+  catch { return rejected('MENTOR_BOT_NAME_REQUIRED: set the licensed mentor bot name before execution'); }
   const input={
+    mentorBotName,
     login: settings.mt5Login,
     password,
     server: settings.mt5Server,

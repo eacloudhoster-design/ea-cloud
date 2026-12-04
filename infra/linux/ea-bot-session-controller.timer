@@ -1,0 +1,9 @@
+[Unit]
+Description=Process original authenticated demo Start/Stop intents
+[Timer]
+OnBootSec=20
+OnUnitInactiveSec=2
+AccuracySec=1
+Unit=ea-bot-session-controller.service
+[Install]
+WantedBy=timers.target

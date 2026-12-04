@@ -1,0 +1,21 @@
+[Unit]
+Description=EA Cloud independent authenticated Stop consumer (cannot Start)
+After=network-online.target
+ConditionPathExists=/etc/ea-cloud/production-compatibility/active.json
+[Service]
+Type=simple
+Environment=EA_ENGINE_DATABASE_CONFIG=/etc/ea-cloud/production-compatibility/active.json
+Environment=EA_BOT_EXECUTION_ENABLED=0
+ExecStart=/opt/ea-cloud/infra/linux/.venv/bin/python /opt/ea-cloud/releases/controller-recovery-980da5b/infra/provisioning/bot-session-controller.py --helper /opt/ea-cloud/releases/controller-recovery-980da5b/artifacts/api-server/dist/lib/bot-session-host-stream.mjs --stop-only --serve
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=10
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+MemoryHigh=128M
+MemoryMax=192M
+TasksMax=32
+[Install]
+WantedBy=multi-user.target

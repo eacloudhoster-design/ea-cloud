@@ -1,0 +1,16 @@
+[Unit]
+Description=EA Cloud authenticated read-only account enrollment consumer
+After=network-online.target ea-private-provisioner.service ea-readonly-account-relay.service
+Requires=ea-private-provisioner.service ea-readonly-account-relay.service
+ConditionPathExists=/etc/ea-cloud/production-compatibility/active.json
+[Service]
+Type=oneshot
+Environment=EA_ENGINE_DATABASE_CONFIG=/etc/ea-cloud/production-compatibility/active.json
+ExecStart=/opt/ea-cloud/infra/linux/.venv/bin/python /opt/ea-cloud/releases/REPLACE_RELEASE/infra/provisioning/provisioning-intent-consumer.py --helper /opt/ea-cloud/releases/REPLACE_RELEASE/artifacts/api-server/dist/lib/bot-session-host.mjs
+TimeoutStartSec=480
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+StandardOutput=journal
+StandardError=journal

@@ -15,7 +15,7 @@ async function buildAll() {
   await rm(distDir, { recursive: true, force: true });
 
   await esbuild({
-    entryPoints: [path.resolve(artifactDir, "src/index.ts"), path.resolve(artifactDir, "src/check-scanner.ts"), path.resolve(artifactDir, "src/ea-builder-worker.ts"), path.resolve(artifactDir, "src/lib/bot-session-host.ts"), path.resolve(artifactDir, "src/lib/standalone-copy-engine.ts")],
+    entryPoints: [path.resolve(artifactDir, "src/index.ts"), path.resolve(artifactDir, "src/check-scanner.ts"), path.resolve(artifactDir, "src/ea-builder-worker.ts"), path.resolve(artifactDir, "src/lib/bot-session-host.ts"), path.resolve(artifactDir, "src/lib/bot-session-host-stream.ts"), path.resolve(artifactDir, "src/lib/standalone-copy-engine.ts")],
     platform: "node",
     // Bind workspace source to this checkout, including isolated integration worktrees.
     alias: {

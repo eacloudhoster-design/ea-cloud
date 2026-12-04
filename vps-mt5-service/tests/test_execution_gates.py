@@ -4,6 +4,21 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from execution_gates import publish_stop_mirror,mirrored_stop_active
 class GateTests(unittest.TestCase):
+ def test_millisecond_consumer_accepts_same_tick_and_keeps_real_reversal_closed(self):
+  with tempfile.TemporaryDirectory() as folder:
+   root=Path(folder);data=publish_stop_mirror(root,[],now=100.1239)
+   self.assertEqual(data['observed_at'],100.123)
+   self.assertFalse(mirrored_stop_active(root/'state.json',now=100.123))
+   self.assertTrue(mirrored_stop_active(root/'state.json',now=100.122))
+   self.assertTrue(mirrored_stop_active(root/'state.json',now=103.124))
+ def test_publication_after_request_begins_is_not_a_false_future_stop(self):
+  with tempfile.TemporaryDirectory() as folder:
+   root=Path(folder);publish_stop_mirror(root,[],now=101);clock=[100];read=os.read
+   def advancing_read(*args):
+    value=read(*args);clock[0]=102;return value
+   with patch('execution_gates.time.time',lambda:clock[0]),patch('execution_gates.os.read',advancing_read):
+    self.assertFalse(mirrored_stop_active(root/'state.json'))
+   self.assertTrue(mirrored_stop_active(root/'state.json',now=100))
  def test_actual_root_file_atomic_stop_changes_staleness_and_clock_reversal(self):
   with tempfile.TemporaryDirectory() as folder:
    root=Path(folder);stop=root/'STOP';stop.touch();file=root/'state.json'

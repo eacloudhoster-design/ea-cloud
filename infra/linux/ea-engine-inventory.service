@@ -1,7 +1,8 @@
 # Prepared, not installed/enabled. Status only; never restarts terminals or clears holds.
 [Unit]
 Description=EA Cloud account-worker and execution-gate inventory
-After=network-online.target
+After=network-online.target ea-execution-gates.service
+Wants=ea-execution-gates.service
 [Service]
 Type=oneshot
 User=root

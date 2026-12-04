@@ -1,29 +1,12 @@
-"""
-EA Cloud — MT5 Trade Execution Service
-======================================
+"""Archived multi-account service. Startup is disabled before SDK import.
 
-A FastAPI service that runs on a Windows VPS alongside a MetaTrader 5 terminal.
-It exposes a small HTTP API the EA Cloud backend calls to verify accounts and
-execute copy trades.
-
-Key facts:
-- Requires the `MetaTrader5` Python package (Windows only) and an installed MT5
-  terminal on the same machine.
-- MT5's Python API allows only ONE logged-in account per terminal process at a
-  time, so every request initializes + logs in to the requested account. A
-  global lock serializes access to avoid interleaving between concurrent calls.
-- Every operation logs the initialize result, login result, order_send result,
-  and MT5 last_error for debugging.
-
-Run:
-    pip install -r requirements.txt
-    uvicorn main:app --host 0.0.0.0 --port 8000
-
-Interactive docs:  http://<vps-ip>:8000/docs
-OpenAPI schema:    http://<vps-ip>:8000/openapi.json
+Use the account-bound demo_worker private bootstrap and assigned account router.
+The legacy implementation below is retained for historical review, never startup.
 """
 
 from __future__ import annotations
+
+raise RuntimeError("LEGACY_UNGUARDED_SERVICE_DISABLED: use the privately authorized account-bound worker")
 
 import logging
 import threading
@@ -81,6 +64,7 @@ class ExecuteTradeRequest(MT5Login):
 
 
 class CloseTradeRequest(MT5Login):
+    comment: str = Field(min_length=1,max_length=512)
     ticket: int = Field(..., description="Position ticket to close", examples=[123456789])
     volume: Optional[float] = Field(
         default=None, gt=0,
@@ -90,6 +74,7 @@ class CloseTradeRequest(MT5Login):
 
 
 class ModifyTradeRequest(MT5Login):
+    comment: str = Field(min_length=1,max_length=512)
     ticket: int = Field(..., description="Position ticket to modify", examples=[123456789])
     sl: Optional[float] = Field(default=None, examples=[1.1150])
     tp: Optional[float] = Field(default=None, examples=[1.1350])
@@ -231,28 +216,12 @@ def _result_payload(result) -> dict[str, Any]:
 # ──────────────────────────────────────────────────────────────────────────────
 # Trade comment — every EA-Cloud-executed order MUST carry the "| EA CLOUD" marker
 # ──────────────────────────────────────────────────────────────────────────────
-EA_CLOUD_SUFFIX = " | EA CLOUD"
-MT5_COMMENT_MAX = 31  # MT5 silently truncates order comments beyond 31 chars
-
+from trade_comment import trade_comment, valid_trade_comment, SUFFIX
 
 def _build_trade_comment(raw: Optional[str]) -> tuple[str, str]:
-    """Return (bot_name, comment) where comment always ends with " | EA CLOUD".
-
-    The backend sends the bot name (sometimes already suffixed). We normalize so
-    every order carries EXACTLY ONE marker, fall back to the default when empty,
-    and trim the bot name (never the marker) to fit MT5's 31-char comment limit.
-    """
-    base = (raw or COMMENT).strip()
-    # Drop any marker the caller already appended so we never double it up.
-    if base.lower().endswith(EA_CLOUD_SUFFIX.lower()):
-        base = base[: -len(EA_CLOUD_SUFFIX)].rstrip(" |").strip()
-    bot_name = base or COMMENT
-    comment = f"{bot_name}{EA_CLOUD_SUFFIX}"
-    if len(comment) > MT5_COMMENT_MAX:
-        keep = MT5_COMMENT_MAX - len(EA_CLOUD_SUFFIX)
-        bot_name = bot_name[:keep].rstrip()
-        comment = f"{bot_name}{EA_CLOUD_SUFFIX}"
-    return bot_name, comment
+    if valid_trade_comment(raw):return raw[:-len(SUFFIX)],raw
+    comment = trade_comment(raw)
+    return raw.strip(), comment
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -465,7 +434,7 @@ def close_trade(payload: CloseTradeRequest) -> ApiResponse:
             "price": price,
             "deviation": DEVIATION,
             "magic": MAGIC,
-            "comment": f"{COMMENT} close",
+            "comment": _build_trade_comment(payload.comment)[1],
             "type_time": mt5.ORDER_TIME_GTC,
         }
 
@@ -520,6 +489,7 @@ def modify_trade(payload: ModifyTradeRequest) -> ApiResponse:
             "sl": new_sl,
             "tp": new_tp,
             "magic": MAGIC,
+            "comment": _build_trade_comment(payload.comment)[1],
         }
 
         result = mt5.order_send(request)

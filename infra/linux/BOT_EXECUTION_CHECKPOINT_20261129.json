@@ -1,0 +1,193 @@
+{
+  "observed_at": "2026-11-29T14:56:28.444574+00:00",
+  "application_commit": "a0d6d0d1d7c2accda486d062b3f664c745c3c8bc",
+  "pull_request": 164,
+  "root_controller": {
+    "engine_commit": "7a324dcab567033b55dec7cdcd19f836df1af64d",
+    "application_commit": "c55b8104429f2daf24a888fbdbeebf2e25fc8d0c",
+    "release": "/opt/ea-cloud/releases/bot-controller-7a324dcab567-c55b8104429f",
+    "start_enabled": false,
+    "stops_unchanged": true,
+    "orders_submitted": 0,
+    "bundles": {
+      "lib/bot-session-host.mjs": "59de311000bc313210637efc64369dc1f082e052117f427286fddef72b29a45b",
+      "lib/standalone-copy-engine.mjs": "6c2f1052d18103f9bbc8971f7aea850a083c4b0cae7163166115832e90b47bc4"
+    }
+  },
+  "copier_state": "inactive",
+  "controller_timer": "active",
+  "controller_result": "success",
+  "demo_broker_connections_verified": 6,
+  "positive_start_stop_execution_verified": false,
+  "frontend_queue_markers_verified": true,
+  "focused_checks": {
+    "root_authorization_lifecycle": 16,
+    "sdk_stop_handover": 3,
+    "authenticated_api_sql_integration": 1,
+    "api_typecheck": "passed",
+    "api_production_build": "passed",
+    "client_design": "unchanged"
+  },
+  "blocking_inputs": [
+    "genuine source-owner portal session in a protected file",
+    "permission for new controlled test client/licence and observer build; controlled email/password file",
+    "actual broker-owner confirmation for selected unclaimed demo follower",
+    "bounded demo window, source entry side/count and source-observer/follower-terminal/global-stop/test-cleanup permissions"
+  ],
+  "orders_submitted": 0,
+  "controller_timer_restart_verified": true,
+  "hosted_prepared_profile": {
+    "EA_MT5_MANAGEMENT_ONLY": "1",
+    "EA_SIGNAL_WORKER_MODE": "external",
+    "EA_BOT_SESSION_CONTROL": "queue",
+    "EA_OBSERVER_READINESS_SOURCE": "controller",
+    "MT5_PROVISIONING_CONSUMER": "0",
+    "PUBLIC_WEBSITE_ORIGIN": "https://eacloudhoster.online",
+    "EA_RELEASE_MODE": "unset",
+    "MT5_SELF_SERVICE_PROVISIONING": "1",
+    "MT5_LIVE_READONLY_ACCOUNTS": "1",
+    "MT5_ACCOUNT_INVENTORY": "1"
+  },
+  "original_stop_latches_present": true,
+  "acceptance_status": "held: no valid existing demo pairing; dedicated new test arrangement and genuine source-owner session require authorization",
+  "real_financial_execution_workers": 0,
+  "real_copier_active": false,
+  "stop_semantics": "revokes future copying and the owner SDK execution session; does not liquidate existing broker exposure",
+  "reboot_acceptance": "not performed; timer enabled and restart verified",
+  "external_alerts_offsite_recovery": "not verified in this task",
+  "render_deploy": {
+    "id": "dep-dc63o5jbc2fs73bg8v9g",
+    "status": "live",
+    "managementOnly": true,
+    "sessionControl": "queue",
+    "signalConsumer": "external",
+    "controllerReadiness": true,
+    "authenticated_gateway_reachable": true
+  },
+  "official_site": "https://eacloudhoster.online",
+  "official_release": {
+    "commit": "a0d6d0d1d7c2accda486d062b3f664c745c3c8bc",
+    "mode": "management",
+    "executionDisabled": true
+  },
+  "edge_probe_note": "Unnamed default Python user-agent rejected403; named verification client and production browser bundle reachable. Security protections preserved.",
+  "previous_application_checkpoint": "1e83a10090579a8585c8a29f7653ba387d0f13af",
+  "pull_requests_completed": [
+    157,
+    158,
+    159,
+    163,
+    164
+  ],
+  "readonly_enrollment_consumer": {
+    "timer": "enabled, active",
+    "service_result": "success",
+    "dispatch": "original authenticated queued requests only; read-only",
+    "recovery": "abandoned claims retained for review, never replayed",
+    "execution_window": "new enrollment waits until both original stop latches are asserted"
+  },
+  "production_ready": false,
+  "authenticated_production_owner_session_verified": false,
+  "demo_copy_orders_verified": false,
+  "owner_approval_input": "/root/ea-cloud-demo-testing-arrangement.pending.json",
+  "owner_confirmation_received": false,
+  "database_verification": {
+    "observed_at": "2026-11-28T22:53:21.795Z",
+    "database_provider_aiven": true,
+    "verified_tls_mode": "verify-full",
+    "approved_policies": 0,
+    "active_bot_sessions": 0,
+    "queued_commands": 0,
+    "tls": true,
+    "admin_provider_access": "not-available",
+    "cloudflare_admin_access": false
+  },
+  "read_only_recovery": {
+    "initial_connected_count": 5,
+    "eventual_connected_count": 6,
+    "all_recovered": true,
+    "tested_restarts": [
+      "jm-client-demo",
+      "exness-demo"
+    ],
+    "financial_execution_enabled": false
+  },
+  "stop_hashes_unchanged": true,
+  "cloudflare": {
+    "status_tunnel": "active",
+    "edge_connections": 4,
+    "official_https_api_verified": true,
+    "admin_access_available": false
+  },
+  "remaining_acceptance": [
+    "genuine original-owner demo sessions and a follower licensed to the selected source mentor",
+    "authorized source observer plus signed risk/execution grant and bounded emergency-stop retirement",
+    "broker-backed actual Start/Stop, entry/full-close/SLTP, status persistence and recovery; partial-close broker test deferred at 0.01 cap",
+    "prior disk-full stopped enrollment requires reviewed reconciliation; new cold terminals require sufficient physical disk/memory"
+  ],
+  "evidence_files": [
+    "/var/lib/ea-cloud/validation/bot-production-http-20261129.json",
+    "/var/lib/ea-cloud/validation/bot-production-recovery-20261129.json",
+    "/var/lib/ea-cloud/validation/bot-lifecycle-safety-state-20261129.json",
+    "/var/lib/ea-cloud/validation/bot-enrollment-consumer-deploy-20261129.log",
+    "/var/lib/ea-cloud/validation/demo-stop-guard-systemd-20261129.json",
+    "/var/lib/ea-cloud/validation/authorized-demo-relationship-audit-20261129.json",
+    "/var/lib/ea-cloud/validation/dedicated-demo-gold-candidates-20261129.json",
+    "/var/lib/ea-cloud/validation/dedicated-demo-workflow-20261129.log",
+    "/var/lib/ea-cloud/validation/master-workflow-automatic-20261129.log",
+    "/var/lib/ea-cloud/validation/master-workflow-client-regression-20261129.log",
+    "/var/lib/ea-cloud/validation/master-worker-mode-discovery-20261129.log",
+    "/var/lib/ea-cloud/validation/master-readonly-discovery-20261129.log",
+    "/var/lib/ea-cloud/validation/master-account-render-20261129.log",
+    "/var/lib/ea-cloud/validation/master-account-production-browser-20261129.json",
+    "/var/lib/ea-cloud/validation/master-onboarding-capacity-recovery-20261129.json"
+  ],
+  "valid_existing_demo_pairs": 0,
+  "source_observer": {
+    "active_eas": 0,
+    "builds": 0,
+    "fresh_heartbeat_verified": false
+  },
+  "stop_restoration": {
+    "engine_commit": "3d8802c3a800dad6c01e6c9e7460999ae45aeb3c",
+    "boot_service_enabled": true,
+    "deadline_test": "passed with both original latches continuously present",
+    "disposable_file_tests": 6,
+    "reboot_performed": false
+  },
+  "demo_candidate_accounts": [
+    "deriv-demo ***989",
+    "xm-demo ***477",
+    "rcg-demo ***670"
+  ],
+  "broker_partial_close": "deferred; 0.01-lot cap preserved; three offline simulations passed",
+  "focused_checks_this_continuation": {
+    "owner_export": 5,
+    "partial_close_simulations": 3,
+    "dedicated_owner_portal_workflow": 1,
+    "external_consumer_regression": 1,
+    "five_broker_synthetic_copying": 1,
+    "stop_restoration": 6,
+    "api_typecheck": "passed",
+    "api_build": "passed"
+  },
+  "master_onboarding": {
+    "one_form_deployed": true,
+    "automatic_master_registration": true,
+    "client_mentor_resolution": "existing valid licence; no manual pairing or licence reassignment",
+    "mode_discovery": "read-only actual MT5 trade_mode; never an execution grant",
+    "private_driver_commit": "4e114fdc031d136abfcd4bfd81e5efc9791d48d8",
+    "automated_tests": 32,
+    "local_and_production_browser_viewport_cases": 4,
+    "browser_account_authentication": "simulated only; actual official production assets verified",
+    "customer_records_modified": false,
+    "readonly_enrollment_recovery": "one prior disk-full bootstrap remains stopped_retained; no blind replay",
+    "new_worker_disk_admission": "image bytes plus 2GiB measured cold Wine runtime reserve",
+    "free_disk_approx_gib": 1.8,
+    "execution_workers": 0,
+    "copier_active": false,
+    "orders_submitted": 0
+  },
+  "superseded_by": "infra/linux/BOT_EXECUTION_CHECKPOINT_20261201.json",
+  "latest_operational_date": "2026-12-01"
+}
