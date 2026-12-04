@@ -224,10 +224,21 @@ class Controller:
   self.command(['systemctl','restart','ea-copy-engine'])
   if not self.active('ea-copy-engine') or not self.latest(dict(id=row['command_id'],owner_id=row['owner_id'])):raise Held('EXECUTION_RECOVERY_REQUIRED')
   self.finish(dict(id=row['command_id'],owner_id=row['owner_id']),'active',row['aliases'],expires=min(expiry))
+ def refresh_copy_permit(self,row):
+  if os.environ.get('EA_BOT_AUTHORIZATION_MODE')!='authenticated':return False
+  # Refresh only the shared consumer permit from EXISTING signed SDK leases.
+  # A stopped/expired peer must not expire another client's still-valid bot.
+  self.db('validate-active',id=row['command_id'],ownerId=row['owner_id'])
+  deadline=min(float(row['expires_at']),float(os.environ.get('EA_BOT_AUTHORIZATION_DEADLINE','inf')))
+  seconds=min(3600,int(deadline-self.clock()))
+  if seconds<1:raise Held('EXECUTION_RECOVERY_REQUIRED')
+  self.command([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(seconds),'--expires-at',str(deadline),'--confirm-user-controlled-execution'],timeout=120)
+  return True
  def recover_consumer(self,row,aliases):
   # Reuse ONLY existing unexpired grants and permit; never provision, enable
   # terminal permissions, clear stops or issue/renew SDK authorization here.
   if os.environ.get('EA_BOT_EXECUTION_ENABLED')!='1' or emergency_stop_active() or not self.latest(dict(id=row['command_id'],owner_id=row['owner_id'])):raise Held('EXECUTION_RECOVERY_REQUIRED')
+  refreshed=self.refresh_copy_permit(row)
   now=self.clock();permit=json.loads(private_file(Path('/etc/ea-cloud/copy-engine/authorization.json')))
   if permit.get('protocol')!='ea-copy-session-v1' or permit.get('confirmed') is not True or not permit['issued_at']<=now<permit['expires_at'] or permit['expires_at']-permit['issued_at']>3600:raise Held('EXECUTION_RECOVERY_REQUIRED')
   for alias in aliases:
@@ -243,7 +254,7 @@ class Controller:
   self.command(['systemctl','start','ea-copy-engine'],timeout=80)
   if not self.latest(dict(id=row['command_id'],owner_id=row['owner_id'])):raise Held('SESSION_SUPERSEDED')
   if not self.active('ea-copy-engine'):raise Held('EXECUTION_RECOVERY_REQUIRED')
-  print(json.dumps({'event':'authorized_copier_recovered','owner_id':row['owner_id'],'command_id':row['command_id'],'sdk_grants_issued':0,'permit_extended':False}),flush=True)
+  print(json.dumps({'event':'authorized_copier_recovered','owner_id':row['owner_id'],'command_id':row['command_id'],'sdk_grants_issued':0,'permit_extended':refreshed}),flush=True)
  def stop_cycle(self):
   # Independent warm Stop consumer: never watches, provisions or starts workers.
   for job in self.db('poll'):

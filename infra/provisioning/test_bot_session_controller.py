@@ -215,3 +215,16 @@ class SharedCommandLockTests(unittest.TestCase):
    c.process({'id':'old-stop','state':'claimed'})
 
 if __name__=='__main__':unittest.main()
+
+class ProductionPermitRefreshTests(unittest.TestCase):
+ def test_authenticated_recovery_refreshes_consumer_from_existing_lease_without_sdk_issuance(self):
+  c=m.Controller(Path('/fixture/helper'),clock=lambda:100);calls=[]
+  c.db=lambda action,**fields:calls.append(action) or {}
+  c.command=lambda args,timeout:calls.append(args)
+  with patch.dict(os.environ,{'EA_BOT_AUTHORIZATION_MODE':'authenticated','EA_BOT_AUTHORIZATION_DEADLINE':'250'}):
+   self.assertTrue(c.refresh_copy_permit(dict(command_id='fixture',owner_id=7,expires_at=300)))
+  self.assertEqual(calls[0],'validate-active');self.assertEqual(calls[1][1],str(m.ROOT/'infra/linux/copy-session-authority.py'));self.assertIn('150',calls[1]);self.assertNotIn('session_authority.py',' '.join(calls[1]))
+ def test_expired_original_authority_cannot_refresh_a_consumer_permit(self):
+  c=m.Controller(Path('/fixture/helper'),clock=lambda:300);c.db=lambda *a,**k:{};c.command=lambda *a,**k:self.fail('No issuer after expiry')
+  with patch.dict(os.environ,{'EA_BOT_AUTHORIZATION_MODE':'authenticated'}):
+   with self.assertRaises(m.Held):c.refresh_copy_permit(dict(command_id='fixture',owner_id=7,expires_at=299))
