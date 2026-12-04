@@ -1,7 +1,7 @@
 """One broker comment contract; operation identities remain in the journal."""
 SUFFIX = '| EA Cloud'
-# The pinned Windows SDK rejected31-byte comments in prior native acceptance.
-MAX_BYTES = 30
+# The pinned Windows SDK rejects30-byte comments;29-byte comments passed actual order_check.
+MAX_BYTES = 29
 
 def trade_comment(bot_name, max_bytes=MAX_BYTES):
     if not isinstance(bot_name, str) or not bot_name.strip():

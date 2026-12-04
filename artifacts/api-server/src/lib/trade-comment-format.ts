@@ -1,5 +1,5 @@
 export const TRADE_COMMENT_SUFFIX = '| EA Cloud';
-export function formatTradeComment(botName: string, maxBytes = 30): string {
+export function formatTradeComment(botName: string, maxBytes = 29): string {
   if (typeof botName !== 'string' || !botName.trim()) throw Error('MENTOR_BOT_NAME_REQUIRED');
   let name = botName.trim();
   if (/[\x00-\x1f\x7f|]/u.test(name)) throw Error('MENTOR_BOT_NAME_INVALID');

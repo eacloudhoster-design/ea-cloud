@@ -64,6 +64,16 @@ class RealAdapterTests(unittest.TestCase):
         return RealMt5Adapter(self.cfg,self.gateway,self.frame(**kw),self.key,secret,stop_checker=lambda:self.stop,clock=lambda:self.clock,monotonic=lambda:self.monotonic,sdk_loader=loader)
     def own(self,driver):
         SyncJournal(self.cfg.journal_path).open().close();lease=StateLease(self.cfg.journal_path);lease.acquire();driver.attach_owner(lease);self.leases.append(lease);return lease
+    def test_unavailable_nontransactional_order_check_does_not_create_execution_hold(self):
+        d=self.driver();self.own(d);self.connect(d)
+        self.sdk.order_check=lambda request:None;self.sdk.last_error=lambda:(-2,'Invalid argument')
+        self.assertIsNone(d.scanner_order_check(dict(action=1,symbol='EURUSD',volume=.01)))
+        self.assertFalse(d.held);self.assertEqual(d.scanner_check_error,-2);self.assertEqual(self.sdk.sent,[])
+    def test_scanner_check_cannot_weaken_original_account_identity(self):
+        d=self.driver();self.own(d);self.connect(d);self.sdk.identity.login=999
+        with self.assertRaises(Mt5IntegrationError):d.scanner_order_check(dict(action=1))
+        self.assertTrue(d.held);self.assertEqual(self.sdk.sent,[])
+
     def test_root_issuer_selects_a_consumed_predecessor_not_an_unused_matching_grant(self):
         from session_authority import journal_predecessor
         from real_mt5_adapter import legacy_binding

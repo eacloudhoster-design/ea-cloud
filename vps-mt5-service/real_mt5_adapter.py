@@ -231,6 +231,15 @@ class RealMt5Adapter:
         except Exception:raise Mt5IntegrationError('SESSION_LEDGER_TRANSITION_REFUSED') from None
 
     def _hold(self):
+        if not self.__volatile_hold and self.__epoch is not None:
+            try:
+                import traceback,json
+                frames=[dict(file=Path(f.filename).name,function=f.name,line=f.lineno) for f in traceback.extract_stack(limit=8)[:-1]]
+                with closing(sqlite3.connect(self.__config.journal_path,timeout=.1)) as db:
+                    with db:
+                        db.execute('CREATE TABLE IF NOT EXISTS real_sdk_hold_events(id INTEGER PRIMARY KEY,binding TEXT,epoch INTEGER,observed_ms INTEGER,frames TEXT)')
+                        db.execute('INSERT INTO real_sdk_hold_events(binding,epoch,observed_ms,frames) VALUES(?,?,?,?)',[self.__binding,self.__epoch,self.__clock(),json.dumps(frames)])
+            except Exception:pass # The durable marker remains the fallback.
         self.__volatile_hold=True
         if self.__epoch is not None:
             try:
@@ -339,7 +348,24 @@ class RealMt5Adapter:
         # Non-transactional broker validation. Never forwards to order_send.
         if not self.execution_authorized:raise Mt5IntegrationError('EXECUTION_NOT_AUTHORIZED')
         if not isinstance(request,dict) or request.get('action') not in (1,5):raise Mt5IntegrationError('INVALID_ORDER_REQUEST')
-        return self._read('order_check',request)
+        # order_check cannot submit a financial operation. A missing validation
+        # result is unavailable preflight, not an ambiguous order outcome.
+        # Identity failures still set their normal persistent safety hold.
+        self._identity()
+        started=time.monotonic()
+        try:
+            result=self.__sdk.order_check(request)
+            error=self.__sdk.last_error() if result is None else None
+            self.__scanner_check_error=int(error[0]) if error and type(error[0]) is int else None
+        except Exception:
+            self.__scanner_check_error=None
+            raise Mt5IntegrationError('SDK_ORDER_CHECK_UNAVAILABLE') from None
+        finally:self._metric('read_order_check_ms',time.monotonic()-started)
+        self._identity()
+        return result
+
+    @property
+    def scanner_check_error(self):return getattr(self,'_RealMt5Adapter__scanner_check_error',None)
     def order_calc_profit(self,*args):return self._read('order_calc_profit',*args)
     def order_calc_margin(self,*args):return self._read('order_calc_margin',*args)
     def version(self):return self._read('version')

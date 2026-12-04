@@ -12,6 +12,11 @@ class TradeCommentTests(unittest.TestCase):
         value = trade_comment('金' * 30)
         self.assertLessEqual(len(value.encode()), 31)
         self.assertTrue(value.endswith('| EA Cloud'))
+    def test_actual_pinned_sdk_limit_shortens_only_name(self):
+        value=trade_comment('SMC BLUEPRINT EA V3+')
+        self.assertEqual(value,'SMC BLUEPRINT EA V3| EA Cloud')
+        self.assertEqual(len(value.encode()),29)
+
     def test_missing_or_fabricated_format_rejected(self):
         for value in (None, '', ' ', 'Alpha\nBot', 'Alpha|Bot'):
             with self.assertRaises(ValueError): trade_comment(value)

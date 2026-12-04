@@ -34,6 +34,7 @@ def main():
  for unit,mode in [('ea-bot-session-controller',''),('ea-bot-stop-controller',' --stop-only')]:
   override(unit,'zzzzzzzzzzz-production-workflows.conf','Type=simple\nEnvironment=EA_BOT_EXECUTION_ENABLED=0\nEnvironment=EA_BOT_LIVE_EXECUTION_ENABLED=0\nEnvironment=EA_BOT_AUTHORIZATION_MODE=authenticated\nEnvironment=EA_AUTOMATIC_LICENSE_ROUTING=1\nEnvironment=EA_SCANNER_EXECUTION_QUEUE=1\nExecStart=\nExecStart='+venv+'python '+str(release/'infra/provisioning/bot-session-controller.py')+' --helper '+str(release/'artifacts/api-server/dist/lib/bot-session-host-stream.mjs')+mode+' --serve\nRestart=on-failure\nRestartSec=3\n')
  override('ea-engine-worker@','zzzzzzzzzzz-production-workflows.conf','ExecStart=\nExecStart='+venv+'python '+str(release/'infra/linux/engine-supervisor.py')+'\n')
+ override('ea-engine-standby@','zzzzzzzzzzz-production-workflows.conf','ExecStart=\nExecStart='+venv+'python '+str(release/'infra/linux/engine-supervisor.py')+'\n')
  override('ea-copy-engine','90-production-workflows.conf','Environment=EA_AUTOMATIC_LICENSE_ROUTING=1\nExecStart=\nExecStart=/usr/bin/node '+str(release/'artifacts/api-server/dist/lib/standalone-copy-engine.mjs')+'\n')
  scanner=Path('/etc/systemd/system/ea-scanner-session-controller.service')
  if scanner.exists():
