@@ -3,7 +3,31 @@
 No broker API, orders or credential arguments. Existing units are not changed.
 """
 import os,signal,socket,subprocess,time
+import json,re
 from pathlib import Path
+
+def source_startup(content, value):
+ if set(value)!={'protocol','login','server','expert','symbol'} or value['protocol']!='ea-cloud-source-startup-v1':raise ValueError('Invalid source startup binding')
+ expert=value['expert']
+ if not isinstance(expert,str) or not re.fullmatch(r'EACloudMaster_[a-f0-9]{16}\\[A-Za-z0-9_-]{1,100}',expert):raise ValueError('Owned capture expert required')
+ encoding='utf-16' if content.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8'
+ text=content.decode(encoding)
+ # Original broker credentials remain in the private bootstrap. No replacement
+ # login, password, server or account selection is introduced by this overlay.
+ pairs=dict((k.casefold(),v.strip()) for k,v in re.findall(r'^([^=\r\n]+)=(.*)$',text,re.M))
+ if pairs.get('login')!=str(value['login']) or pairs.get('server')!=value['server']:raise ValueError('Original source login mismatch')
+ text=re.sub(r'^\[StartUp\]\s*\n.*?(?=^\[|\Z)','',text,flags=re.M|re.S)
+ def experts(match):
+  section=match.group(0)
+  for key,setting in [('Enabled','1'),('AllowLiveTrading','0'),('AllowDllImport','0')]:
+   section=re.sub(r'^'+key+r'=.*$',key+'='+setting,section,flags=re.M) if re.search(r'^'+key+'=',section,re.M) else section.rstrip()+'\n'+key+'='+setting+'\n'
+  return section
+ if re.search(r'^\[Experts\]',text,re.M):text=re.sub(r'^\[Experts\]\s*\n.*?(?=^\[|\Z)',experts,text,flags=re.M|re.S)
+ else:text+='\n[Experts]\nEnabled=1\nAllowLiveTrading=0\nAllowDllImport=0\n'
+ symbol=value['symbol']
+ if symbol is not None and (not isinstance(symbol,str) or not symbol or any(ord(c)<32 for c in symbol)):raise ValueError('Verified chart symbol required')
+ text+='\n[StartUp]\nExpert='+expert+'\n'+('Symbol='+symbol+'\n' if symbol else '')+'Period=M1\n'
+ return text.encode(encoding)
 
 def terminal_running(proc=Path('/proc'),uid=None,own=None,ready=False):
  uid=os.getuid() if uid is None else uid;own=os.getpid() if own is None else own
@@ -21,14 +45,11 @@ def main():
  if os.geteuid()==0:raise RuntimeError('Dedicated account user required')
  home=Path(os.environ['HOME']);terminal=home/'terminal/terminal64.exe'
  if not terminal.is_file() or home.stat().st_uid!=os.getuid():raise RuntimeError('Bound terminal unavailable')
- # Fresh portable homes have no user settings to preserve. Persist disabled
- # built-in listeners before every restart, including terminal live updates.
- assistant=home/'terminal/Config/assistant.ini';assistant.parent.mkdir(exist_ok=True)
- if assistant.is_symlink():raise RuntimeError('Unsafe terminal configuration')
- assistant.write_text('[MCP.MetaEditor]\nEnable=0\n[MCP.MetaTrader]\nEnable=0\n',encoding='utf-16');assistant.chmod(0o600)
  bootstrap=home/'terminal-bootstrap.ini'
  # Linux reads its own credential mount; Wine's shared namespace need not see it.
  content=(Path(os.environ['CREDENTIALS_DIRECTORY'])/'terminal-login.ini').read_bytes()
+ source=Path(os.environ['CREDENTIALS_DIRECTORY'])/'source-startup.json'
+ if source.exists():content=source_startup(content,json.loads(source.read_text()))
  fd=os.open(bootstrap,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
  os.fchmod(fd,0o600)
  with os.fdopen(fd,'wb') as stream:stream.write(content)

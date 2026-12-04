@@ -1,0 +1,17 @@
+[Unit]
+Description=EA Cloud authenticated demo Start/Stop intent consumer
+After=network-online.target ea-engine-gateway.service
+ConditionPathExists=/etc/ea-cloud/production-compatibility/active.json
+[Service]
+Type=oneshot
+Environment=EA_ENGINE_DATABASE_CONFIG=/etc/ea-cloud/production-compatibility/active.json
+# Remains disabled for Start until owner-approved demo policies/consent exist.
+Environment=EA_BOT_EXECUTION_ENABLED=0
+ExecStart=/opt/ea-cloud/infra/linux/.venv/bin/python /opt/ea-cloud/releases/REPLACE_RELEASE/infra/provisioning/bot-session-controller.py --helper /opt/ea-cloud/releases/REPLACE_RELEASE/artifacts/api-server/dist/lib/bot-session-host.mjs
+TimeoutStartSec=600
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+StandardOutput=journal
+StandardError=journal

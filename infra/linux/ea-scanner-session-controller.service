@@ -1,0 +1,23 @@
+[Unit]
+Description=EA Cloud original-owner scanner execution coordinator
+After=network-online.target ea-engine-gateway.service
+Wants=network-online.target
+[Service]
+Type=simple
+User=root
+Environment=EA_ENGINE_DATABASE_CONFIG=/etc/ea-cloud/production-compatibility/active.json
+Environment=EA_BOT_EXECUTION_ENABLED=0
+Environment=EA_BOT_AUTHORIZATION_MODE=authenticated
+Environment=EA_SCANNER_EXECUTION_QUEUE=1
+Environment=EA_AUTOMATIC_LICENSE_ROUTING=1
+Environment=EA_BOT_LIVE_EXECUTION_ENABLED=0
+ExecStart=/opt/ea-cloud/infra/linux/.venv/bin/python /opt/ea-cloud/releases/REPLACE_RELEASE/infra/provisioning/bot-session-controller.py --helper /opt/ea-cloud/releases/REPLACE_RELEASE/artifacts/api-server/dist/lib/bot-session-host-stream.mjs --scanner-only --serve
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+KillMode=control-group
+UMask=0077
+MemoryMax=384M
+TasksMax=256
+[Install]
+WantedBy=multi-user.target

@@ -2,75 +2,11 @@
 Simulation is explicit and cannot import or call the real MetaTrader5 API.
 """
 from __future__ import annotations
-import fcntl, json, multiprocessing as mp, os, sqlite3, threading, time
-from dataclasses import dataclass
+import fcntl, json, multiprocessing as mp, os, threading
 from pathlib import Path
-from types import SimpleNamespace as NS
 from observer_sync import ObserverSync, SyncJournal, synchronize
 
-BROKERS = ('deriv', 'exness', 'justmarkets', 'xm', 'rcg')
-
-@dataclass(frozen=True)
-class Account:
-    id: str
-    broker: str
-    login: int
-    server: str
-    role: str = 'client'
-    delay_ms: float = 20
-    disconnected: bool = False  # isolated simulation connectivity fault only
-    crash_after_commit: bool = False  # isolated simulation fault injection only
-
-    def validate(self):
-        import re
-        if not re.fullmatch(r'[a-z][a-z0-9-]{0,47}', self.id):
-            raise ValueError('Invalid account worker identifier')
-        if self.broker not in BROKERS or self.role not in ('mentor','client') or self.login <= 0 or not self.server:
-            raise ValueError('Invalid account binding')
-        if not 0 <= self.delay_ms <= 1000:
-            raise ValueError('Invalid simulated broker delay')
-
-class SimulatedBroker:
-    """Durable synthetic positions. No MT5 import, sockets, or live order path."""
-    ACCOUNT_MARGIN_MODE_RETAIL_HEDGING=2
-    POSITION_TYPE_BUY=0
-    ORDER_TYPE_BUY=0
-    ORDER_TYPE_SELL=1
-    TRADE_ACTION_DEAL=1
-    TRADE_ACTION_SLTP=6
-    ORDER_TIME_GTC=0
-    TRADE_RETCODE_DONE=10009
-    TRADE_RETCODE_DONE_PARTIAL=10010
-    def __init__(self, account: Account, root: Path):
-        self.account=account
-        self.db=sqlite3.connect(root/'simulated-broker.sqlite3')
-        self.db.row_factory=sqlite3.Row
-        self.db.execute('PRAGMA synchronous=FULL')
-        self.db.execute('CREATE TABLE IF NOT EXISTS positions(ticket INTEGER PRIMARY KEY AUTOINCREMENT,magic INTEGER,type INTEGER,volume REAL,sl REAL,tp REAL,symbol TEXT)')
-        self.db.execute('CREATE TABLE IF NOT EXISTS fills(id INTEGER PRIMARY KEY AUTOINCREMENT,committed_ns INTEGER,request TEXT)')
-        self.db.commit()
-    def symbol_info(self, symbol):
-        return NS(volume_step=.01,volume_min=.01,volume_max=10,point=.00001)
-    def symbol_select(self,*args):return True
-    def symbol_info_tick(self,*args):return NS(bid=1.1,ask=1.1001)
-    def account_info(self):return NS(login=self.account.login,server=self.account.server,margin_mode=2,equity=10000,trade_mode=0)
-    def positions_get(self,**kw):
-        rows=self.db.execute('SELECT * FROM positions'+(' WHERE symbol=?' if 'symbol' in kw else ''),[kw['symbol']] if 'symbol' in kw else []).fetchall()
-        return tuple(NS(**dict(r)) for r in rows)
-    def send(self, request, symbol):
-        time.sleep(self.account.delay_ms/1000)
-        with self.db:
-            if request['action']==6:
-                self.db.execute('UPDATE positions SET sl=?,tp=? WHERE ticket=?',[request['sl'],request['tp'],request['position']])
-            elif 'position' in request:
-                self.db.execute('UPDATE positions SET volume=round(volume-?,8) WHERE ticket=?',[request['volume'],request['position']])
-                self.db.execute('DELETE FROM positions WHERE volume<=0')
-            else:
-                self.db.execute('INSERT INTO positions(magic,type,volume,sl,tp,symbol) VALUES(?,?,?,?,?,?)',[request['magic'],request['type'],request['volume'],request.get('sl',0),request.get('tp',0),symbol])
-            fill=self.db.execute('INSERT INTO fills(committed_ns,request) VALUES(?,?)',[time.time_ns(),json.dumps(request,sort_keys=True)]).lastrowid
-        if self.account.crash_after_commit:
-            os._exit(70)
-        return NS(retcode=10009,order=fill,deal=fill,volume=request.get('volume',0))
+from simulation_sdk import Account,SimulatedBroker,BROKERS
 
 def _worker(pipe, account, directory):
     os.umask(0o077)
@@ -96,14 +32,15 @@ def _worker(pipe, account, directory):
 
 class AccountWorkers:
     """One bounded, serialized process and durable journal per configured account."""
-    def __init__(self, accounts, root, timeout=8, max_workers=8):
-        if len(accounts)>max_workers:raise ValueError('Worker capacity exceeded')
+    def __init__(self, accounts, root, timeout=8, max_workers=None):
+        if max_workers is not None and len(accounts)>max_workers:raise ValueError('Configured worker resource budget exceeded')
         self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
         self.lease=(self.root/'gateway.lock').open('a')
         try:fcntl.flock(self.lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
             self.lease.close();raise ValueError('Account worker state already owned by another gateway')
         self.accounts={};self.workers={};self.locks={};self.timeout=timeout
+        self.assignment_lock=threading.Lock()
         try:
             ids=set()
             for account in accounts:
@@ -117,6 +54,28 @@ class AccountWorkers:
         Legacy state without a binding needs explicit offline verification; it is
         never silently adopted or reset. The gateway lease serializes creation.
         """
+        # Existing bindings reserve a physical account even when its alias is
+        # absent from the current manifest. A renamed alias must not discard an
+        # unresolved journal by creating a fresh account directory.
+        for entry in self.root.iterdir():
+            if entry.name==account.id:continue
+            if entry.is_symlink():raise ValueError('Unverified account assignment')
+            if not entry.is_dir():continue
+            marker=entry/'account-binding.json'
+            if marker.is_symlink() or not marker.is_file() or marker.stat().st_size>4096:
+                raise ValueError('Unverified account assignment; offline review required')
+            recorded=json.loads(marker.read_text())
+            fields={'version','id','broker','login','server','role'}
+            if (type(recorded) is not dict or set(recorded)!=fields or type(recorded['version']) is not int or
+                recorded['version']!=1 or recorded['id']!=entry.name or type(recorded['login']) is not int or
+                type(recorded['server']) is not str):
+                raise ValueError('Invalid account assignment evidence')
+            try:
+                previous=Account(**{key:recorded[key] for key in fields if key!='version'});previous.validate()
+            except (TypeError,ValueError):raise ValueError('Invalid account assignment evidence') from None
+            # Match the pool/router's existing exact login/server routing key.
+            if (previous.login,previous.server)==(account.login,account.server):
+                raise ValueError('Account already bound to a different durable alias; offline reconciliation required')
         root = self.root / account.id
         root.mkdir(mode=0o700, exist_ok=True)
         if root.is_symlink():
@@ -140,7 +99,9 @@ class AccountWorkers:
         finally: os.close(directory_fd)
 
     def _start(self,key):
-        account=self.accounts[key];self._bind_state(account);context=mp.get_context('spawn');parent,child=context.Pipe()
+        account=self.accounts[key]
+        with self.assignment_lock:self._bind_state(account)
+        context=mp.get_context('spawn');parent,child=context.Pipe()
         process=context.Process(target=_worker,args=(child,account,str(self.root/account.id)),daemon=True)
         process.start();child.close();self.workers[key]=(process,parent)
         return process,parent

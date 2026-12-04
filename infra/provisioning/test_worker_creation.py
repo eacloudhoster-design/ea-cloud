@@ -2,10 +2,12 @@ import importlib.util,json,tempfile,unittest,uuid,hashlib
 from pathlib import Path
 spec=importlib.util.spec_from_file_location('driver',Path(__file__).with_name('dedicated-worker-driver.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 class Host:
- def __init__(self):self.calls=[];self.fail=False;self.live=False;self.bad=False
+ def __init__(self):self.calls=[];self.fail=False;self.live=False;self.bad=False;self.encrypted={}
  def verify_slot(self,s):self.calls.append('verify')
- def encrypt(self,n,v,p):p.write_bytes(b'ENCRYPTED_FIXTURE');p.chmod(0o600);self.calls.append('encrypt')
+ def decrypt(self,n,p):return self.encrypted[n]
+ def encrypt(self,n,v,p):self.encrypted[n]=v;p.write_bytes(b'ENCRYPTED_FIXTURE');p.chmod(0o600);self.calls.append('encrypt')
  def prepare(self,s):self.calls.append('prepare')
+ def persist(self,s,enabled):self.calls.append('persist:'+str(enabled))
  def start(self,s,c):self.calls.append('start');self.live=True
  def snapshot(self,s,t):
   if self.fail:raise TimeoutError('SECRET_VENDOR_ERROR')
@@ -22,12 +24,22 @@ class Tests(unittest.TestCase):
   slot={'id':'ss-fixture','broker':'justmarkets','servers':['FixtureDemo'],'uid':40001,'gid':40001,'port':10080,'display':200,'home':str(self.root/'newhome'),'image':str(self.image),'manifest':{str(p.relative_to(self.image)):m.sha(p) for p in self.image.rglob('*') if p.is_file()}}
   self.config={'enabled':True,'state_root':str(self.state),'stops':list(map(str,self.stops)),'slots':[slot]};self.host=Host();self.driver=m.Driver(self.config,self.host)
   self.request={'requestId':str(uuid.uuid4()),'ownerKind':'client','ownerId':7,'broker':'justmarkets','login':'123','server':'FixtureDemo','password':'PASSWORD_FIXTURE_ONLY','role':'client','accountMode':'demo','executionEnabled':False}
+ def test_auto_mode_is_resolved_from_broker_proof_and_persisted(self):
+  self.config['allow_live_readonly']=True;self.request['accountMode']='auto'
+  self.driver.create(self.request)
+  descriptor=json.loads((self.state/'ss-fixture-enrollment.json').read_text());self.assertEqual(descriptor['accountMode'],'demo')
+  self.assertEqual(json.loads(self.host.encrypted['account.json'])['account_mode'],'demo');self.assertFalse(descriptor['executionEnabled'])
+ def test_auto_mode_rejects_unrecognized_broker_mode(self):
+  self.config['allow_live_readonly']=True;self.request['accountMode']='auto';old=self.host.snapshot
+  self.host.snapshot=lambda *args:old(*args)|{'account':{'login':123,'server':'FixtureDemo','mode':'contest'}}
+  with self.assertRaises(RuntimeError):self.driver.create(self.request)
+  self.assertFalse(self.host.live)
  def tearDown(self):self.tmp.cleanup()
  def test_create_separate_home_encrypted_creds_verified_descriptor(self):
   result=self.driver.create(self.request);self.assertEqual(result['state'],'verified_readonly');self.assertTrue((self.root/'newhome').is_dir());self.assertEqual((self.root/'newhome').stat().st_mode&0o777,0o700)
   for p in self.state.rglob('*'):
    if p.is_file():self.assertNotIn(b'PASSWORD_FIXTURE_ONLY',p.read_bytes())
-  cfg=json.loads((self.state/'ss-fixture-enrollment.json').read_text());self.assertEqual(cfg['owner'],['client',7]);self.assertFalse(cfg['executionEnabled'])
+  cfg=json.loads((self.state/'ss-fixture-enrollment.json').read_text());self.assertEqual(cfg['owner'],['client',7]);self.assertFalse(cfg['executionEnabled']);self.assertIn('persist:True',self.host.calls)
  def test_duplicate_request_never_restarts(self):
   self.driver.create(self.request)
   with self.assertRaises(RuntimeError):self.driver.create(self.request)
@@ -36,6 +48,10 @@ class Tests(unittest.TestCase):
   self.driver.create(self.request);self.request.update(requestId=str(uuid.uuid4()),ownerId=99)
   with self.assertRaises(RuntimeError):self.driver.create(self.request)
   self.assertEqual(self.host.calls.count('start'),1)
+ def test_ini_injection_password_refused_before_reservation(self):
+  self.request['password']='password\n[Experts]\nEnabled=1'
+  with self.assertRaises(RuntimeError):self.driver.create(self.request)
+  self.assertNotIn('start',self.host.calls)
  def test_unknown_broker_role_live_and_command_refused(self):
   for k,v in [('broker','unknown'),('role','mentor'),('accountMode','live'),('executionEnabled',True),('command','shell')]:
    with self.subTest(k=k),self.assertRaises(RuntimeError):self.driver.create(self.request|{k:v})
@@ -53,6 +69,13 @@ class Tests(unittest.TestCase):
   with self.assertRaises(RuntimeError):self.driver.create(self.request)
   self.config['enabled']=True;self.stops[1].unlink()
   with self.assertRaises(RuntimeError):self.driver.create(self.request)
+ def test_opt_in_isolated_readonly_admission_does_not_require_stopping_unrelated_accounts(self):
+  self.config['isolated_readonly_provisioning']=True
+  self.stops[0].unlink();self.stops[1].unlink()
+  result=self.driver.create(self.request)
+  self.assertEqual(result['state'],'verified_readonly');self.assertFalse(result['executionEnabled'])
+  bound=json.loads(self.host.encrypted['account.json'])
+  self.assertFalse(bound['enabled']);self.assertFalse(bound['execution_approved'])
  def test_wrong_broker_identity_holds_and_stops(self):
   self.host.bad=True
   with self.assertRaises(RuntimeError):self.driver.create(self.request)
@@ -77,11 +100,10 @@ class Tests(unittest.TestCase):
   def contents(path,*a,**kw):return json.dumps({'accounts':[{'login':123,'server':'FixtureDemo'}]}) if str(path)==self.config['existing_registry'] else original_read(path,*a,**kw)
   with patch.object(m.Path,'lstat',metadata),patch.object(m.Path,'read_text',contents),self.assertRaises(RuntimeError):self.driver.create(self.request)
   self.assertNotIn('start',self.host.calls)
- def test_conservative_capacity_counts_held_allocations(self):
+ def test_legacy_count_cap_does_not_block_independent_available_slot(self):
   self.config['max_active_workers']=1
   with self.driver.db() as db:db.execute("INSERT INTO allocations VALUES('old','prior','[\"client\",7]','ss-prior','held')")
-  with self.assertRaises(RuntimeError):self.driver.create(self.request)
-  self.assertNotIn('start',self.host.calls)
+  self.assertEqual(self.driver.create(self.request)['state'],'verified_readonly')
  def test_capacity_and_existing_home_refused(self):
   self.config['slots']=[]
   with self.assertRaises(RuntimeError):self.driver.create(self.request)
@@ -101,6 +123,29 @@ class Tests(unittest.TestCase):
   self.host.snapshot=live
   self.assertEqual(self.driver.create(self.request)['state'],'verified_readonly')
   descriptor=json.loads((self.state/'ss-fixture-enrollment.json').read_text());self.assertEqual(descriptor['accountMode'],'live');self.assertFalse(descriptor['executionEnabled'])
+ def test_explicit_reverification_never_reallocates_or_restarts(self):
+  self.driver.create(self.request);self.driver.cleanup(self.request['requestId']);self.host.live=True
+  before=self.host.calls.count('start');self.assertEqual(self.driver.verify_retained(self.request['requestId'])['state'],'verified_readonly');self.assertEqual(self.host.calls.count('start'),before)
+  with self.driver.db() as db:self.assertEqual(db.execute('SELECT state FROM allocations').fetchone()[0],'verified_readonly')
+ def test_reverification_wrong_identity_stops_and_holds(self):
+  self.driver.create(self.request);self.driver.cleanup(self.request['requestId']);self.host.live=True;self.host.bad=True
+  with self.assertRaises(RuntimeError):self.driver.verify_retained(self.request['requestId'])
+  self.assertFalse(self.host.live)
+  with self.driver.db() as db:self.assertEqual(db.execute('SELECT state FROM allocations').fetchone()[0],'held')
+ def test_reverification_does_not_accept_active_or_unknown_allocations(self):
+  self.driver.create(self.request);before=self.host.calls.count('start')
+  with self.assertRaises(RuntimeError):self.driver.verify_retained(self.request['requestId'])
+  with self.assertRaises(RuntimeError):self.driver.verify_retained(str(uuid.uuid4()))
+  self.assertEqual(self.host.calls.count('start'),before)
+ def test_sdk_failure_retains_allowlisted_diagnostic_without_sensitive_body(self):
+  import urllib.request,urllib.error,io
+  from unittest.mock import patch,MagicMock
+  error=urllib.error.HTTPError('http://fixture',503,'unavailable',{},io.BytesIO(b'{"sdk_error_code":-10005,"initialized":false,"password":"SENSITIVE_FIXTURE","error":"SENSITIVE_FIXTURE"}'))
+  response=MagicMock();response.status=200;response.read.return_value=b'{"success":true}';response.__enter__.return_value=response
+  opener=MagicMock();opener.open.side_effect=[error,response]
+  with patch.object(urllib.request,'build_opener',return_value=opener),patch.object(m.time,'sleep'):
+   m.SystemdHost(self.config).snapshot(self.config['slots'][0],'FIXTURE')
+  text=(self.state/'ss-fixture-startup.ndjson').read_text();self.assertNotIn('SENSITIVE_FIXTURE',text);self.assertEqual(json.loads(text)['sdk_error_code'],-10005)
  def test_readonly_startup_waits_for_api_without_restarting_worker(self):
   import urllib.request
   from unittest.mock import patch,MagicMock

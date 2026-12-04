@@ -1,8 +1,8 @@
 import {pendingInclude} from "./pending";
 /** Separate-chart, account-level reconciliation. Never submits or modifies orders. */
-export function reconciliationInclude(magic: string) {
+export function reconciliationInclude(magic: string, accountWide = false) {
   return (
-    `input long SourceMagic=${magic};\n` +
+    `input long SourceMagic=${magic};\nconst bool EAC_AllMasterTrades=${accountWide ? "true" : "false"};\n` +
     String.raw`
 struct EAC_Known {ulong id;string symbol;string side;bool closed;string snapshot;datetime snapshotAt;};
 EAC_Known EAC_known[];
@@ -49,7 +49,7 @@ int EAC_Ownership(ulong position){
   ulong d=HistoryDealGetTicket(i);long type=HistoryDealGetInteger(d,DEAL_TYPE);
   if(type!=DEAL_TYPE_BUY&&type!=DEAL_TYPE_SELL)continue;
   long entry=HistoryDealGetInteger(d,DEAL_ENTRY);
-  if(entry==DEAL_ENTRY_IN||entry==DEAL_ENTRY_INOUT){if(HistoryDealGetInteger(d,DEAL_MAGIC)==SourceMagic)matched=true;else other=true;}
+  if(entry==DEAL_ENTRY_IN||entry==DEAL_ENTRY_INOUT){if(EAC_AllMasterTrades||HistoryDealGetInteger(d,DEAL_MAGIC)==SourceMagic)matched=true;else other=true;}
  }
  return matched?(other?2:1):0;
 }

@@ -1,0 +1,25 @@
+[Unit]
+Description=EA Cloud explicitly authorized copy execution session
+After=network-online.target ea-engine-gateway.service ea-execution-gates.service
+Requires=ea-engine-gateway.service ea-execution-gates.service
+ConditionPathExists=/etc/ea-cloud/copy-engine/authorization.json
+[Service]
+DynamicUser=yes
+SupplementaryGroups=ea-engine-api
+LoadCredential=backend.json:/etc/ea-cloud/production-compatibility/original.json
+LoadCredential=engine-router-token:/etc/ea-cloud/engine-router/router-token
+LoadCredential=copy-authorization:/etc/ea-cloud/copy-engine/authorization.json
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/ea-engine/artifacts/api-server/dist/standalone-copy-engine.mjs
+Restart=no
+RuntimeMaxSec=3600
+TimeoutStopSec=35
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryHigh=256M
+MemoryMax=384M
+TasksMax=96
+# Intentionally no [Install]. Never enabled for unattended boot.

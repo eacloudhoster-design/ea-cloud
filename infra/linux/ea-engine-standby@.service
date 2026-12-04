@@ -1,0 +1,34 @@
+[Unit]
+Description=EA Cloud non-executing account engine standby %i
+Requires=ea-execution-gates.service
+After=ea-execution-gates.service network-online.target
+Conflicts=ea-engine-worker@%i.service
+ConditionPathExists=/etc/ea-cloud/engine-accounts/%i/account.json
+StartLimitIntervalSec=300
+StartLimitBurst=3
+[Service]
+User=ea-account-%i
+Group=ea-account-%i
+EnvironmentFile=/etc/ea-cloud/accounts/%i/runtime.env
+EnvironmentFile=/etc/ea-cloud/engine-accounts/%i/runtime.env
+Environment=EA_ENGINE_STANDBY=1
+LoadCredential=account.json:/etc/ea-cloud/engine-accounts/%i/account.json
+LoadCredentialEncrypted=broker-password:/etc/ea-cloud/engine-accounts/%i/broker-password.cred
+LoadCredentialEncrypted=api-token:/etc/ea-cloud/engine-accounts/%i/api-token.cred
+LoadCredential=gateway-id:/etc/ea-cloud/engine-accounts/%i/gateway-id
+LoadCredentialEncrypted=mt5-session-verifier-key:/etc/ea-cloud/engine-accounts/%i/mt5-session-verifier-key.cred
+ExecStart=/opt/ea-cloud/infra/linux/.venv/bin/python /opt/ea-engine/infra/linux/engine-supervisor.py
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=10
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/ea-cloud/accounts/%i /tmp
+MemoryHigh=128M
+MemoryMax=256M
+TasksMax=80
+[Install]
+WantedBy=multi-user.target

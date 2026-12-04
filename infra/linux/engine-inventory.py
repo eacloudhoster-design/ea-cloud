@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Root read-only inventory. No SDK, process mutation or credentials in output."""
-import datetime,json,os,sqlite3,subprocess,time,tempfile,re
+import datetime,json,os,sqlite3,subprocess,time,tempfile,re,hashlib,hmac
 from pathlib import Path
 
 def owned_journal(path,alias,base=Path('/var/lib/ea-cloud/accounts')):
@@ -10,8 +10,37 @@ def owned_journal(path,alias,base=Path('/var/lib/ea-cloud/accounts')):
   return resolved if resolved.is_file() and resolved.is_relative_to(base.resolve()/alias) else None
  except OSError:return None
 
+
+def execution_holds(journal):
+ con=sqlite3.connect(journal.as_uri()+'?mode=ro',uri=True,timeout=1)
+ try:
+  con.execute('PRAGMA query_only=ON')
+  count=con.execute("SELECT count(*) FROM allocations WHERE phase IN ('dispatching','reconciled_hold','external_reduction')").fetchone()[0]
+  count+=con.execute("SELECT count(*) FROM pending_allocations WHERE phase IN ('dispatching','replacing','held')").fetchone()[0]
+  sdk=con.execute("SELECT count(*) FROM real_sdk_state WHERE held<>0").fetchone()[0] if con.execute("SELECT 1 FROM sqlite_master WHERE name='real_sdk_state'").fetchone() else 0
+  return count+max(sdk,int(os.path.lexists(str(journal)+'.real-sdk-hold')))
+ finally:con.close()
+
+def signed_execution_grant(directory,config,now=None):
+ try:
+  now=time.time() if now is None else now
+  if config.get('role')!='client' or config.get('enabled') is not True or config.get('execution_approved') is not True:return False
+  for path in [directory,directory/'mt5-session-authorization',directory/'mt5-session-verifier-key.cred']:
+   meta=path.lstat()
+   if path.is_symlink() or meta.st_uid!=0 or meta.st_mode&0o077:return False
+  frame=json.loads((directory/'mt5-session-authorization').read_bytes());message=frame['message']
+  if message.get('protocol') not in ('ea-mt5-session-v1','ea-mt5-demo-session-v1') or (message.get('protocol')=='ea-mt5-demo-session-v1' and config['account_mode']!='demo'):return False
+  if message['scope']!='connect-execute-'+config['account_mode'] or not 0<message['expires_ms']-message['issued_ms']<=3600000 or not message['issued_ms']<=now*1000<message['expires_ms']:return False
+  key=subprocess.run(['systemd-creds','decrypt','--name=mt5-session-verifier-key',str(directory/'mt5-session-verifier-key.cred'),'-'],capture_output=True,check=True,timeout=3).stdout.decode().strip()
+  canonical=json.dumps(message,sort_keys=True,separators=(',',':'),ensure_ascii=True,allow_nan=False).encode()
+  return hmac.compare_digest(frame['mac'],hmac.new(bytes.fromhex(key),b'request\0'+canonical,hashlib.sha256).hexdigest())
+ except Exception:return False
+
 def assess(report):
  alerts=[unit+': service unavailable' for unit,state in report['services'].items() if state!='active']
+ alerts += [a['alias']+': revoked execution worker remains active' for a in report.get('engine_enrollments',[]) if a.get('state')=='owner_suspended' and a.get('service_state')=='active']
+ alerts += [a['alias']+': engine journal requires reconciliation' for a in report.get('engine_enrollments',[]) if isinstance(a.get('journal_holds'),int) and a['journal_holds']>0]
+ alerts += [a['alias']+': execution journal unavailable' for a in report.get('engine_enrollments',[]) if a.get('state')=='owned_session' and a.get('journal_holds') is None]
  alerts += [a['alias']+': broker submission requires reconciliation' for a in report['accounts'] if isinstance(a.get('journal_holds'),int) and a['journal_holds']>0]
  if not report['both_emergency_stops_active'] and not report['active_execution_grant']:alerts.append('Emergency gates are not both latched and no active grant exists')
  if report.get("publisher",{}).get("installed") and not report["publisher"].get("metadata_fresh"):alerts.append("Root stop publisher metadata unavailable or stale")
@@ -19,7 +48,7 @@ def assess(report):
 
 def inventory():
  root=Path('/etc/ea-cloud');accounts=[]
- for file in sorted((root/'accounts').glob('*/account.json'))[:100]:
+ for file in sorted((root/'accounts').glob('*/account.json')):
   try:
    c=json.loads(file.read_text());alias=file.parent.name
    path=str(c.get('journal_path','')).replace('\\','/')
@@ -35,6 +64,29 @@ def inventory():
   except Exception:accounts.append({'alias':file.parent.name,'status':'inspection_unavailable'})
  units=['ea-mt5-api','ea-simulation','ea-jm-demo-terminal','ea-jm-demo-readonly-api','ea-account-terminal@jm-client-demo','ea-account-readonly@jm-client-demo','ssh','fail2ban']
  services={u:subprocess.run(['systemctl','is-active',u],capture_output=True,text=True,timeout=3).stdout.strip() for u in units}
+ enrollment=[];engine_grant_active=False
+ state=Path('/var/lib/ea-cloud/engine-enrollment/enrollments.sqlite3')
+ if state.is_file():
+  db=sqlite3.connect(state.as_uri()+'?mode=ro',uri=True,timeout=1)
+  try:
+   db.execute('PRAGMA query_only=ON')
+   for alias,status,owner in db.execute('SELECT alias,state,owner_id FROM accounts ORDER BY alias'):
+    if not re.fullmatch('[a-z][a-z0-9-]{0,47}',alias):continue
+    prefix='ea-engine-standby@' if status in ('awaiting_owner','owned_standby') else 'ea-engine-worker@'
+    unit=prefix+alias;active=subprocess.run(['systemctl','is-active',unit],capture_output=True,text=True,timeout=3).stdout.strip()
+    holds=None
+    try:
+     host=json.loads((Path('/etc/ea-cloud/engine-accounts')/alias/'host.json').read_text());home=Path(host['home'])
+     if home.parent not in (Path('/var/lib/ea-cloud/accounts'),Path('/var/lib/ea-cloud/selfservice-accounts')) or home.name!=alias or home!=home.resolve():raise ValueError()
+     journal=owned_journal(home/'engine-state.sqlite3',alias,home.parent)
+     if journal is not None:
+      holds=execution_holds(journal)
+     if status=='owned_session' and owner is not None and active=='active':
+      directory=Path('/etc/ea-cloud/engine-accounts')/alias;engine_grant_active=engine_grant_active or signed_execution_grant(directory,json.loads((directory/'account.json').read_text()))
+    except Exception:holds=None
+    enrollment.append(dict(alias=alias,state=status,owner_bound=owner is not None,unit=unit,service_state=active,journal_holds=holds))
+    if status in ('awaiting_owner','owned_standby','owned_session'):services[unit]=active
+  finally:db.close()
  publisher={'installed':subprocess.run(['systemctl','show','ea-execution-gates.service','--property=LoadState','--value'],capture_output=True,text=True,timeout=3).stdout.strip()=='loaded','metadata_fresh':False}
  if publisher['installed']:
   services['ea-execution-gates']=subprocess.run(['systemctl','is-active','ea-execution-gates'],capture_output=True,text=True,timeout=3).stdout.strip()
@@ -43,7 +95,7 @@ def inventory():
    publisher['metadata_fresh']=not file.is_symlink() and not file.parent.is_symlink() and meta.st_uid==parent.st_uid==0 and not (meta.st_mode|parent.st_mode)&0o022 and type(observed) in (int,float) and type(expiry) in (int,float) and 0<=now-observed<=3 and now<expiry<=observed+3 and type(data.get('stops_active')) is bool
   except Exception:pass
 
- return {'observed_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'read_only':True,'accounts':accounts,'services':services,'publisher':publisher,'both_emergency_stops_active':all((root/'acceptance'/n).is_file() for n in ['XAUUSD.STOP','XAUUSD.CLEANUP_STOP']),'active_execution_grant':(root/'acceptance/XAUUSD_AUTHORIZATION.json').exists(),'production_api_env_available':(root/'api.env').is_file(),'process_database_url_bound':bool(os.environ.get('DATABASE_URL')),'process_encryption_secret_bound':bool(os.environ.get('SESSION_SECRET')),'external_alert_destination_config_available':(root/'alerts.env').is_file(),'offsite_destination_config_available':(root/'offsite.env').is_file(),'broker_execution_or_production_readiness_claimed':False}
+ return {'observed_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'read_only':True,'engine_enrollments':enrollment,'accounts':accounts,'services':services,'publisher':publisher,'both_emergency_stops_active':all((root/'acceptance'/n).is_file() for n in ['XAUUSD.STOP','XAUUSD.CLEANUP_STOP']),'active_execution_grant':engine_grant_active or (root/'acceptance/XAUUSD_AUTHORIZATION.json').exists(),'production_api_env_available':(root/'api.env').is_file(),'process_database_url_bound':bool(os.environ.get('DATABASE_URL')),'process_encryption_secret_bound':bool(os.environ.get('SESSION_SECRET')),'external_alert_destination_config_available':(root/'alerts.env').is_file(),'offsite_destination_config_available':(root/'offsite.env').is_file(),'broker_execution_or_production_readiness_claimed':False}
 if __name__=='__main__':
  if os.geteuid()!=0:raise SystemExit('Root required for private metadata inspection')
  import argparse

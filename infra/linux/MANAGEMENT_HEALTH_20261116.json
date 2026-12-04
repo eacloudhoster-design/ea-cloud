@@ -1,0 +1,22 @@
+{
+  "/api/healthz": {
+    "status": 200,
+    "response": {
+      "status": "ok"
+    }
+  },
+  "/api/readyz": {
+    "status": 200,
+    "response": {
+      "status": "ok"
+    }
+  },
+  "/api/release": {
+    "status": 200,
+    "response": {
+      "commit": "7d68249aa149513fa71dbda31bd0eb40ee911aa2",
+      "mode": "management",
+      "executionDisabled": true
+    }
+  }
+}

@@ -10,5 +10,7 @@
   "slots": [],
   "allow_live_readonly": false,
   "existing_registry": "/etc/ea-cloud/readonly-relay/registry.json",
-  "max_active_workers": 1
+  "dynamic_images": {},
+  "wine_prefix_reserve_bytes": 268435456,
+  "worker_memory_reserve_bytes": 536870912
 }

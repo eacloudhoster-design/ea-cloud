@@ -1,3 +1,4 @@
+import {verifyBrowserSession,trustedBrowserOrigin} from '../lib/browser-session';
 import express, { Router, type Request, type Response, type NextFunction } from "express";
 import multer from "multer";
 import rateLimit from "express-rate-limit";
@@ -19,10 +20,13 @@ router.use("/app/scanner", async (req: ClientRequest, res: Response, next: NextF
   const token = req.headers.authorization;
   if (!token?.startsWith("Bearer ")) { res.status(401).json({ error: "Sign in to use the scanner.", code: "SCANNER_AUTH_REQUIRED", category: "access", retryable: false }); return; }
   try {
-    // Preserve the existing client-session format and always resolve the server-side account.
-    const [id, role] = Buffer.from(token.slice(7), "base64").toString().split(":");
-    if (role !== "client" || !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) > 2147483647) { res.status(401).json({ error: "Invalid client session. Please sign in again.", code: "SCANNER_SESSION_INVALID", category: "access", retryable: false }); return; }
-    const [client] = await db.select().from(appAccessTable).where(eq(appAccessTable.id, Number(id))).limit(1);
+    if(!['GET','HEAD','OPTIONS'].includes(req.method)&&!trustedBrowserOrigin(req)){res.status(403).json({error:'Untrusted request origin',code:'SESSION_ORIGIN_DENIED'});return;}
+    const principal=await verifyBrowserSession(req,'client');
+    if(!principal){res.status(401).json({error:'Sign in to use the scanner.',code:'SCANNER_SESSION_INVALID',category:'access',retryable:false});return;}
+    // The legacy Bearer value remains a UI identity hint, never a credential.
+    const [hintId,hintRole]=Buffer.from(token.slice(7),'base64').toString().split(':');
+    if(hintRole!=='client'||hintId!==String(principal.id)){res.status(401).json({error:'Client identity does not match the authenticated session.',code:'SCANNER_SESSION_INVALID',category:'access',retryable:false});return;}
+    const [client] = await db.select().from(appAccessTable).where(eq(appAccessTable.id, principal.id)).limit(1);
     if (!client || client.status !== "approved") {
       const decision = evaluateScannerAccess(client ?? null, null);
       if (!decision.allowed) res.status(decision.status).json(decision);

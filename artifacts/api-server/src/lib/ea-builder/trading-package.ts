@@ -1,3 +1,4 @@
+import {formatTradeComment} from '../trade-comment-format';
 import sourceTemplate from "./templates/intelligence-ea-v3.mq5";
 import { zipSync, strToU8 } from "fflate";
 import { safeFilename, mqlString, TEMPLATE_VERSION } from "./contracts";
@@ -38,7 +39,7 @@ export function tradingPackage(opts: {
     )
     .replace(
       'string   g_comment    = "Intelligence EA V3+";',
-      () => `string   g_comment    = ${mqlString(opts.name)};`,
+      () => `string   g_comment    = ${mqlString(formatTradeComment(opts.name))};`,
     )
     .replace(
       'string   g_eaName     = "Intelligence EA V3+";',

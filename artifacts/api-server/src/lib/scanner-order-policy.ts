@@ -16,7 +16,7 @@ export function planScannerOrder(setup:SignalSetup, rawQuote:unknown, lotSize:nu
  const spread=q.ask-q.bid,risk=Math.abs(entry-sl),distance=Math.max(q.stopsLevel*q.point,q.tickSize);
  if(!aligned(q.point,10**(-q.digits))||![entry,sl,tp,q.bid,q.ask].every(v=>aligned(v,q.tickSize)&&aligned(v,10**(-q.digits))))return fail("Prices do not match broker precision/tick size.");
  if(spread>risk*.1)return fail("Spread exceeds the scanner limit of 10% of proposed risk distance.");
- if(!Number.isFinite(lotSize)||!Number.isInteger(positions)||positions<1||positions>20||lotSize<q.minLot||lotSize>q.maxLot||!aligned(lotSize,q.lotStep)||(q.volumeLimit>0&&q.openVolume+lotSize*positions>q.volumeLimit))return fail("Volume/position settings exceed broker constraints.");
+ if(!Number.isFinite(lotSize)||!Number.isInteger(positions)||positions<1||lotSize<q.minLot||lotSize>q.maxLot||!aligned(lotSize,q.lotStep)||(q.volumeLimit>0&&q.openVolume+lotSize*positions>q.volumeLimit))return fail("Volume/position settings exceed broker constraints.");
  if(!q.tradeAllowed||q.tradeMode==='disabled'||q.tradeMode==='close_only'||(buy&&q.tradeMode==='short_only')||(!buy&&q.tradeMode==='long_only'))return fail("Account or symbol does not permit this direction.");
  const current=buy?q.ask:q.bid;
  // Broker ticks / 5% of chart risk, whichever is larger, is the explicit
@@ -34,6 +34,8 @@ export function planScannerOrder(setup:SignalSetup, rawQuote:unknown, lotSize:nu
  if(plan.type==='MARKET'&&(buy?(q.bid-sl<distance||tp-q.bid<distance):(sl-q.ask<distance||q.ask-tp<distance)))return fail("Stops violate broker distance on the bid/ask side.");
  if(setup.chartClarity!=='clear')plan.reasons.push("Chart structure has not been established clearly.");
  if(setup.confidence==null||setup.confidence<60)plan.reasons.push("Estimated directional confidence is insufficient or uncalibrated.");
- if(q.marketOpen!==true)plan.reasons.push(q.marketOpen===false?"Broker session is closed.":"Current market session has not been verified.");
+ // A fresh quote is not proof of an open session. Unknown calendars require
+ // the fresh broker order_check and final order_send result; never invent one.
+ if(q.marketOpen===false)plan.reasons.push("Broker session is closed.");
  plan.eligible=plan.reasons.length===0;return plan;
 }

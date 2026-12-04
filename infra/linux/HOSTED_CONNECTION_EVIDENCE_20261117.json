@@ -1,0 +1,33 @@
+{
+  "observed_at": "2026-11-17T12:44:59.887244+00:00",
+  "financial_requests_sent": false,
+  "gateway_health": {
+    "status": 401
+  },
+  "unauthenticated_account_list": {
+    "status": 401
+  },
+  "failed_units": "",
+  "authenticated_gateway_health": {
+    "status": 200,
+    "body": {
+      "status": "ok",
+      "service": "isolated-account-router",
+      "accounts": 6,
+      "standbyAccounts": 6,
+      "ownedAccounts": 0,
+      "simulation": false,
+      "execution_readiness_claimed": false
+    }
+  },
+  "authenticated_assignments": {
+    "status": 200,
+    "body": {
+      "version": 1,
+      "response_keys": [
+        "version",
+        "assignments"
+      ]
+    }
+  }
+}

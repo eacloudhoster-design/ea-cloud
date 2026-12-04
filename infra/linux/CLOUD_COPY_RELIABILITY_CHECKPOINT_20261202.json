@@ -1,0 +1,62 @@
+{
+  "observed_at": "2026-12-02T19:56:38.750788+00:00",
+  "state": "deployed_trading_disabled_awaiting_fresh_demo_acceptance",
+  "application_prs": [
+    175,
+    176
+  ],
+  "application_commit": "d1d6c7a431d98bc94b648439d2c76d46591c96c6",
+  "render_deploy": "dep-dc87ccqjnfac73es5edg",
+  "render_status": "live",
+  "render_management_only": true,
+  "vps_controller_release": "/opt/ea-cloud/releases/controller-recovery-980da5b",
+  "vps_copier_release": "/opt/ea-cloud/releases/copier-notify-327dd33",
+  "engine_commit": "2418b06",
+  "automated_tests_passed": 56,
+  "typecheck_passed": true,
+  "active_observer_compile_errors": 0,
+  "active_observer_compile_warnings": 0,
+  "rollback_observer_compile_errors": 0,
+  "rollback_observer_compile_warnings": 0,
+  "real_pg_notification_commit_request_to_callback_ms": 285,
+  "synthetic_five_worker_warm_p95_ms": 409.119,
+  "synthetic_cold_max_ms": 3041.056,
+  "new_real_broker_latency_verified": false,
+  "prior_broker_latency_ms": {
+    "opening": 22553,
+    "sltp_snapshot_confirmation": 16804,
+    "recovered_closure": 218791
+  },
+  "failed_records": {
+    "total": 67,
+    "observer_disabled_or_revoked": 61,
+    "gateway_verification": 3,
+    "bot_paused": 2,
+    "verified_sdk_comment_rejection_no_submission": 1,
+    "latest_source_zero": 67,
+    "replayed": 0,
+    "deleted": 0
+  },
+  "final_safety": {
+    "master_positions": 0,
+    "master_pending_orders": 0,
+    "follower_positions": 0,
+    "follower_pending_orders": 0,
+    "sdk_holds": 0,
+    "emergency_stops_active": true,
+    "execution_worker_active": false,
+    "copier_active": false,
+    "active_copier_permit": false,
+    "active_signed_approval": false,
+    "app_state": "stopped",
+    "source_sharing": false,
+    "source_history_healthy": true,
+    "source_queue_depth": 0,
+    "old_restricted_token_revoked_401": true,
+    "replacement_observer_heartbeat_verified": true
+  },
+  "historical_interruption_exact_predicate_available": false,
+  "reproducible_precision_failure_fixed": true,
+  "automatic_recovery_renews_authority": false,
+  "pending": "Fresh explicit bounded owner authorization and manual source entries needed for actual latency/normal closure/fault recovery acceptance. No PC Sender introduced."
+}

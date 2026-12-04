@@ -1,0 +1,79 @@
+{
+  "updated_at": "2026-12-04T10:15:09.964757+00:00",
+  "baseline": "731158d",
+  "application_checkout": "/opt/ea-final-integration",
+  "application_branch": "feat/production-trade-comments-scanner-20261204",
+  "deployment": "Not deployed; financial execution disabled; code commit and combined main-based integration pending.",
+  "completed_implementation": [
+    "Shared exact mentor bot comment formatter in native worker and backend; licensed bot resolver; copied market/pending/legacy endpoints use mandatory name; no fallback",
+    "Scanner owned worker quote and broker check endpoints; direct scanner sender through existing absolute target journal with scan/client/account/slot stable scopes; no mentor broadcast",
+    "Production policy derivation from authenticated Start, existing configured risk and original account ownership; live deployment still separately gated; root controller internal lease renewal prepared",
+    "Broker suffix resolution with ambiguity rejection; wildcard symbol authorization only under explicit signed production policy",
+    "Cloud observer template account-wide capture mode for PC bot and manual origins; integrated strategy filter preserved",
+    "Virtual client risk allocation only when no explicit mentor policy and feature flag enabled; disabled explicit policy respected",
+    "Source activation from normal Start requires verified healthy registered source; stale entries before current Start blocked"
+  ],
+  "checks_passed": [
+    "API typecheck and build (before latest host/policy edits; rerun pending)",
+    "50 native adapter tests",
+    "19 position sync tests",
+    "12 pending sync tests",
+    "15 worker tests",
+    "3 exact comment tests",
+    "1 native owned scanner read/check test",
+    "4 production policy tests",
+    "2 symbol resolution tests",
+    "32 controller legacy regressions",
+    "9 scanner/comment/routing/frontend/order-policy offline tests"
+  ],
+  "remaining_unblocked": [
+    "Finish cloud observer automatic registration/install/startup for new mentors without PC sender",
+    "Finish cold scanner worker lifecycle independent of bot copy state",
+    "Add production mode renewal/source activation regressions and virtual policy tests",
+    "Run targeted complete changed-path checks; preserve privacy tests and uncertainty holds",
+    "Merge app changes onto current main (source is identical to old app checkout); commit and build staged VPS release; deploy only gates closed",
+    "Verify actual broker comments and scanner execution with a new narrowly scoped original-owner demo window; PC nonzero-magic test only if necessary"
+  ],
+  "constraints": [
+    "No live-money execution or blanket live authorization",
+    "No changes to themes/layout/customer ownership/licences",
+    "Physical provisioning admission currently blocked by98%58GiB disk (~1.7GiB free),4GiB RAM ~1GiB available and2GiB full swap; no purchases or migrations approved",
+    "Aiven20connections with3reserved; keep current bounded pools",
+    "Existing broker acceptance opening8.506s, SLTP6.547s timestamp-limited, closure6.112s, Stop5.058s is accepted; five-second target retired"
+  ],
+  "known_notes": [
+    "production-execution-policy.py new helper currently carries keys from root DB policy snake_case; client normal risk derived fromexistingclient+mentor controls only",
+    "Native source auto_symbol_mapping optional false must preserve legacy assignment digest; enabled only signed root production policy",
+    "Scanner direct sender currently requires an existing authorized worker; independent cold-start orchestration remains to implement",
+    "Cloud existing source is***794 alias ss-bc3fce5a82f10114ec; follower***588 aliasjm-client-demo. Never put these aliases in normal code",
+    "Current source startup wrapper supervise-portable-terminal.py decrypts terminal-login.ini credential into protected own home; new observer startup should append [StartUp] Expert safely and preserve AlgoOFF",
+    "Source WebRequest allowlist stored in UTF16common.ini Environment blob; do not edit unknown binary state or copy credentials. Existing follower_permissions_ui.py has bound-path/login Windows options automation that can be extended for source-only allowlist without toggling trading"
+  ],
+  "current_runbook": "PRODUCTION_ROLLOUT_20261204.md",
+  "latest_verified_checks": {
+    "native_adapter": 55,
+    "position_sync": 19,
+    "pending_sync": 12,
+    "worker": 15,
+    "comment": 3,
+    "symbol": 2,
+    "scanner_readonly": 1,
+    "controller": 33,
+    "readonly_creation": 25,
+    "production_policy": 4,
+    "source_startup": 2,
+    "node_package_queue_comments": 9,
+    "private_status": 4,
+    "api_typecheck": "passed",
+    "api_build": "passed"
+  },
+  "remaining": [
+    "Combine application and canonical deployed native source on current main without deleting main-only files",
+    "Complete focused regression/build and new technical schema deployment",
+    "Stage immutable VPS release and deploy hosted backend with all financial gates closed",
+    "Fresh bounded original-owner demo authorization for new broker-side comments and scanner sender verification",
+    "Capacity expansion or safe space recovery required before new terminal admission; no purchases or migrations authorized"
+  ],
+  "production_ready": false,
+  "new_financial_orders": 0
+}

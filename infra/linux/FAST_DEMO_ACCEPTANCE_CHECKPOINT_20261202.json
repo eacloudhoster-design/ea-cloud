@@ -1,0 +1,221 @@
+{
+  "observed_at": "2026-12-02T20:50:46.626004+00:00",
+  "state": "window_closed_protections_restored_partial_acceptance",
+  "master_masked": "***794",
+  "follower_masked": "***588",
+  "symbol": "BTCUSD.m",
+  "volume": 0.01,
+  "max_source_entries": 2,
+  "entries_observed": 2,
+  "issued_at": 1796241791.8810248,
+  "expires_at": 1796245391.8810248,
+  "permit_expires_at": 1796245391.4280999,
+  "sdk_grant_expires_at_ms": 1796245400759,
+  "scope_extended": false,
+  "client_command_id": "25aa3fcf-2795-45b5-b2d2-4a27e7ce2250",
+  "client_bot_running": false,
+  "source_sharing_enabled": false,
+  "source_history_healthy": true,
+  "source_queue_depth": 0,
+  "worker_active": false,
+  "copier_ready": false,
+  "notification_connection": "connected",
+  "first_baseline_follower_positions": 0,
+  "prior_broker_trade_deals": 2,
+  "prior_deals_are_not_current_test_results": true,
+  "monitor_unit": "ea-demo-acceptance-monitor-1796241791",
+  "cleanup_unit": "ea-btc-owner-cleanup-1796241791",
+  "automatic_stop_restoration_armed": false,
+  "acceptance_plan": [
+    "First BUY: normal opening, source-owner SLTP update and full closure.",
+    "Authenticated Stop and refreshed stopped status; restart within the same original window.",
+    "Second BUY: opening, controlled copier-only interruption, automatic recovery without new grants, deduplication, full closure.",
+    "Final Stop, flat broker verification and restoration of all original restrictions."
+  ],
+  "new_broker_confirmation": true,
+  "first_entry": {
+    "source_position": "2805565692",
+    "source_deal": "2396475181",
+    "follower_deal": "634239227",
+    "broker_retcode": 10009,
+    "master_fill_utc_ms": 1796242013123,
+    "follower_fill_utc_ms": 1796242028535,
+    "broker_fill_latency_ms": 15412,
+    "broker_confirmation_observed_at_ms": 1796242028687,
+    "complete_confirmation_latency_ms": 15564,
+    "clock_offsets_seconds": {
+      "source": 7200,
+      "follower": 7200
+    },
+    "follower_position": "1095013326",
+    "volume": 0.01,
+    "maximum_15s_target_passed": false,
+    "evidence_file": "/var/lib/ea-cloud/validation/fast-demo-first-entry-proof-20261202.json"
+  },
+  "first_sltp": {
+    "source_position": "2805565692",
+    "follower_position": "1095013326",
+    "snapshot_to_confirmation_ms": 10601,
+    "backend_to_confirmation_ms": 9849,
+    "source_timestamp_precision_ms": 1000,
+    "maximum_15s_target_passed": true,
+    "broker_confirmed": true,
+    "sl": 59293.29,
+    "tp": 60872.88,
+    "retcode": 10009,
+    "evidence_file": "/var/lib/ea-cloud/validation/fast-demo-first-sltp-proof-20261202.json"
+  },
+  "first_closure": {
+    "broker_fill_latency_ms": 10348,
+    "complete_confirmation_latency_ms": 10478,
+    "maximum_15s_target_passed": true,
+    "copier_interrupted_during_closure": false,
+    "source_position": "2805565692",
+    "follower_position": "1095013326",
+    "follower_exit_deal": "634247410",
+    "retcode": 10009,
+    "evidence_file": "/var/lib/ea-cloud/validation/fast-demo-first-closure-proof-20261202.json"
+  },
+  "midwindow_stop": {
+    "persistent_stopped_verified": true,
+    "api_ack_utc": "2026-12-02T20:20:08.265926Z",
+    "sdk_stopped_utc": "2026-12-02T20:21:15Z",
+    "latency_acceptance_passed": false,
+    "repair": "Stop selected owned SDK units before enrollment bookkeeping",
+    "repair_commit": "2eb34e6",
+    "requires_broker_window_retest": true
+  },
+  "execution_prewarm": {
+    "commit": "bbab555",
+    "release": "/opt/ea-cloud/releases/copier-prewarm-20261202",
+    "targeted_tests_passed": 35,
+    "typescript_passed": true,
+    "connections": 4,
+    "cold_parallel_select1_ms": 2286.432,
+    "warm_parallel_select1_ms": 290.916,
+    "not_broker_latency": true
+  },
+  "next": "Trading disabled. Preserve sessions and data. Profile remaining latency offline; fresh explicit authorization required before new broker acceptance. Repaired automatic Stop not yet broker-window verified.",
+  "second_entry": {
+    "source_position": "2805896431",
+    "source_deal": "2396533099",
+    "follower_deal": "634258579",
+    "broker_retcode": 10009,
+    "master_fill_utc_ms": 1796243745804,
+    "follower_fill_utc_ms": 1796243763384,
+    "broker_fill_latency_ms": 17580,
+    "broker_confirmation_observed_at_ms": 1796243763650,
+    "complete_confirmation_latency_ms": 17846,
+    "clock_offsets_seconds": {
+      "source": 7200,
+      "follower": 7200
+    },
+    "follower_position": "1095050475",
+    "volume": 0.01,
+    "maximum_15s_target_passed": false,
+    "evidence_file": "/var/lib/ea-cloud/validation/fast-demo-second-observation-20261202.json"
+  },
+  "controlled_recovery": {
+    "broker_position_preserved": true,
+    "follower_positions_after": 1,
+    "recovery_to_listener_ms": 12733,
+    "sdk_pid_unchanged": true,
+    "sdk_grant_unchanged": true,
+    "permit_unchanged": true,
+    "new_grants_issued": 0,
+    "permit_extended": false,
+    "evidence_file": "/var/lib/ea-cloud/validation/fast-demo-copier-recovery-20261202.json"
+  },
+  "database_capacity_repair": {
+    "root_cause": "PostgreSQL 53300 during new controller connections after four-connection warm pool deployment",
+    "warm_connections_reduced_to": 2,
+    "release": "/opt/ea-cloud/releases/copier-budget-20261202",
+    "copier_drained_restart": true,
+    "fresh_application_running_verified": true,
+    "requires_shared_database_connection_budget_followup": true,
+    "hard_copier_maximum": 3,
+    "hard_controller_maximum": 1,
+    "aiven_max_connections": 20,
+    "superuser_reserved_connections": 3,
+    "production_readonly_budget_verification": {
+      "at": "2026-12-02T20:47:30.665Z",
+      "read_only": true,
+      "financial_requests": 0,
+      "concurrent_requests": 12,
+      "pool_max": 3,
+      "peak_connections": 3,
+      "bridge_commands": [
+        {
+          "ok": true,
+          "rows": 0
+        },
+        {
+          "ok": true,
+          "rows": 0
+        }
+      ],
+      "all_reads_passed": true
+    },
+    "github_pr": 177,
+    "merged_commit": "d48f58ed50f3d58ab4e78fa97c2988d4c155031b",
+    "root_controller_commit": "8f1e7b4"
+  },
+  "execution_authorization_retired": true,
+  "original_emergency_stops_restored": true,
+  "render_management_only": true,
+  "production_ready": false,
+  "second_closure": {
+    "broker_fill_latency_ms": 13256,
+    "complete_confirmation_latency_ms": 13482,
+    "maximum_15s_target_passed": true,
+    "source_position": "2805896431",
+    "follower_position": "1095050475",
+    "follower_exit_deal": "634262226",
+    "retcode": 10009,
+    "evidence_file": "/var/lib/ea-cloud/validation/fast-demo-second-closure-proof-20261202.json"
+  },
+  "final_stop": {
+    "app_requested_stop_utc": "2026-12-02T20:44:23.607831Z",
+    "sdk_stopped_utc": "2026-12-02T20:44:48Z",
+    "persistent_stopped_updated_utc": "2026-12-02T20:45:09.370966Z",
+    "automatic_stop_acceptance_passed": false,
+    "operator_sdk_shutdown_required": true,
+    "failure": "PostgreSQL 53300 blocked root watch/poll; unrestricted pool grew again despite lower minimum",
+    "repair": "Copier hard maximum3, controller hard maximum1; queued Stop before readiness watch; SDK shutdown before bookkeeping",
+    "repaired_live_stop_retest_required": true
+  },
+  "final_broker_state": {
+    "source_positions": 0,
+    "source_orders": 0,
+    "follower_positions": 0,
+    "follower_orders": 0,
+    "both_verified_demo": true,
+    "both_algorithmic_trading_enabled": false,
+    "journal_holds": 0,
+    "pending_intents": 0,
+    "pending_allocations": 0,
+    "evidence_file": "/var/lib/ea-cloud/validation/fast-demo-final-flat-preflight-20261202.json"
+  },
+  "regression_verification": {
+    "database_and_warmup_tests": 10,
+    "controller_tests": 28,
+    "typescript_passed": true,
+    "actual_database_concurrency_requests": 12,
+    "actual_peak_test_connections": 3,
+    "actual_controller_watch_poll_success": true
+  },
+  "remaining": [
+    "Entry broker confirmation15.564s and17.846s miss15s target; no claim of latency acceptance.",
+    "Repaired automatic Stop needs a new explicitly authorized bounded demo window; current window retired and both permitted entries consumed.",
+    "Ideal1-5s not achieved; continue profiling before more owner trades.",
+    "Partial-close broker test deferred at0.01lot minimum; SELL and multiple followers not tested in this window.",
+    "VPS swap full and disk1.7GiB free; RAM available~1.19GiB after stopping execution."
+  ],
+  "render_deployment": {
+    "id": "dep-dc888fqvcj2c73bl3esg",
+    "status": "live",
+    "commit": "d48f58ed50f3d58ab4e78fa97c2988d4c155031b",
+    "management_only": true
+  },
+  "latest_optimization_checkpoint": "COPY_OPTIMIZATION_CHECKPOINT_20261202.json"
+}

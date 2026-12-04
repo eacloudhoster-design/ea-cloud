@@ -1,3 +1,4 @@
+import {licensedMentorBot,formatTradeComment} from './trade-comment';
 import { MT5_VPS_BASE, mt5Headers } from "./mt5-endpoint";
 import type { Logger } from "pino";
 
@@ -21,6 +22,7 @@ export interface VpsResult {
 }
 
 interface ExecuteParams {
+  clientId: number;
   login: string | number;
   password: string;
   server: string;
@@ -33,6 +35,7 @@ interface ExecuteParams {
 }
 
 interface CloseParams {
+  clientId: number;
   login: string | number;
   password: string;
   server: string;
@@ -41,6 +44,7 @@ interface CloseParams {
 }
 
 interface ModifyParams {
+  clientId: number;
   login: string | number;
   password: string;
   server: string;
@@ -98,7 +102,8 @@ async function callOnce(path: string, body: Record<string, unknown>, log: Logger
   return { ...result, attempts: 1 };
 }
 
-export function executeTradeOnVps(p: ExecuteParams, log: Logger): Promise<VpsResult> {
+export async function executeTradeOnVps(p: ExecuteParams, log: Logger): Promise<VpsResult> {
+  const mentor = await licensedMentorBot(p.clientId);
   return callOnce("/execute-trade", {
     login: Number(p.login),
     password: p.password,
@@ -108,26 +113,30 @@ export function executeTradeOnVps(p: ExecuteParams, log: Logger): Promise<VpsRes
     volume: p.volume,
     sl: p.sl ?? undefined,
     tp: p.tp ?? undefined,
-    comment: p.comment,
+    comment: formatTradeComment(mentor.botName),
   }, log);
 }
 
-export function closeTradeOnVps(p: CloseParams, log: Logger): Promise<VpsResult> {
+export async function closeTradeOnVps(p: CloseParams, log: Logger): Promise<VpsResult> {
+  const mentor = await licensedMentorBot(p.clientId);
   return callOnce("/close-trade", {
     login: Number(p.login),
     password: p.password,
     server: p.server,
     ticket: Number(p.ticket),
+    comment: formatTradeComment(mentor.botName),
     volume: p.volume ?? undefined,
   }, log);
 }
 
-export function modifyTradeOnVps(p: ModifyParams, log: Logger): Promise<VpsResult> {
+export async function modifyTradeOnVps(p: ModifyParams, log: Logger): Promise<VpsResult> {
+  const mentor = await licensedMentorBot(p.clientId);
   return callOnce("/modify-trade", {
     login: Number(p.login),
     password: p.password,
     server: p.server,
     ticket: Number(p.ticket),
+    comment: formatTradeComment(mentor.botName),
     sl: p.sl ?? undefined,
     tp: p.tp ?? undefined,
   }, log);

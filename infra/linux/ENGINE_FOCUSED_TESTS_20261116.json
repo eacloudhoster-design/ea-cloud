@@ -1,0 +1,16 @@
+{
+  "observed_at": 1794864720.9586732,
+  "tests_run": 66,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "official_sdk_calls": 0,
+  "real_orders": 0,
+  "modules": [
+    "test_engine_production.py",
+    "test_engine_supervisor.py",
+    "test_lot_sizing.py",
+    "test_real_mt5_adapter.py",
+    "test_account_dispatch.py"
+  ]
+}

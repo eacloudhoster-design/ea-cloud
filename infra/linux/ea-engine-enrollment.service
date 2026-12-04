@@ -1,0 +1,16 @@
+[Unit]
+Description=EA Cloud original-owner inventory to private engine enrollment
+After=network-online.target ea-readonly-account-relay.service ea-engine-gateway.service
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/opt/ea-cloud/infra/linux/.venv/bin/python /opt/ea-engine/infra/provisioning/engine-enrollment.py --consume-owned-inventory
+TimeoutStartSec=120
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/etc/ea-cloud/engine-accounts /etc/ea-cloud/engine-router /var/lib/ea-cloud/engine-enrollment /etc/systemd/system /run/ea-engine-routing /run/ea-engine-assignments
+MemoryMax=256M
+TasksMax=96

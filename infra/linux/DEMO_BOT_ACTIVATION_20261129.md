@@ -116,3 +116,7 @@ journalctl -u ea-provisioning-intent-consumer.service -n 30 --no-pager
 ```
 
 For rollback, disable only this new consumer timer with `systemctl disable --now ea-provisioning-intent-consumer.timer` and set `MT5_SELF_SERVICE_PROVISIONING=0` before removing its deployed code. Preserve requests, audit, account resources and encryption keys. Do not restart a request in `review_required` without resolving its retained provisioning outcome.
+
+The existing private provisioner requires both global stops to be asserted during new terminal creation. The private consumer preserves this rule and leaves new requests queued while an execution window has retired either stop. It does not weaken the provisioner gate to create terminals during copying. Existing authorized workers can run concurrently; new enrollment resumes in the next closed-stop maintenance window.
+
+After an execution handover, Stop now restarts only that bound terminal with its existing reviewed read-only startup configuration before restoring its read-only API and standby. This resets session-enabled AutoTrading; the relay continues to reject terminals that still advertise algorithmic trading enabled. An already idle read-only Stop does not restart its terminal. Broker exposure and execution journals are retained. Actual post-execution permission reset still requires the approved demo session acceptance; this change does not enable terminal permissions.

@@ -3,6 +3,7 @@ The journal and MT5 lock prevent HTTP retry duplication. A crash in the broker
 submission window fails closed rather than guessing whether an order filled.
 """
 import hashlib
+import base64
 import hmac
 import json
 import math
@@ -13,6 +14,11 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+
+def order_comment(operation):
+    # Preserve all 112 nonce bits in 22 ASCII bytes; SDK rejects 31-byte comments.
+    return 'EC:'+base64.urlsafe_b64encode(bytes.fromhex(operation)).decode().rstrip('=')
+from trade_comment import trade_comment
 from dataclasses import dataclass
 
 @dataclass(frozen=True)
@@ -25,10 +31,13 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, SecretStr
 
 class ObserverSync(BaseModel):
+    mentorBotName: Optional[str] = Field(default=None, min_length=1, max_length=512)
     login: int = Field(gt=0)
     password: SecretStr
     server: str = Field(min_length=1, max_length=100)
     sourceKey: str = Field(pattern=r"^[a-f0-9]{64}$")
+    routingKey: Optional[str] = Field(default=None,pattern=r"^[a-f0-9]{64}$")
+    predecessorKey: Optional[str] = Field(default=None,pattern=r"^[a-f0-9]{64}$")
     revision: int = Field(gt=0)
     symbol: str = Field(min_length=1, max_length=64)
     target: float
@@ -49,6 +58,8 @@ class SyncJournal:
         db.execute("CREATE TABLE IF NOT EXISTS allocations(scope TEXT PRIMARY KEY, account TEXT NOT NULL, source TEXT NOT NULL, magic INTEGER NOT NULL, symbol TEXT NOT NULL, revision INTEGER NOT NULL, phase TEXT NOT NULL, response TEXT, UNIQUE(account,magic))")
         db.execute("CREATE TABLE IF NOT EXISTS daily_risk(account TEXT NOT NULL, day TEXT NOT NULL, equity REAL NOT NULL, PRIMARY KEY(account,day))")
         columns={row[1] for row in db.execute("PRAGMA table_info(allocations)")}
+        if 'routing_key' not in columns:
+            db.execute('ALTER TABLE allocations ADD COLUMN routing_key TEXT');db.commit()
         if 'confirmed_volume' not in columns:
             db.execute('ALTER TABLE allocations ADD COLUMN confirmed_volume REAL');db.commit()
         db.execute("CREATE TABLE IF NOT EXISTS order_mappings(id INTEGER PRIMARY KEY AUTOINCREMENT,scope TEXT NOT NULL,revision INTEGER NOT NULL,phase TEXT NOT NULL,request TEXT NOT NULL,receipt TEXT)");db.commit()
@@ -64,7 +75,9 @@ class SyncJournal:
 def reply(ok, message, **extra):
     return {"success": ok, "message": message, "retriable": False, **extra}
 
-def synchronize(mt5, payload, journal, connect, send):
+def synchronize(mt5, payload, journal, connect, send, *, demo_daily_drawdown_waiver=False):
+    try: broker_comment = trade_comment(payload.mentorBotName)
+    except ValueError as error: return reply(False,str(error),submission_started=False)
     if not all(math.isfinite(x) for x in [payload.target,payload.sl,payload.tp,payload.maxVolume]):
         return reply(False,"Invalid numeric position target")
     if abs(payload.target)>payload.maxVolume+1e-9:
@@ -72,10 +85,25 @@ def synchronize(mt5, payload, journal, connect, send):
     account=json.dumps([payload.login,payload.server],separators=(',',':'))
     scope=hashlib.sha256((account+payload.sourceKey).encode()).hexdigest()
     magic=(int(hashlib.sha256(payload.sourceKey.encode()).hexdigest()[:8],16)&0x3fffffff)|0x40000000
-    request_hash=hashlib.sha256(json.dumps(payload.model_dump(mode='json',exclude={'password'}),sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
+    metadata=payload.model_dump(mode='json',exclude={'password'})
+    for name in ('routingKey','predecessorKey'):
+        if metadata.get(name) is None:metadata.pop(name,None)
+    request_hash=hashlib.sha256(json.dumps(metadata,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
     db=journal.open()
     try:
         row=db.execute("SELECT * FROM allocations WHERE scope=?",[scope]).fetchone()
+        predecessor=None;predecessor_expected=None
+        if row and row['routing_key']!=payload.routingKey:return reply(False,'Routing authority changed for retained allocation')
+        if payload.predecessorKey and row is None:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='pending_allocations'").fetchone():return reply(False,'Pending predecessor unavailable')
+            predecessor=db.execute('SELECT * FROM pending_allocations WHERE account=? AND source=?',[account,payload.predecessorKey]).fetchone()
+            if not predecessor or predecessor['symbol']!=payload.symbol or predecessor['routing_key']!=payload.routingKey or predecessor['phase'] not in ('triggered','cancelled'):return reply(False,'Pending predecessor requires confirmed cancellation/fill')
+            magic=predecessor['magic']
+            if predecessor['phase']=='triggered':
+                intents=db.execute('SELECT request FROM pending_intents WHERE scope=? ORDER BY created_at DESC',[predecessor['scope']]).fetchall()
+                opening=next((json.loads(x[0]) for x in intents if json.loads(x[0]).get('action')==5),None)
+                if opening is None:return reply(False,'Pending opening receipt unavailable')
+                predecessor_expected=opening['volume']*(1 if opening['type'] in (2,4,6) else -1)
         if row and payload.symbol!=row['symbol']:
             return reply(False,"Broker symbol changed for an existing allocation; manual reconciliation required")
         if row and payload.revision<row['revision']:
@@ -91,7 +119,10 @@ def synchronize(mt5, payload, journal, connect, send):
         if row is None:
             collision=db.execute("SELECT scope FROM allocations WHERE account=? AND magic=?",[account,magic]).fetchone()
             if collision:return reply(False,"Source magic allocation collision; no order submitted")
-            db.execute("INSERT INTO allocations(scope,account,source,magic,symbol,revision,phase,response,request_hash) VALUES(?,?,?,?,?,?,'planned',NULL,?)",[scope,account,payload.sourceKey,magic,payload.symbol,payload.revision,request_hash]);db.commit()
+            db.execute("INSERT INTO allocations(scope,account,source,magic,symbol,revision,phase,response,request_hash) VALUES(?,?,?,?,?,?,'planned',NULL,?)",[scope,account,payload.sourceKey,magic,payload.symbol,payload.revision,request_hash])
+            db.execute('UPDATE allocations SET routing_key=? WHERE scope=?',[payload.routingKey,scope])
+            if predecessor_expected is not None:db.execute('UPDATE allocations SET confirmed_volume=? WHERE scope=?',[predecessor_expected,scope])
+            db.commit()
         else:
             db.execute("UPDATE allocations SET revision=?,phase='planned',request_hash=? WHERE scope=?",[payload.revision,request_hash,scope]);db.commit()
         def finish(result):
@@ -107,6 +138,12 @@ def synchronize(mt5, payload, journal, connect, send):
             # Keep revision/hash for stale/conflicting replay rejection.
             db.execute("UPDATE allocations SET phase='waiting_connection' WHERE scope=?",[scope]);db.commit()
             return reply(False,"Client MT5 connection unavailable before submission",retriable=True,submission_started=False)
+        if hasattr(mt5,'orders_get'):
+            pending=mt5.orders_get(symbol=payload.symbol)
+            if pending is None:return finish(reply(False,'Pending exposure unavailable before position synchronization'))
+            if any(int(o.magic)==magic for o in pending):
+                db.execute("UPDATE allocations SET phase='waiting_pending' WHERE scope=?",[scope]);db.commit()
+                return reply(False,'Source pending order is still active; no duplicate position opened',retriable=True,submission_started=False)
         info=mt5.symbol_info(payload.symbol)
         if info is None or not mt5.symbol_select(payload.symbol,True):return finish(reply(False,"Broker symbol unavailable"))
         account_info=mt5.account_info()
@@ -142,7 +179,7 @@ def synchronize(mt5, payload, journal, connect, send):
             # A client SL/TP or manual reduction must not be silently reopened by
             # a later unchanged source snapshot. Reductions/closure remain allowed.
             previous=json.loads(row['response']) if row and row['response'] else None
-            expected=row['confirmed_volume'] if row and row['confirmed_volume'] is not None else ((previous or {}).get('data',{}).get('volume',0) if (previous or {}).get('success') else 0)
+            expected=predecessor_expected if predecessor_expected is not None else row['confirmed_volume'] if row and row['confirmed_volume'] is not None else ((previous or {}).get('data',{}).get('volume',0) if (previous or {}).get('success') else 0)
             if attempt==0 and abs(actual)+tolerance<abs(expected) and abs(target)>abs(actual)+tolerance:
                 db.execute("UPDATE allocations SET phase='external_reduction' WHERE scope=?",[scope]);db.commit()
                 return reply(False,"Client exposure was reduced outside the observer; manual reconciliation required before increasing it")
@@ -161,16 +198,18 @@ def synchronize(mt5, payload, journal, connect, send):
             elif abs(actual-target)>tolerance:
                 all_positions=mt5.positions_get()
                 if all_positions is None:return finish(reply(False,"Account positions unavailable for risk checks"))
-                if len(all_positions)>=payload.maxOpenTrades:return finish(reply(False,"Client maximum open trades reached"))
+                pending_orders=mt5.orders_get() if hasattr(mt5,'orders_get') else ()
+                if pending_orders is None:return finish(reply(False,'Pending account exposure unavailable'))
+                if len(all_positions)+len(pending_orders)>=payload.maxOpenTrades:return finish(reply(False,"Client maximum open trades reached"))
                 current=mt5.account_info()
                 current_equity=float(getattr(current,'equity',float('nan')))
-                if not math.isfinite(current_equity) or 100*(baseline-current_equity)/baseline>=payload.maxDailyDrawdown:return finish(reply(False,"Client daily equity drawdown limit reached"))
+                if not math.isfinite(current_equity) or current_equity<=0 or (not demo_daily_drawdown_waiver and 100*(baseline-current_equity)/baseline>=payload.maxDailyDrawdown):return finish(reply(False,"Client daily equity drawdown limit reached"))
                 tick=mt5.symbol_info_tick(payload.symbol)
                 if tick is None:return finish(reply(False,"No current broker quote"))
                 amount=min(abs(target-actual),maximum)
                 amount=math.floor((amount+1e-10)/step)*step
                 if amount<minimum:return finish(reply(False,"Adjustment is below broker minimum"))
-                exposure=sum(float(getattr(p,'volume',float('nan'))) for p in all_positions)
+                exposure=sum(float(getattr(p,'volume',float('nan'))) for p in all_positions)+sum(float(getattr(o,'volume_current',float('nan'))) for o in pending_orders)
                 exposure_cap=payload.maxExposureLots if payload.maxExposureLots is not None else payload.maxVolume
                 if not math.isfinite(exposure_cap) or not math.isfinite(exposure) or exposure<0 or exposure+amount>exposure_cap+1e-9:return finish(reply(False,"Client gross lot exposure limit reached"))
                 action=mt5.ORDER_TYPE_BUY if target>actual else mt5.ORDER_TYPE_SELL
@@ -180,7 +219,7 @@ def synchronize(mt5, payload, journal, connect, send):
                 if modify is None:return finish(reply(True,"Exposure reconciled",data={"allocation":scope,"sourceKey":payload.sourceKey,"symbol":payload.symbol,"magic":magic,"ticket":str(owned[0].ticket) if owned else None,"tickets":[str(p.ticket) for p in owned],"volume":actual,"target":target,"retcode":getattr(mt5,'TRADE_RETCODE_DONE',10009)}))
                 request={"action":mt5.TRADE_ACTION_SLTP,"position":int(modify.ticket),"symbol":payload.symbol,"sl":payload.sl,"tp":payload.tp}
             operation=secrets.token_hex(14)
-            request.update({"magic":magic,"deviation":20,"comment":"EC:"+operation,"type_time":mt5.ORDER_TIME_GTC})
+            request.update({"magic":magic,"deviation":20,"comment":broker_comment,"type_time":mt5.ORDER_TIME_GTC})
             # Commit BEFORE sending. If the process dies in this window, never
             # guess/retry the order after restart: require history reconciliation.
             pre=[dict(ticket=int(p.ticket),identifier=int(getattr(p,'identifier',p.ticket)),magic=int(p.magic),type=int(p.type),volume=float(p.volume),sl=float(p.sl),tp=float(p.tp),symbol=getattr(p,'symbol',payload.symbol)) for p in owned]
@@ -192,9 +231,16 @@ def synchronize(mt5, payload, journal, connect, send):
                 db.execute("UPDATE order_mappings SET phase='uncertain' WHERE id=?",[mapping]);db.commit()
                 return reply(False,"Broker returned no execution result; manual reconciliation required",uncertain=True)
             receipt={field:getattr(result,field) for field in ('retcode','order','deal','volume','price') if isinstance(getattr(result,field,None),(int,float))}
+            receipt['broker_receipt_observed_at_ms']=time.time_ns()//1000000
+            if demo_daily_drawdown_waiver:receipt['demo_daily_drawdown_waiver']=True
+            for stage in ('sdk_initialize_elapsed_ms','sdk_order_check_elapsed_ms','sdk_order_send_elapsed_ms','sdk_receipt_validation_elapsed_ms','sdk_identity_elapsed_ms','sdk_authority_elapsed_ms'):
+                elapsed=getattr(result,stage,None)
+                if type(elapsed) in (int,float) and math.isfinite(elapsed) and elapsed>=0:receipt[stage]=elapsed
             db.execute("UPDATE order_mappings SET phase='acknowledged',receipt=? WHERE id=?",[json.dumps(receipt),mapping]);db.commit()
             if result.retcode not in [getattr(mt5,'TRADE_RETCODE_DONE',10009),getattr(mt5,'TRADE_RETCODE_DONE_PARTIAL',10010)]:
                 return finish(reply(False,"Broker rejected position synchronization",data={"retcode":int(result.retcode)}))
+            if getattr(result,'reconciliation_required',False):
+                return reply(False,"Broker execution requires history reconciliation; no follow-up submitted",uncertain=True,data={k:str(v) if k in ('order','deal') else v for k,v in receipt.items()})
             db.execute("UPDATE allocations SET phase='planned' WHERE scope=?",[scope]);db.commit()
         return finish(reply(False,"Reconciliation action limit reached; inspect partial fills"))
     finally:db.close()

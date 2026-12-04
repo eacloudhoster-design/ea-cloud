@@ -1,7 +1,7 @@
 import {traceExecution,executionStage,executionTrace} from './execution-trace';
 import {copyTiming,followerConcurrency} from './copy-timing';
 import {receivingAccount} from './receiving-account';
-import {effectiveCopySettings,policyVolume} from "./copy-policy";
+import {effectiveCopySettings,policyVolume,automaticClientPolicy} from "./copy-policy";
 import {executeObserver} from "./observer-execution";
 import {syncObserverPosition,sizeObserverPosition,receivingSessions} from "./observer-vps";
 import { recordExecutionActivity } from "./trading-activity";
@@ -35,15 +35,6 @@ const num = (v: unknown): number | null => {
 // Map a mentor's orderType to a market BUY/SELL the VPS understands.
 function resolveAction(orderType: string): "BUY" | "SELL" {
   return orderType.toUpperCase().startsWith("SELL") ? "SELL" : "BUY";
-}
-
-// MT5 trade comment: always reflects the mentor's CURRENT EA name (robotName),
-// resolved live at execution time so new trades pick up name changes immediately.
-// Format: "<ea_name> | EA CLOUD". Falls back to "EA Cloud sig#<signalId>" when the
-// mentor has not set an EA name.
-function buildTradeComment(eaName: string, signalId: number): string {
-  const name = eaName.trim();
-  return name ? `${name} | EA CLOUD` : `EA Cloud sig#${signalId}`;
 }
 
 // Resolve copy volume from the signal, honouring the client's lot-sizing config.
@@ -230,7 +221,7 @@ async function settleExecution(
 async function executeForClient(signal: TradeSignal, client: AppAccess, eaName: string, canonicalPair: string | null, log: Logger, observerDispatch: typeof syncObserverPosition, receiving?:any): Promise<ClientOutcome> {
   const accountKey=receiving?JSON.stringify([receiving.login,receiving.server]):undefined;
   const skip=(reason:string)=>recordSkip(signal,client,reason,log,accountKey);
-  const [configuration]=await executionStage('client_settings_risk_and_symbol',()=>db.select({settings:clientSettingsTable,policy:mentorCopyPoliciesTable,symbol:clientSymbolConfigsTable,prior:sql<{status:string;retryable:number}|null>`(SELECT json_build_object('status',status,'retryable',retryable) FROM ${tradeExecutionsTable} WHERE signal_id=${signal.id} AND client_id=${client.id} AND ${accountKey?sql`(vps_response::jsonb->>'accountKey')=${accountKey}`:sql`(vps_response IS NULL OR vps_response::jsonb->>'accountKey' IS NULL)`} ORDER BY created_at DESC,id DESC LIMIT 1)`})
+  const [configuration]=await executionStage('client_settings_risk_and_symbol',()=>db.select({settings:clientSettingsTable,activeSince:process.env.EA_AUTOMATIC_LICENSE_ROUTING==='1'?sql<string|null>`(SELECT coalesce(c.consent_started_at,c.created_at) FROM ea_bot_runtime r JOIN ea_bot_commands c ON c.id=r.command_id WHERE r.owner_id=${client.id} AND r.state='active' AND r.desired=true)`:sql<null>`NULL`,policy:mentorCopyPoliciesTable,symbol:clientSymbolConfigsTable,prior:sql<{status:string;retryable:number}|null>`(SELECT json_build_object('status',status,'retryable',retryable) FROM ${tradeExecutionsTable} WHERE signal_id=${signal.id} AND client_id=${client.id} AND ${accountKey?sql`(vps_response::jsonb->>'accountKey')=${accountKey}`:sql`(vps_response IS NULL OR vps_response::jsonb->>'accountKey' IS NULL)`} ORDER BY created_at DESC,id DESC LIMIT 1)`})
     .from(appAccessTable)
     .leftJoin(clientSettingsTable,eq(clientSettingsTable.clientId,appAccessTable.id))
     .leftJoin(mentorCopyPoliciesTable,and(eq(mentorCopyPoliciesTable.clientId,client.id),eq(mentorCopyPoliciesTable.mentorId,signal.mentorId)))
@@ -243,8 +234,9 @@ async function executeForClient(signal: TradeSignal, client: AppAccess, eaName: 
     if(signal.observerEventId&&prior==='failed_terminal')return prior;
     return prior==='skipped'||prior==='success'?prior:'already_done';
   }
-  const storedSettings=configuration?.settings,policy=configuration?.policy;
+  const storedSettings=configuration?.settings,policy=configuration?.policy ?? (process.env.EA_AUTOMATIC_LICENSE_ROUTING==='1'?automaticClientPolicy(configuration?.settings):null);
   const settings=storedSettings?effectiveCopySettings(storedSettings,policy):null;
+  if(settings)settings.executionStartedAt=configuration?.activeSince;
   if(settings&&receiving){const selected=settings.mt5Login===receiving.login&&settings.mt5Server===receiving.server;Object.assign(settings,{mt5Login:receiving.login,mt5Server:receiving.server,mt5Broker:receiving.broker,encryptedMt5Password:receiving.encrypted_password,mt5Connected:true,accountScopedAllocation:!selected});}
   if(!settings)return skip("Explicit mentor allocation policy and valid client limits required");
 

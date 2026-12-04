@@ -2,7 +2,9 @@
 [Unit]
 Description=EA Cloud root emergency-stop metadata publisher
 [Service]
-Type=simple
+Type=notify
+NotifyAccess=main
+TimeoutStartSec=15
 User=root
 RuntimeDirectory=ea-cloud-execution-gate
 RuntimeDirectoryMode=0755

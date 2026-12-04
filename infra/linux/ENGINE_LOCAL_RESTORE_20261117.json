@@ -1,0 +1,19 @@
+{
+  "observed_at": "2026-11-16T22:21:34.881Z",
+  "backup_directory": "/var/backups/ea-cloud/engine-continuation-backup-2026-11-16T22-19-14-082Z",
+  "archive_sha256": "5c303ca97c011913deb11caca2e9f3bb7fd474e94da03215044a7ff8347875be",
+  "archive_sha256_matches": true,
+  "source_records_modified": 0,
+  "migration_applied": false,
+  "off_vps_copy_verified": false,
+  "provider_pitr_verified": false,
+  "archive_toc_readable": true,
+  "restore_exit_code": 0,
+  "restore_target_unix_socket_only": true,
+  "table_inventory_matches": true,
+  "tables_verified": 36,
+  "records_verified": 577,
+  "table_content_mismatches": 0,
+  "restored_encrypted_api_keys_verified": 24,
+  "restore_verified": true
+}

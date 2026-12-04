@@ -74,6 +74,7 @@ export async function enableObserver(
   robot: any,
   legacyConsent: boolean,
   manualDemoConsent = false,
+  production = false,
 ) {
   if (
     !["existing-observer", "integrated-ea"].includes(robot.mode) ||
@@ -94,7 +95,7 @@ export async function enableObserver(
   if (robot.sourceMagic === "0") {
     if (!manualDemoConsent || robot.mode !== "existing-observer" || !robot.sourceAccount || !robot.sourceServer)
       return "Manual source copying requires explicit demo consent and a verified account observer.";
-    const proof = await tx.execute(sql`SELECT id FROM mt5_account_inventory WHERE owner_kind='mentor' AND owner_id=${robot.mentorId} AND account_role='mentor' AND login=${robot.sourceAccount} AND server=${robot.sourceServer} AND account_mode='demo' AND state='linked' AND verified_at>now()-interval '24 hours' LIMIT 1`);
+    const proof = await tx.execute(sql`SELECT id FROM mt5_account_inventory WHERE owner_kind='mentor' AND owner_id=${robot.mentorId} AND account_role='mentor' AND login=${robot.sourceAccount} AND server=${robot.sourceServer} AND (account_mode='demo' OR (${production} AND account_mode='live')) AND state='linked' AND verified_at>now()-interval '24 hours' LIMIT 1`);
     if (!proof.rows.length) return "Manual source copying requires this owner's verified demo master account.";
   }
   if (
@@ -116,7 +117,7 @@ export async function enableObserver(
       new Date(robot.lastEventAt) > new Date(robot.lastHeartbeatAt))
   )
     return "Waiting for a recent authenticated MT5 heartbeat and healthy history reconciliation.";
-  if (robot.inventoryCount !== 0 || robot.queueDepth !== 0)
+  if ((!production && robot.inventoryCount !== 0) || robot.queueDepth !== 0)
     return "Start flat: close eligible source positions and drain the observer outbox before enabling copying. Existing trades are never copied retroactively.";
   const pending = await tx
     .select({ id: tradeSignalsTable.id })

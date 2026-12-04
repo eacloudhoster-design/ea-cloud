@@ -1,0 +1,14 @@
+[Unit]
+Description=Restore retired EA Cloud demo stops after reboot
+After=local-fs.target
+Before=ea-execution-gates.service ea-engine-gateway.service ea-bot-session-controller.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/ea-cloud/releases/REPLACE_RELEASE/infra/linux/demo-stop-restoration.py --restore-on-boot
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=1
+PrivateTmp=yes
+[Install]
+WantedBy=multi-user.target

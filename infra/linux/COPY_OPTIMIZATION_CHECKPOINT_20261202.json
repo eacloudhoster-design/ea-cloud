@@ -1,0 +1,243 @@
+{
+  "observed_at": "2026-12-02T21:44:17.696874+00:00",
+  "state": "optimization_and_broker_acceptance_recorded_trading_disabled",
+  "prior_broker_checkpoint": "FAST_DEMO_ACCEPTANCE_CHECKPOINT_20261202.json",
+  "application_url": "https://eacloudhoster.online",
+  "github_pr": 178,
+  "merge_commit": "673741d5cb3caa0b0023b14b33b55dee848a36e4",
+  "render_deploy": {
+    "id": "dep-dc88uarrjlhs73egfd80",
+    "status": "live",
+    "management_only": true
+  },
+  "execution_enabled": false,
+  "active_execution_approval": false,
+  "copier_permit_active": false,
+  "emergency_stops_restored": true,
+  "source_sharing_enabled": false,
+  "follower_sdk_active": false,
+  "bot_running": false,
+  "licences_and_ownership_unchanged": true,
+  "connection_budget": {
+    "database_max_connections": 20,
+    "superuser_reserved_connections": 3,
+    "services": [
+      {
+        "name": "hosted-api",
+        "connections_per_instance": 4,
+        "normal_instances": 1,
+        "rolling_instances": 2
+      },
+      {
+        "name": "vps-management",
+        "connections_per_instance": 1,
+        "normal_instances": 1,
+        "rolling_instances": 1
+      },
+      {
+        "name": "start-watch-controller",
+        "connections_per_instance": 1,
+        "normal_instances": 1,
+        "rolling_instances": 1
+      },
+      {
+        "name": "independent-stop-controller",
+        "connections_per_instance": 1,
+        "normal_instances": 1,
+        "rolling_instances": 1
+      },
+      {
+        "name": "copier-including-LISTEN",
+        "connections_per_instance": 3,
+        "normal_instances": 1,
+        "rolling_instances": 1
+      },
+      {
+        "name": "database-scheduler",
+        "connections_per_instance": 1,
+        "normal_instances": 1,
+        "rolling_instances": 1
+      }
+    ],
+    "normal_upper_bound": 11,
+    "rolling_upper_bound": 15,
+    "ordinary_connection_slots": 17,
+    "rolling_spare_slots": 2,
+    "account_limit": null,
+    "change_rule": "Recalculate before increasing service replicas or pools. SDK workers and terminals use no PostgreSQL connections. Normal work queues within service pools."
+  },
+  "read_critical_path": {
+    "at": "2026-12-02T21:31:29.971Z",
+    "simulation": true,
+    "broker_orders": 0,
+    "injected_database_rtt_ms": 291,
+    "saved_ms": 1452,
+    "excludes": [
+      "Cloudflare/Render ingress",
+      "gateway/capability HTTP",
+      "Windows SDK",
+      "broker order execution"
+    ],
+    "actual_broker_target_verified": false
+  },
+  "baseline_read_path_ms": 4419,
+  "optimized_read_path_ms": 2967,
+  "query_count_before": 19,
+  "query_count_after": 16,
+  "multi_client_simulation": {
+    "at": "2026-12-02T21:23:31.441Z",
+    "simulation": true,
+    "broker_orders": 0,
+    "clients": 64,
+    "owned_sessions": 128,
+    "mentors": 2,
+    "dispatched_accounts": 123,
+    "peak_parallel_dispatch": 4,
+    "elapsed_ms": 4916,
+    "mentor_isolation": true,
+    "revoked_licence_rejected": true,
+    "explicit_other_owner_rejected": true,
+    "missing_cached_mentor_resolved_via_existing_licence": true,
+    "stop_excludes_dispatch": true,
+    "replay_no_duplicates": true,
+    "production_latency_verified": false
+  },
+  "stop_control_plane_check": {
+    "at": "2026-12-02T21:37:37.735875+00:00",
+    "command_id": "e5a85257-c20c-4a09-a9fe-bfdc7a3c1615",
+    "authenticated_existing_owner": true,
+    "SDK_was_inactive": true,
+    "financial_requests": 0,
+    "request_to_ack_ms": 4553,
+    "request_to_stopped_observed_ms": 8489,
+    "status": {
+      "copyingEnabled": false,
+      "copyingRequested": false,
+      "botRunning": false,
+      "activation": {
+        "reason": "DEPLOYMENT_EXECUTION_DISABLED",
+        "error": "Trading is disabled in this deployment. Connecting an MT5 account does not authorize execution.",
+        "action": "Execution requires a separately approved deployment; do not remove safety controls."
+      },
+      "executionSession": {
+        "commandId": "e5a85257-c20c-4a09-a9fe-bfdc7a3c1615",
+        "desired": false,
+        "state": "stopped",
+        "errorCode": null,
+        "expiresAt": null,
+        "updatedAt": "2026-12-02T21:37:37.166754+00:00"
+      }
+    },
+    "concurrent_readonly_load": {
+      "at": "2026-12-02T21:37:33.543Z",
+      "read_only": true,
+      "financial_requests": 0,
+      "concurrent_requests": 12,
+      "pool_max": 3,
+      "peak_connections": 3,
+      "bridge_commands": [
+        {
+          "ok": true,
+          "rows": 0
+        },
+        {
+          "ok": true,
+          "rows": 0
+        }
+      ],
+      "all_reads_passed": true
+    },
+    "active_SDK_stop_verified": false
+  },
+  "shared_command_lock_check": {
+    "at": "2026-12-02T21:43:28.834806+00:00",
+    "command_id": "a6c54993-73b4-4ab1-a02c-ea3cd9b00f4f",
+    "transitions": [
+      {
+        "event": "bot_execution_transition",
+        "command_id": "a6c54993-73b4-4ab1-a02c-ea3cd9b00f4f",
+        "state": "stopped",
+        "error_code": null,
+        "accounts": 1
+      }
+    ],
+    "exactly_one_consumer_completed": true,
+    "financial_requests": 0,
+    "active_sdk_stop_proven": false
+  },
+  "runtime": {
+    "copier_release": "/opt/ea-cloud/releases/copier-profiled-20261202",
+    "sdk_release": "/opt/ea-cloud/releases/worker-session-reuse-20261202",
+    "gateway_release": "/opt/ea-cloud/releases/gateway-timing-20261202",
+    "management_release": "/opt/ea-cloud/releases/management-db-budget-20261202",
+    "controller_release": "/opt/ea-cloud/releases/controller-recovery-980da5b",
+    "start_watch_mode": "persistent, max1 DB connection",
+    "stop_mode": "independent persistent Stop-only, max1 DB connection",
+    "command_processing": "shared OS flock, stale claimed commands revalidated, crash releases lock"
+  },
+  "tests": {
+    "node_targeted": 19,
+    "five_http_workers": 1,
+    "multi_client_routing": 1,
+    "rtt_comparison": 1,
+    "root_controller": 32,
+    "sdk_adapter": 46,
+    "worker_http": 12,
+    "position_journal": 18,
+    "gateway_dispatch": 16,
+    "total_focused": 146,
+    "typescript": true,
+    "broker_execution_this_turn": false
+  },
+  "profiles": {
+    "database_clock": "/var/lib/ea-cloud/validation/pipeline-clock-profile-20261202.json",
+    "database_capacity": "/var/lib/ea-cloud/validation/fast-demo-database-capacity-20261202.json",
+    "journal_io": "/var/lib/ea-cloud/validation/optimized-journal-io-profile-20261202.json",
+    "readonly_sdk": "/var/lib/ea-cloud/validation/optimized-readonly-sdk-profile-20261202.json"
+  },
+  "resources": {
+    "ram_mib": 3915,
+    "available_ram_mib_latest": 1069,
+    "swap_mib": 2047,
+    "swap_nearly_full": true,
+    "disk_free_gib_latest": 1.6,
+    "legacy_simulation_service": "stopped and disabled after no production registry reference, no connections and no dependent service found",
+    "connected_terminals_preserved": true
+  },
+  "remaining_acceptance": [
+    "Fresh explicit owner authorization required; previous window retired.",
+    "Measure actual broker-confirmed opening twice; consistently <15s and ideal <5s remain unproven after optimization.",
+    "Stop an actually active SDK and verify copying stops and Stopped persists; current production check used inactive SDK.",
+    "Review new per-stage ingress/claim/routing/authorization/gateway/SDK/broker timings to identify remaining bottleneck.",
+    "64-client simulation is not evidence that this4GiB VPS can host128 MT5 terminals. Physical resource headroom remains constrained."
+  ],
+  "next_authorization": {
+    "master_masked": "***794",
+    "follower_masked": "***588",
+    "duration_seconds": 3600,
+    "symbol": "BTCUSD.m, exact broker mapping/fresh quote/minimum-step preflight",
+    "owner_placed_entries": 2,
+    "entry_direction": "BUY",
+    "fixed_lot": 0.01,
+    "max_lot": 0.01,
+    "max_exposure_lots": 0.02,
+    "max_open_trades": 2,
+    "max_daily_drawdown_percent": 1,
+    "actions": [
+      "Start",
+      "SL/TP synchronization",
+      "full closure",
+      "Stop while SDK active and positions flat",
+      "refresh/persistent status",
+      "second Start and entry",
+      "test-only cleanup",
+      "monitored temporary stop retirement and automatic restoration"
+    ],
+    "partial_close": "deferred; no lot increase",
+    "activation": "only after fresh flat/demo/resource/session/market preflight; no authorization clock starts during preparation",
+    "allocation_percent": 100
+  },
+  "active_acceptance_checkpoint": "OPTIMIZED_DEMO_ACCEPTANCE_CHECKPOINT_20261203.json",
+  "latest_broker_acceptance_checkpoint": "OPTIMIZED_DEMO_ACCEPTANCE_CHECKPOINT_20261203.json",
+  "latest_broker_acceptance_result": "OPTIMIZED_DEMO_ACCEPTANCE_RESULT_20261203.md"
+}

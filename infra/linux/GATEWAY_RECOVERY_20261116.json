@@ -1,0 +1,8 @@
+{
+  "unit": "ea-engine-gateway.service",
+  "systemd_crash_recovery_pass": true,
+  "pid_changed": true,
+  "restart_count": 1,
+  "account_workers_restarted": false,
+  "orders_requested": 0
+}

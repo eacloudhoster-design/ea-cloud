@@ -1,0 +1,280 @@
+{
+  "at": "2026-12-03T20:28:09.937160+00:00",
+  "phase": "offline_optimization_complete_execution_disabled",
+  "app_pr": 180,
+  "app_merge_commit": "03c660ab183595e097bd41174445bf2d9a569a9f",
+  "vps_engine_commit": "524f12d",
+  "acceptance_observer_commit": "e39707b",
+  "render_deploy": {
+    "id": "dep-dc8t0h4ipgvc73d6r52g",
+    "state": "live"
+  },
+  "original_broker_checkpoint": "040270c",
+  "new_broker_execution_performed": false,
+  "current_actual_broker_confirmation_ms": {
+    "opening": 7746,
+    "closure": 11435
+  },
+  "sltp_observed_snapshot_interval_ms": 7818,
+  "full_sltp_master_change_latency_known": false,
+  "execution_disabled": true,
+  "management_only": true,
+  "sdk_and_copier_active": false,
+  "emergency_stops_present": true,
+  "active_approval_or_permit": false,
+  "customer_records_or_interface_changed": false,
+  "database_requests_saved_per_modeled_event": 3,
+  "additional_multi_account_routing_request_saved": 1,
+  "models": [
+    {
+      "scenario": "PR179_291ms",
+      "rtt_ms": 291,
+      "query_slots": 2,
+      "samples": [
+        {
+          "operation": "open",
+          "ingress_ms": 2974,
+          "claim_and_load_ms": 305,
+          "copy_and_receipt_persist_ms": 2978,
+          "total_ms": 6257,
+          "database_requests": 22,
+          "peak_queries": 2
+        },
+        {
+          "operation": "sltp",
+          "ingress_ms": 2946,
+          "claim_and_load_ms": 303,
+          "copy_and_receipt_persist_ms": 2694,
+          "total_ms": 5943,
+          "database_requests": 21,
+          "peak_queries": 2
+        },
+        {
+          "operation": "close",
+          "ingress_ms": 2958,
+          "claim_and_load_ms": 302,
+          "copy_and_receipt_persist_ms": 2688,
+          "total_ms": 5948,
+          "database_requests": 21,
+          "peak_queries": 2
+        }
+      ]
+    },
+    {
+      "scenario": "optimized_291ms",
+      "rtt_ms": 291,
+      "query_slots": 2,
+      "samples": [
+        {
+          "operation": "open",
+          "ingress_ms": 2379,
+          "claim_and_load_ms": 307,
+          "copy_and_receipt_persist_ms": 2693,
+          "total_ms": 5379,
+          "database_requests": 19,
+          "peak_queries": 2
+        },
+        {
+          "operation": "sltp",
+          "ingress_ms": 2356,
+          "claim_and_load_ms": 300,
+          "copy_and_receipt_persist_ms": 2375,
+          "total_ms": 5031,
+          "database_requests": 18,
+          "peak_queries": 2
+        },
+        {
+          "operation": "close",
+          "ingress_ms": 2358,
+          "claim_and_load_ms": 298,
+          "copy_and_receipt_persist_ms": 2420,
+          "total_ms": 5077,
+          "database_requests": 18,
+          "peak_queries": 2
+        }
+      ]
+    },
+    {
+      "scenario": "optimized_50ms",
+      "rtt_ms": 50,
+      "query_slots": 2,
+      "samples": [
+        {
+          "operation": "open",
+          "ingress_ms": 448,
+          "claim_and_load_ms": 59,
+          "copy_and_receipt_persist_ms": 753,
+          "total_ms": 1261,
+          "database_requests": 19,
+          "peak_queries": 2
+        },
+        {
+          "operation": "sltp",
+          "ingress_ms": 429,
+          "claim_and_load_ms": 58,
+          "copy_and_receipt_persist_ms": 729,
+          "total_ms": 1216,
+          "database_requests": 18,
+          "peak_queries": 2
+        },
+        {
+          "operation": "close",
+          "ingress_ms": 465,
+          "claim_and_load_ms": 62,
+          "copy_and_receipt_persist_ms": 703,
+          "total_ms": 1231,
+          "database_requests": 18,
+          "peak_queries": 2
+        }
+      ]
+    }
+  ],
+  "multi_mentor_simulation": {
+    "clients": 64,
+    "sessions": 128,
+    "simultaneous_mentors": 2,
+    "concurrent_recipients": 123,
+    "p95_dispatch_ms": 1847,
+    "peak_db_queries": 2,
+    "broker_orders": 0
+  },
+  "remote_rtt_simulation": {
+    "clients": 8,
+    "sessions": 16,
+    "rtt_ms": 291,
+    "concurrent_p95_ms": 12382,
+    "concurrent_max_ms": 12408
+  },
+  "windows_crash_validation": {
+    "synthetic_only": true,
+    "broker_requests": 0,
+    "sqlite_version": "3.50.4",
+    "conditional_fence_preserved": true,
+    "wrong_epoch_or_binding_rejected": true,
+    "clock_rollback_rejected": true,
+    "uncommitted_crash_rolled_back": true,
+    "committed_crash_durable": true,
+    "integrity": "ok"
+  },
+  "wal_benchmark": {
+    "synthetic_only": true,
+    "broker_requests": 0,
+    "reports": [
+      {
+        "mode": "delete",
+        "synchronous": "FULL",
+        "updates": 80,
+        "median_ms": 8.565,
+        "p95_ms": 26.258,
+        "total_ms": 823.611,
+        "integrity": "ok"
+      },
+      {
+        "mode": "wal",
+        "synchronous": "FULL",
+        "updates": 80,
+        "median_ms": 16.694,
+        "p95_ms": 44.882,
+        "total_ms": 1609.1,
+        "integrity": "ok"
+      }
+    ]
+  },
+  "wal_adopted": false,
+  "sql_profile": {
+    "at": "2026-12-03T20:17:31.666Z",
+    "read_only": true,
+    "broker_requests": 0,
+    "customer_changes": 0,
+    "samples": [
+      {
+        "round_trip_ms": 329,
+        "server_planning_ms": 1.21,
+        "server_execution_ms": 0.163
+      },
+      {
+        "round_trip_ms": 288,
+        "server_planning_ms": 0.271,
+        "server_execution_ms": 0.068
+      },
+      {
+        "round_trip_ms": 289,
+        "server_planning_ms": 0.17,
+        "server_execution_ms": 0.049
+      }
+    ]
+  },
+  "database_capacity": {
+    "at": "2026-12-03T20:17:28.518Z",
+    "limits": [
+      {
+        "max_connections": "20",
+        "superuser_reserved_connections": "3",
+        "role_connection_limit": -1
+      }
+    ],
+    "connections": [
+      {
+        "application_name": "ea-cloud-bot-controller",
+        "state": "idle",
+        "connections": 2
+      },
+      {
+        "application_name": "",
+        "state": "active",
+        "connections": 1
+      },
+      {
+        "application_name": "",
+        "state": "idle",
+        "connections": 1
+      },
+      {
+        "application_name": "ea-cloud-hosted-api",
+        "state": "idle",
+        "connections": 1
+      },
+      {
+        "application_name": "ea-cloud-vps-management",
+        "state": "idle in transaction",
+        "connections": 1
+      },
+      {
+        "application_name": "pg_cron scheduler",
+        "state": null,
+        "connections": 1
+      }
+    ]
+  },
+  "rollback_script": "infra/linux/rollback-post179-optimization.sh",
+  "required_before_further_broker_testing": "Fresh original-owner bounded demo authorization; preserve0.01 BTCUSD.m cap. Broker partial close remains incompatible with0.01 minimum without separately approved volume changes.",
+  "native_profile_commit": "64fddad",
+  "partial_minimum_test_commit": "7a36283",
+  "report": "POST179_OPTIMIZATION_REPORT_20261203.md",
+  "sdk_release": "/opt/ea-cloud/releases/worker-atomic-profile-v2-20261203",
+  "automated_checks": {
+    "typescript": true,
+    "adapter_python": 47,
+    "router_python": 21,
+    "worker_python": 15,
+    "sync_partial_recovery_python": 19,
+    "lifecycle_python": 3,
+    "observer_python": 1,
+    "ingestion_atomicity": true,
+    "five_worker_http_regression": true,
+    "owner_licence_equivalence": true,
+    "atomic_transport_no_fallback": true,
+    "scalability_two_mentors": true,
+    "windows_journal_crash": true
+  },
+  "authenticated_post_deploy_status": "Stopped / DEPLOYMENT_EXECUTION_DISABLED",
+  "infrastructure_purchase_or_migration": false,
+  "final_safety_check": {
+    "emergency_stops_present": true,
+    "active_approval": false,
+    "active_copier_permit": false,
+    "root_start_enabled": false,
+    "sdk_and_copier_active": false,
+    "rollback_dry_run_passed": true
+  }
+}

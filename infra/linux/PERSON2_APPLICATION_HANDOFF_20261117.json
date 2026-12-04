@@ -1,0 +1,19 @@
+{
+  "recorded_at": "2026-11-17T16:10:02.249096+00:00",
+  "integration_branch": "integration/person2-final-20261117",
+  "application_base_commit": "76c18478943fa40d903806f2906447c61d980f6e",
+  "tested_local_commit": "1b69763",
+  "published_commit": "3a78c751007f1c721992fabb67d6c0d8a2b14fb8",
+  "verified_identical_tree": "e353108aaae0fda4e443ebd2274454251b7426fc",
+  "draft_pr": "https://github.com/eacloudhoster-design/ea-cloud/pull/138",
+  "backend_build_passed": true,
+  "focused_contract_tests_passed": 6,
+  "real_readonly_broker_accounts_verified": 6,
+  "hosted_deployment_modified": false,
+  "orders_submitted": 0,
+  "copier_active": false,
+  "original_owner_bindings": 0,
+  "emergency_stops_changed": false,
+  "runbook": "/opt/ea-final-integration/infra/linux/HOSTED_CONNECTION_RUNBOOK_20261117.md",
+  "evidence": "/opt/ea-final-integration/infra/linux/PERSON2_FINAL_INTEGRATION_EVIDENCE_20261117.json"
+}
