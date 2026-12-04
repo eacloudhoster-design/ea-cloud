@@ -1,9 +1,10 @@
+import {formatTradeComment} from './trade-comment-format';
 import { createHash } from 'node:crypto';
 import { db, clientSettingsTable } from '@workspace/db';
 import { eq } from 'drizzle-orm';
 import { licensedMentorBot } from './trade-comment';
 import { decryptMT5Password } from './mt5-crypto';
-import { syncObserverPosition, syncObserverPending } from './observer-vps';
+import { syncObserverPosition, scannerAccountRead } from './observer-vps';
 import { effectiveCopySettings, automaticClientPolicy } from './copy-policy';
 import { mentorCopyPoliciesTable } from '@workspace/db';
 import { and } from 'drizzle-orm';
@@ -23,12 +24,12 @@ export async function executeScannerPlan(clientId: number, input: {scanId: strin
   if(row && !row.policy && process.env.EA_AUTOMATIC_LICENSE_ROUTING==='1')row.policy=automaticClientPolicy(row.settings) as any;
   const settings = row?.settings && effectiveCopySettings(row.settings, row.policy);
   if (!settings?.mt5Connected || !settings.mt5Login || !settings.mt5Server || !settings.encryptedMt5Password) throw Error('MT5_ACCOUNT_REQUIRED');
-  if (!plan.eligible || !plan.type || !plan.entry || !plan.stopLoss || !plan.takeProfit) throw Error('SCANNER_ORDER_BLOCKED');
+  if (!plan.eligible || plan.type!=='MARKET' || !plan.entry || !plan.stopLoss || !plan.takeProfit) throw Error('SCANNER_ORDER_BLOCKED');
   const cap = Number(settings.maxLotSize), exposure = Number(row.policy?.maxExposureLots), count = Number(settings.maxOpenTrades), drawdown = Number(settings.maxDailyDrawdown);
   if (![cap, exposure, count, drawdown].every(v => Number.isFinite(v) && v > 0) || input.lotSize > cap || input.positions > count || input.lotSize * input.positions > exposure) throw Error('SCANNER_RISK_LIMIT_EXCEEDED');
   const password = decryptMT5Password(settings.encryptedMt5Password);
   const routingKey = scannerRoutingKey(clientId, settings.mt5Login, settings.mt5Server);
-  const outcomes: Array<{position: number; status: 'accepted'; ticket: string} | {position: number; status: 'rejected'; reason: string}> = [];
+  const outcomes: Array<{position: number; status: 'accepted'; ticket: string; executionPrice?:number; suggestedEntry?:number|null; riskRewardRatio?:number; comment?:string} | {position: number; status: 'rejected'; reason: string}> = [];
   for (let index = 1; index <= input.positions; index++) {
     // Scope is stable across request IDs: a double click or changed UUID cannot
     // create another position for the same archived scan/position slot.
@@ -39,13 +40,22 @@ export async function executeScannerPlan(clientId: number, input: {scanId: strin
     const base = {login: settings.mt5Login, server: settings.mt5Server, password, mentorBotName: current.botName,
       sourceKey, routingKey, revision: 1, symbol: input.symbol, target: input.lotSize * (input.direction === 'BUY' ? 1 : -1),
       sl: plan.stopLoss, tp: plan.takeProfit, maxVolume: cap, maxExposureLots: exposure, maxOpenTrades: count, maxDailyDrawdown: drawdown};
-    const result = plan.type === 'MARKET' ? await syncObserverPosition(base) : await syncObserverPending({...base, target: input.lotSize,
-      orderType: plan.type === 'BUY LIMIT' ? 2 : 3, state: 'active', price: plan.entry, stoplimit: 0, typeTime: 0, expiration: 0});
+    const result = await syncObserverPosition(base);
     const proof = result.data as any;
     const ticket = proof?.data?.ticket;
-    if (result.ok && typeof ticket === 'string' && /^[1-9][0-9]*$/.test(ticket)) outcomes.push({position: index, status: 'accepted', ticket});
+    if (result.ok && typeof ticket === 'string' && /^[1-9][0-9]*$/.test(ticket)) {
+      const accepted:any={position:index,status:'accepted',ticket};outcomes.push(accepted);
+      try{
+       const snapshot=await scannerAccountRead({login:settings.mt5Login,server:settings.mt5Server,password},'account-snapshot',{}) as any;
+       const position=snapshot.positions?.find((p:any)=>String(p.ticket)===ticket);
+       if(snapshot.success!==true||!position||position.symbol!==input.symbol||position.comment!==formatTradeComment(current.botName)||!Number.isFinite(position.price_open)||position.price_open<=0)throw Error('SCANNER_FILL_PRICE_UNAVAILABLE');
+       accepted.executionPrice=position.price_open;accepted.suggestedEntry=plan.suggestedEntry??null;const ratio=Math.abs(plan.takeProfit-position.price_open)/Math.abs(position.price_open-plan.stopLoss);if(Number.isFinite(ratio))accepted.riskRewardRatio=ratio;accepted.comment=position.comment;
+      }catch{throw Object.assign(Error('SCANNER_EXECUTION_UNCERTAIN'),{uncertain:true,confirmedOutcomes:outcomes});}
+    }
     else {
       if(proof?.uncertain===true||(result.httpStatus===0&&proof?.submission_started!==false))throw Object.assign(Error('SCANNER_EXECUTION_UNCERTAIN'),{uncertain:true,confirmedOutcomes:outcomes});
+      const brokerRetcode=Number(proof?.data?.retcode??result.retcode);
+      if(Number.isSafeInteger(brokerRetcode)&&brokerRetcode>=10000&&brokerRetcode<20000)throw Object.assign(Error('SCANNER_BROKER_REJECTED'),{publicReason:`Broker rejected the market order (MT5 retcode ${brokerRetcode}). `+(({10014:'Invalid volume.',10016:'Original Stop Loss or Take Profit is invalid at the market price.',10017:'Trading disabled.',10018:'Market closed.',10019:'Insufficient margin.',10021:'No current broker quote.',10030:'Unsupported broker filling mode.'} as Record<number,string>)[brokerRetcode]??'Check broker permissions and order constraints.'),confirmedOutcomes:outcomes});
       const rejection=({10014:'Invalid broker volume',10016:'Invalid broker SL/TP',10017:'Broker trading disabled',10018:'Market closed',10019:'Insufficient margin',10021:'No current broker quote',10030:'Unsupported broker filling mode'} as Record<number,string>)[Number(proof?.data?.retcode)];
       outcomes.push({position: index, status: 'rejected', reason: (rejection || result.message || 'Broker execution not confirmed; reconcile before retry').slice(0, 300)});
       // Never continue a batch after an uncertain broker response.

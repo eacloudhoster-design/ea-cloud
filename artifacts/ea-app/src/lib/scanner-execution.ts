@@ -20,7 +20,7 @@ export function createScannerSubmission(send = scannerRequest, makeId = () => cr
       if (key !== binding) { id = makeId(); binding = key; }
       pending = true;
       try {
-        let raw: unknown = await send("execute", token, signal, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scanId, requestId: id, confirmed: true, lotSize: settings.lotUnits / 100, positions: settings.positions }) });
+        let raw: unknown = await send("execute", token, signal, { method: "POST", headers: { "Content-Type": "application/json", "x-ea-scanner-market":"1" }, body: JSON.stringify({ scanId, requestId: id, confirmed: true, lotSize: settings.lotUnits / 100, positions: settings.positions }) });
         const deadline=Date.now()+180_000;
         while(raw&&typeof raw==='object'&&['queued','preparing','executing'].includes((raw as any).status)){
           const queued=raw as {scanId:string;requestId:string;requestedPositions:number};
@@ -28,7 +28,7 @@ export function createScannerSubmission(send = scannerRequest, makeId = () => cr
           id=queued.requestId;
           if(signal.aborted||Date.now()>=deadline){unresolved=true;return 'Execution is still being reconciled. Check MT5 before retrying.';}
           await new Promise<void>((resolve,reject)=>{const abort=()=>{clearTimeout(timer);reject(new DOMException('Aborted','AbortError'));};const timer=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve();},1500);signal.addEventListener('abort',abort,{once:true});});
-          raw=await send('execution-status',token,signal,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:id})});
+          raw=await send('execution-status',token,signal,{method:'POST',headers:{'Content-Type':'application/json','x-ea-scanner-market':'1'},body:JSON.stringify({requestId:id})});
         }
         const receipt = scannerExecutionReceiptSchema.safeParse(raw);
         if (!receipt.success || receipt.data.scanId !== scanId || receipt.data.requestId !== id || receipt.data.requestedPositions !== settings.positions) {
@@ -41,6 +41,8 @@ export function createScannerSubmission(send = scannerRequest, makeId = () => cr
         // the panel again must not resubmit an already accepted batch.
         unresolved = true;
         terminalMessage = `${accepted} ${accepted === 1 ? "trade" : "trades"} accepted; ${rejected} rejected.`;
+        const prices=receipt.data.outcomes.filter(o=>o.status==='accepted').map(o=>o.status==='accepted'&&o.executionPrice?`Ticket ${o.ticket}: market fill ${o.executionPrice}; suggested entry ${o.suggestedEntry??'unavailable'}; actual reward/risk ${o.riskRewardRatio?.toFixed(2)??'unavailable'}.`:'').filter(Boolean).join(' ');
+        terminalMessage += prices?' '+prices:'';
         return terminalMessage;
       } catch (error) {
         const code = (error as { code?: string }).code;

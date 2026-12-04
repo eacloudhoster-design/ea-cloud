@@ -8,5 +8,5 @@ export const scannerQuoteSchema = z.object({
 }).strict();
 export type ScannerQuote = z.infer<typeof scannerQuoteSchema>;
 export type ScannerOrderType = "MARKET"|"BUY LIMIT"|"SELL LIMIT";
-export interface ScannerTradePlan { type:ScannerOrderType|null; entry:number|null; stopLoss:number|null; takeProfit:number|null; riskRewardRatio:number|null; eligible:boolean; reasons:string[]; quoteTimeMs:number|null }
+export interface ScannerTradePlan { suggestedEntry?:number|null; type:ScannerOrderType|null; entry:number|null; stopLoss:number|null; takeProfit:number|null; riskRewardRatio:number|null; eligible:boolean; reasons:string[]; quoteTimeMs:number|null }
 export interface ScannerPreflight { plan:ScannerTradePlan; brokerChecked:boolean; submissionEnabled:boolean; error?:string }

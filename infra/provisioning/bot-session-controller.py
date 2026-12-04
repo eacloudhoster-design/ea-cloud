@@ -44,7 +44,7 @@ class Controller:
    d=json.loads(self.rpc.stdout.readline());r=type('Result',(),{'returncode':0})()
   else:
    r=self.run(['node',str(self.helper)],input=json.dumps(dict(action=action,**fields)).encode(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=timeout,check=False);d=json.loads(r.stdout)
-  if isinstance(d,dict) and d.get('error'):raise Held(d['error'] if d['error'] in ('OWNER_SESSION_UNAVAILABLE','OWNER_ENTITLEMENT_UNAVAILABLE','MENTOR_ALLOCATION_REQUIRED','ACCOUNT_NOT_CONNECTED') else 'EXECUTION_RECOVERY_REQUIRED')
+  if isinstance(d,dict) and d.get('error'):raise Held(d['error'] if d['error'] in ('OWNER_SESSION_UNAVAILABLE','OWNER_ENTITLEMENT_UNAVAILABLE','MENTOR_ALLOCATION_REQUIRED','ACCOUNT_NOT_CONNECTED','ACCOUNT_OWNERSHIP_REQUIRED','SCANNER_ACCESS_DENIED','SCANNER_WORKER_POLICY_REQUIRED','SCANNER_ORDER_BLOCKED','MT5_QUOTES_UNAVAILABLE') else 'EXECUTION_RECOVERY_REQUIRED')
   if r.returncode:raise Held('EXECUTION_RECOVERY_REQUIRED')
   return d
  def approval(self,directory):

@@ -7,10 +7,10 @@ const send=patch=>appRequest(app,'http://localhost/execute',{method:'POST',heade
 test('owned confirmation validates stored direction, age, R:R, account and live constraints, and never sends orders',async()=>{
  let response=await send({});assert.equal(response.status,409);assert.equal((await response.json()).code,'SCANNER_ORDER_BLOCKED');assert.equal(state.readCalls,1);
  state.owner=8;assert.equal((await send({})).status,404);assert.equal(state.readCalls,1);state.owner=7;
- for(const patch of [{stopLoss:3320},{takeProfit:3310}]){const previous=state.report;state.report={...previous,...patch};assert.equal((await send({})).status,409);state.report=previous;}
+ for(const patch of [{stopLoss:3350},{takeProfit:3270}]){const previous=state.report;state.report={...previous,...patch};assert.equal((await send({})).status,409);state.report=previous;}
  state.createdAt=new Date(now-16*60_000);assert.equal((await send({})).status,409);state.createdAt=new Date(now);
  state.account.mt5Connected=false;response=await send({});assert.equal(response.status,503);assert.equal((await response.json()).error,'Connect your MT5 account to execute this trade.');assert.equal(state.readCalls,1);
  assert.equal((await send({positions:0})).status,400);assert.equal((await send({lotSize:0})).status,400);
 });
 
-test('fresh actual 1R signal is rejected specifically before quote reads or financial queueing',async()=>{state.account.mt5Connected=true;state.createdAt=new Date();state.report={...state.report,signal:'SELL',entry:50922.6,stopLoss:51525.75,takeProfit:50319.45};const before=state.readCalls;const r=await send({positions:1,lotSize:.01});assert.equal(r.status,409);assert.equal((await r.json()).code,'SCANNER_RISK_REWARD_INSUFFICIENT');assert.equal(state.readCalls,before);});
+test('market setup reaches live quote validation regardless of analytical reference ratio',async()=>{state.account.mt5Connected=true;state.createdAt=new Date();state.report={...state.report,signal:'SELL',entry:50922.6,stopLoss:51525.75,takeProfit:50319.45};const before=state.readCalls;const r=await send({positions:1,lotSize:.01});assert.equal(r.status,409);assert.equal((await r.json()).code,'SCANNER_ORDER_BLOCKED');assert.equal(state.readCalls,before+1);});

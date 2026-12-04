@@ -1,3 +1,7 @@
+import {recordTradingActivity} from './trading-activity';
+import {legacyScannerOwnershipProof} from './scanner-ownership';
+import {scannerAccountRead} from './observer-vps';
+import {decryptMT5Password} from './mt5-crypto';
 import {waitForScannerQuote} from './scanner-quote-readiness';
 /** Private root controller operations for original-owner direct scanner intents. */
 import {createHash} from 'node:crypto';
@@ -22,7 +26,13 @@ async function requestOwner(id:string){
  const [settings]=await db.select().from(clientSettingsTable).where(eq(clientSettingsTable.clientId,client.id)).limit(1);
  if(!settings?.mt5Connected||settings.mt5Login!==row.login||settings.mt5Server!==row.server)throw Error('ACCOUNT_NOT_CONNECTED');
  const owned=(await pool.query("SELECT login,server FROM mt5_account_inventory WHERE owner_kind='client' AND owner_id=$1 AND login=$2 AND server=$3 AND state='linked'",[client.id,row.login,row.server])).rows;
- if(owned.length!==1)throw Error('ACCOUNT_OWNERSHIP_REQUIRED');
+ if(owned.length!==1){
+  const conflict=(await pool.query("SELECT 1 FROM mt5_account_inventory WHERE ltrim(login,'0')=ltrim($1,'0') AND server=$2 LIMIT 1",[row.login,row.server])).rows;
+  if(conflict.length)throw Error('ACCOUNT_OWNERSHIP_REQUIRED');
+  const proof=await scannerAccountRead({login:settings.mt5Login!,server:settings.mt5Server!,password:decryptMT5Password(settings.encryptedMt5Password!)},'account-status',{}) as any;
+  if(!legacyScannerOwnershipProof(proof,client.id,row.login,row.server))throw Error('ACCOUNT_OWNERSHIP_REQUIRED');
+  owned.push({login:row.login,server:row.server});
+ }
  const [explicit]=await db.select().from(mentorCopyPoliciesTable).where(and(eq(mentorCopyPoliciesTable.clientId,client.id),eq(mentorCopyPoliciesTable.mentorId,mentor.mentorId))).limit(1);
  const policy=explicit??automaticClientPolicy(settings);
  if(!policy)throw Error('MENTOR_ALLOCATION_REQUIRED');
@@ -40,7 +50,7 @@ export async function runScannerHostCommand(input:any){
   return {stopOwnedWorker:row?.desired!==true};
  }
  if(input.action==='scanner-block'){
-  const allowed=['OWNER_SESSION_UNAVAILABLE','SCANNER_EXECUTION_UNCERTAIN','ACCOUNT_NOT_CONNECTED','SCANNER_ACCESS_DENIED','SCANNER_SETUP_EXPIRED','SCANNER_WORKER_UNAVAILABLE'];
+  const allowed=['OWNER_SESSION_UNAVAILABLE','SCANNER_EXECUTION_UNCERTAIN','ACCOUNT_NOT_CONNECTED','SCANNER_ACCESS_DENIED','SCANNER_SETUP_EXPIRED','SCANNER_WORKER_UNAVAILABLE','ACCOUNT_OWNERSHIP_REQUIRED','SCANNER_WORKER_POLICY_REQUIRED','SCANNER_ORDER_BLOCKED','MT5_QUOTES_UNAVAILABLE'];
   const code=allowed.includes(input.code)?input.code:'SCANNER_WORKER_UNAVAILABLE';
   await pool.query("UPDATE scanner_execution_requests SET state=CASE WHEN state='executing' THEN 'uncertain' ELSE 'blocked' END,error_code=$2,updated_at=clock_timestamp() WHERE id=$1 AND state IN ('queued','preparing','executing')",[input.id,code]);return {held:true};
  }
@@ -62,16 +72,17 @@ export async function runScannerHostCommand(input:any){
   const data=await waitForScannerQuote(()=>scannerMt5Read(row.owner_id,'quote',{symbol:report.symbol}),()=>requestOwner(row.id),Math.min(Date.now()+5000,new Date(row.expires_at).getTime())) as any;
   const setup={...report,signal:report.signal as 'BUY'|'SELL',symbol:data?.requestedSymbol===report.symbol?data?.quote?.symbol:report.symbol,generatedAtMs:new Date(saved.createdAt).getTime(),chartClarity:'chartClarity' in report?report.chartClarity:undefined,confidence:'confidence' in report?report.confidence:null};
   const plan=planScannerOrder(setup,data?.quote,Number(row.lot_size),row.positions);
-  if(!plan.eligible)throw Error('SCANNER_ORDER_BLOCKED');
+  if(!plan.eligible)throw Object.assign(Error('SCANNER_ORDER_BLOCKED'),{publicReason:plan.reasons.join(' ').slice(0,300)});
   // Recheck the real original owner/session immediately before financial dispatch.
   await requestOwner(row.id);
   const receipt=await executeScannerPlan(row.owner_id,{scanId:row.scan_id,requestId:row.id,lotSize:Number(row.lot_size),positions:row.positions,symbol:setup.symbol!,direction:setup.signal},plan,{beforeEach:async()=>{await requestOwner(row.id);}});
   await pool.query("UPDATE scanner_execution_requests SET state='complete',receipt=$2::jsonb,updated_at=clock_timestamp() WHERE id=$1 AND state='executing'",[row.id,JSON.stringify(receipt)]);
+  for(const outcome of receipt.outcomes)if(outcome.status==='accepted')await recordTradingActivity(row.owner_id,'scanner','success',`Broker accepted scanner market position ${outcome.position} · ticket #${outcome.ticket}; market fill ${outcome.executionPrice}; suggested entry ${outcome.suggestedEntry}; actual reward/risk ${outcome.riskRewardRatio?.toFixed(2)}`,{scanId:row.scan_id,ticket:outcome.ticket,symbol:setup.symbol,direction:setup.signal,suggestedEntry:outcome.suggestedEntry,executionPrice:outcome.executionPrice,riskRewardRatio:outcome.riskRewardRatio,comment:outcome.comment});
   return {complete:true};
  }catch(error){
   const code=error instanceof Error&&/^[A-Z_]+$/.test(error.message)?error.message:'SCANNER_EXECUTION_UNCERTAIN';
   const uncertain=code==='SCANNER_EXECUTION_UNCERTAIN'||(error as any)?.uncertain===true;
-  await pool.query("UPDATE scanner_execution_requests SET state=$2,error_code=$3,receipt=$4::jsonb,updated_at=clock_timestamp() WHERE id=$1 AND state='executing'",[row.id,uncertain?'uncertain':'blocked',code,JSON.stringify((error as any)?.confirmedOutcomes??null)]);
+  await pool.query("UPDATE scanner_execution_requests SET state=$2,error_code=$3,receipt=$4::jsonb,updated_at=clock_timestamp() WHERE id=$1 AND state='executing'",[row.id,uncertain?'uncertain':'blocked',code,JSON.stringify({outcomes:(error as any)?.confirmedOutcomes??[],reason:(error as any)?.publicReason??null})]);
   return {complete:false,held:uncertain};
  }
 }

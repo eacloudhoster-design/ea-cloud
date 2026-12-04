@@ -12,7 +12,7 @@ export default function ScannerTradeAction({record,settings,clientToken,onSettin
  const pending=useRef(false),attempt=useRef<AbortController|null>(null),generation=useRef(0),submission=useRef(createScannerSubmission());
  const report=record.report as ChartReport;
  const valid=(report.signal==='BUY'||report.signal==='SELL')&&[report.entry,report.stopLoss,report.takeProfit].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>0)&&
-   (report.signal==='BUY'?report.stopLoss!<report.entry!&&report.entry!<report.takeProfit!:report.takeProfit!<report.entry!&&report.entry!<report.stopLoss!);
+   (report.signal==='BUY'?report.stopLoss!<report.takeProfit!:report.takeProfit!<report.stopLoss!);
  useEffect(()=>{generation.current++;attempt.current?.abort();pending.current=false;setSubmitting(false);setOpen(false);setMessage('');submission.current=createScannerSubmission();return()=>{generation.current++;attempt.current?.abort();};},[record.id,clientToken]);
  const confirm=async(value:Settings)=>{
   if(pending.current)return;

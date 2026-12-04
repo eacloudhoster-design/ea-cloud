@@ -83,7 +83,7 @@ router.post('/execute',rateLimit({windowMs:60_000,limit:12,keyGenerator:req=>Str
 router.post('/execution-status',async(req:ClientRequest,res)=>{
  const parsed=z.object({requestId:z.string().uuid()}).strict().safeParse(req.body);
  if(!parsed.success){res.status(400).json({error:'Valid execution request ID required.',code:'SCANNER_ORDER_INVALID'});return;}
- try{const result=await scannerExecutionStatus(req.scannerClientId!,parsed.data.requestId);res.status(result.httpStatus).json(result.body);}
+ try{const result=await scannerExecutionStatus(req.scannerClientId!,parsed.data.requestId,req.headers['x-ea-scanner-market']==='1');res.status(result.httpStatus).json(result.body);}
  catch{res.status(503).json({error:'Execution status unavailable. Check MT5 before retrying.',code:'SCANNER_EXECUTION_UNCERTAIN'});}
 });
 export default router;

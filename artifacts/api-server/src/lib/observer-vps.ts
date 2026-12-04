@@ -108,10 +108,10 @@ export interface PositionTarget {
 export interface PendingTarget extends PositionTarget {orderType:2|3|4|5|6|7;state:"active"|"cancel";price:number;stoplimit:number;typeTime:0|1|2|3;expiration:number}
 export async function syncObserverPosition(input:PositionTarget):Promise<VpsResult>{return syncTarget(input,false)}
 export async function syncObserverPending(input:PendingTarget):Promise<VpsResult>{return syncTarget(input,true)}
-export async function scannerAccountRead(input:{login:string;server:string;password:string}, path:'quote'|'check-order', body:Record<string,unknown>):Promise<unknown>{
+export async function scannerAccountRead(input:{login:string;server:string;password:string}, path:'quote'|'check-order'|'account-status'|'account-snapshot', body:Record<string,unknown>):Promise<unknown>{
   const config=await configuration();
   if(!config.assignments.some((r:any)=>String(r.login)===input.login&&r.server===input.server))throw Error('MT5_ACCOUNT_UNASSIGNED');
-  const response=await fetch(new URL('/observer/scanner-'+path,config.url),{method:'POST',redirect:'error',
+  const response=await fetch(new URL('/observer/'+(path.startsWith('account-')?path:'scanner-'+path),config.url),{method:'POST',redirect:'error',
     headers:executionGatewayHeaders(config.url.origin,config.token),signal:AbortSignal.timeout(12000),
     body:JSON.stringify({...body,...input,login:Number(input.login)})});
   if(!response.ok)throw Error('MT5_BROKER_CHECK_UNAVAILABLE');

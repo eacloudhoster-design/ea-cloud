@@ -3,10 +3,10 @@ import {createHash} from 'node:crypto';
 import {pool} from '@workspace/db';
 import {readSessionCookie} from './browser-session';
 
-const publicErrors:Record<string,string>={MENTOR_BOT_NAME_REQUIRED:'Your licensed mentor must configure a bot name before execution.',MENTOR_BOT_NAME_INVALID:'Your licensed mentor bot name is invalid.',MT5_INSUFFICIENT_MARGIN:'The broker rejected the trade: insufficient margin.',MT5_INVALID_VOLUME:'The requested volume does not meet broker requirements.',MT5_INVALID_STOPS:'The broker rejected the Stop Loss or Take Profit.',MT5_MARKET_CLOSED:'The broker trading session is closed.',MT5_QUOTES_UNAVAILABLE:'Fresh broker quotes are unavailable.',STOP_REQUESTED:'Execution was cancelled by Stop Bot.',SCANNER_SETUP_EXPIRED:'This chart signal has expired. Scan a current chart.'};
-export function scannerQueueResponse(row:any){
- if(row.state==='complete'&&row.receipt)return {httpStatus:200,body:row.receipt};
- if(['blocked','uncertain','expired'].includes(row.state))return {httpStatus:409,body:{error:publicErrors[row.error_code]??'This trade could not be broker-confirmed. Check your account before creating a new scan.',code:row.error_code??'SCANNER_EXECUTION_HELD'}};
+const publicErrors:Record<string,string>={ACCOUNT_OWNERSHIP_REQUIRED:'The connected MT5 account ownership could not be verified.',SCANNER_WORKER_POLICY_REQUIRED:'This account worker is not authorized for scanner execution.',SCANNER_WORKER_UNAVAILABLE:'The account execution worker is unavailable; no broker confirmation was received.',SCANNER_ORDER_BLOCKED:'The original Stop Loss or Take Profit is invalid at the current market price, or another broker/risk check failed.',MENTOR_BOT_NAME_REQUIRED:'Your licensed mentor must configure a bot name before execution.',MENTOR_BOT_NAME_INVALID:'Your licensed mentor bot name is invalid.',MT5_INSUFFICIENT_MARGIN:'The broker rejected the trade: insufficient margin.',MT5_INVALID_VOLUME:'The requested volume does not meet broker requirements.',MT5_INVALID_STOPS:'The broker rejected the Stop Loss or Take Profit.',MT5_MARKET_CLOSED:'The broker trading session is closed.',MT5_QUOTES_UNAVAILABLE:'Fresh broker quotes are unavailable.',STOP_REQUESTED:'Execution was cancelled by Stop Bot.',SCANNER_SETUP_EXPIRED:'This chart signal has expired. Scan a current chart.'};
+export function scannerQueueResponse(row:any,marketReceipt=false){
+ if(row.state==='complete'&&row.receipt)return {httpStatus:200,body:marketReceipt?row.receipt:{...row.receipt,outcomes:row.receipt.outcomes.map((o:any)=>o.status==='accepted'?{position:o.position,status:o.status,ticket:o.ticket}:o)}};
+ if(['blocked','uncertain','expired'].includes(row.state))return {httpStatus:409,body:{error:(['SCANNER_ORDER_BLOCKED','SCANNER_BROKER_REJECTED'].includes(row.error_code)&&typeof row.receipt?.reason==='string'?row.receipt.reason:null)??publicErrors[row.error_code]??'This trade could not be broker-confirmed. Check your account before creating a new scan.',code:row.error_code??'SCANNER_EXECUTION_HELD'}};
  return {httpStatus:202,body:{scanId:row.scan_id,requestId:row.id,requestedPositions:row.positions,status:row.state}};
 }
 export async function queueScannerExecution(req:any,input:{scanId:string;requestId:string;lotSize:number;positions:number},account:{mt5Login:string;mt5Server:string}){
@@ -18,10 +18,10 @@ export async function queueScannerExecution(req:any,input:{scanId:string;request
  const row=(await pool.query('SELECT * FROM scanner_execution_requests WHERE owner_id=$1 AND scan_id=$2',[req.scannerClientId,input.scanId])).rows[0];
  if(!row)throw Error('OWNER_SESSION_UNAVAILABLE');
  if(Number(row.lot_size)!==input.lotSize||row.positions!==input.positions||row.login!==account.mt5Login||row.server!==account.mt5Server)throw Error('SCANNER_CONFIRMATION_CONFLICT');
- return scannerQueueResponse(row);
+ return scannerQueueResponse(row,req.headers?.['x-ea-scanner-market']==='1');
 }
-export async function scannerExecutionStatus(owner:number,requestId:string){
+export async function scannerExecutionStatus(owner:number,requestId:string,marketReceipt=false){
  const row=(await pool.query('SELECT * FROM scanner_execution_requests WHERE owner_id=$1 AND id=$2',[owner,requestId])).rows[0];
  if(!row)return {httpStatus:404,body:{error:'Execution request not found.',code:'SCANNER_EXECUTION_NOT_FOUND'}};
- return scannerQueueResponse(row);
+ return scannerQueueResponse(row,marketReceipt);
 }

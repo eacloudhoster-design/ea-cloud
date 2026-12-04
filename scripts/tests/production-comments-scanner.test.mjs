@@ -8,11 +8,14 @@ import {copierFixture} from './helpers/copier-fixture.mjs';
 test('licensed mentor comments and scanner dispatch stay client scoped with stable replay identities',async()=>{
  const keys=['SESSION_SECRET','EA_MT5_MANAGEMENT_ONLY','EA_RELEASE_MODE','OBSERVER_MT5_VPS_URL','OBSERVER_MT5_VPS_TOKEN','OBSERVER_MT5_ACCOUNT_ASSIGNMENTS','OBSERVER_MT5_ACCOUNT_ASSIGNMENTS_SOURCE','OBSERVER_MT5_ATOMIC_SYNC'];
  const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
- const requests=[];
+ const requests=[];let snapshotAvailable=true,rejectionCode=0;
  const server=http.createServer(async(req,res)=>{
   let raw='';for await(const chunk of req)raw+=chunk;
-  const body=JSON.parse(raw);requests.push(body);
+  const body=JSON.parse(raw);
+  if(req.url==='/observer/account-snapshot'){if(!snapshotAvailable){res.statusCode=503;res.end('{}');return;}res.setHeader('Content-Type','application/json');res.end(JSON.stringify({success:true,positions:[{ticket:String(1000+body.login),symbol:'EURUSD',price_open:1.101,comment:(body.login===1?'Alpha Bot':'Beta Bot')+'| EA Cloud'}]}));return;}
+  requests.push(body);
   assert.equal(req.url,'/observer/sync-position-verified');
+  if(rejectionCode){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({success:false,submission_started:false,data:{retcode:rejectionCode}}));return;}
   res.setHeader('Content-Type','application/json');
   res.end(JSON.stringify({success:true,simulation:false,account_mode:'demo',atomic_capabilities:{version:1,login:body.login,server:body.server,persistentJournal:true,absoluteTargets:true,pendingOrders:true},data:{ticket:String(1000+body.login),retcode:10009}}));
  });
@@ -34,13 +37,15 @@ test('licensed mentor comments and scanner dispatch stay client scoped with stab
   }
   const input={scanId:randomUUID(),requestId:randomUUID(),lotSize:.01,positions:1,symbol:'EURUSD',direction:'BUY'};
   const plan={eligible:true,type:'MARKET',entry:1.1,stopLoss:1.09,takeProfit:1.13,reasons:[],quoteTimeMs:Date.now(),riskRewardRatio:3};
-  const receipt=await api.executeScannerPlan(1,input,plan);assert.equal(receipt.outcomes[0].ticket,'1001');
+  const receipt=await api.executeScannerPlan(1,input,plan);assert.equal(receipt.outcomes[0].ticket,'1001');assert.equal(receipt.outcomes[0].executionPrice,1.101);assert.equal(receipt.outcomes[0].comment,'Alpha Bot| EA Cloud');
   await api.executeScannerPlan(1,{...input,requestId:randomUUID()},plan);
   await api.executeScannerPlan(2,{...input,requestId:randomUUID()},plan);
   assert.equal(requests.length,3);assert.equal(requests[0].sourceKey,requests[1].sourceKey);assert.notEqual(requests[0].sourceKey,requests[2].sourceKey);
   assert.equal(requests[0].mentorBotName,'Alpha Bot');assert.equal(requests[2].mentorBotName,'Beta Bot');assert.equal(requests[0].login,1);assert.equal(requests[2].login,2);
   assert.equal((await f.engine.query('SELECT count(*)::int AS n FROM trade_signals')).rows[0].n,0);
   await assert.rejects(api.executeScannerPlan(1,{...input,lotSize:.02},plan),/SCANNER_RISK_LIMIT_EXCEEDED/);
+  snapshotAvailable=false;const beforeUncertain=requests.length;await assert.rejects(api.executeScannerPlan(1,{...input,scanId:randomUUID()},plan),error=>error.message==='SCANNER_EXECUTION_UNCERTAIN'&&error.confirmedOutcomes.length===1);assert.equal(requests.length,beforeUncertain+1);snapshotAvailable=true;
+  rejectionCode=10016;await assert.rejects(api.executeScannerPlan(1,{...input,scanId:randomUUID()},plan),error=>error.message==='SCANNER_BROKER_REJECTED'&&error.publicReason.includes('10016'));rejectionCode=0;
   // Apply only the new technical queue schema to a disposable database.
   await f.engine.exec("CREATE TABLE scanner_reports(id uuid PRIMARY KEY,client_id integer,kind text,report jsonb,created_at timestamptz DEFAULT now()); CREATE TABLE browser_sessions(token_hash text PRIMARY KEY,account_id integer,kind text,credential_hash text,expires_at timestamptz,absolute_expires_at timestamptz)");
   await f.engine.exec(await readFile('migrations/20261128_bot_execution_commands.sql','utf8'));
