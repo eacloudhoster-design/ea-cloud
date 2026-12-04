@@ -214,9 +214,12 @@ def create_demo_app(config,mt5,password,token,stop_checker=None):
                 if connected():raise ValueError('Account unavailable')
                 if policy.auto_symbol_mapping:symbol=resolve_symbol(symbol,[v.name for v in mt5.symbols_get() if allowed_symbol(v.name,[s for symbols in policy.allowed_sources.values() for s in symbols])])
                 if not mt5.symbol_select(symbol,True):raise ValueError('Symbol unavailable')
-                info,tick,account,terminal=mt5.symbol_info(symbol),mt5.symbol_info_tick(symbol),mt5.account_info(),mt5.terminal_info()
+                info,tick,account,terminal=mt5.symbol_info(symbol),getattr(mt5,'scanner_quote_tick',mt5.symbol_info_tick)(symbol),mt5.account_info(),mt5.terminal_info()
                 positions,orders=mt5.positions_get(symbol=symbol),mt5.orders_get(symbol=symbol)
-                if any(v is None for v in (info,tick,account,terminal,positions,orders)):raise ValueError('Broker data unavailable')
+                if tick is None:raise ValueError('MT5_QUOTES_UNAVAILABLE')
+                if any(v is None for v in (info,account,terminal,positions,orders)):raise ValueError('Broker data unavailable')
+                quote_age=time.time()*1000-(tick.time_msc-policy.quote_clock_offset_seconds*1000)
+                if not all(__import__('math').isfinite(v) and v>0 for v in (tick.bid,tick.ask,tick.time_msc)) or tick.ask<tick.bid or not -5000<=quote_age<=5000:raise ValueError('MT5_QUOTES_UNAVAILABLE')
                 q=dict(symbol=symbol,bid=tick.bid,ask=tick.ask,timeMs=int(tick.time_msc-policy.quote_clock_offset_seconds*1000),
                     digits=info.digits,point=info.point,tickSize=info.trade_tick_size,stopsLevel=info.trade_stops_level,
                     minLot=info.volume_min,maxLot=info.volume_max,lotStep=info.volume_step,volumeLimit=info.volume_limit,
@@ -235,7 +238,7 @@ def create_demo_app(config,mt5,password,token,stop_checker=None):
                     result=mt5.scanner_order_check(req);checked=result is not None and result.retcode==0
                     if result is not None and result.retcode==10018:q['marketOpen']=False
                 return dict(quote=q,requestedSymbol=payload.symbol,brokerChecked=checked,checkErrorCode=getattr(mt5,'scanner_check_error',None) if check else None,financial_orders_submitted=0)
-            except Exception:return JSONResponse({'success':False,'message':'Broker quote or order check unavailable; verify account permissions and contract'},status_code=409)
+            except Exception as error:return JSONResponse({'success':False,'code':'MT5_QUOTES_UNAVAILABLE' if str(error)=='MT5_QUOTES_UNAVAILABLE' else 'BROKER_PREFLIGHT_UNAVAILABLE','message':'Broker quote or order check unavailable; verify account permissions and contract'},status_code=409)
             finally:getattr(mt5,'release_request',getattr(mt5,'shutdown',lambda:None))()
     @app.post('/v1/scanner-quote')
     def scanner_quote(payload:ScannerQuoteRequest):return scanner_snapshot(payload)

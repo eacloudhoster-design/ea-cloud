@@ -74,7 +74,9 @@ def create_dispatch_app(bindings,token,forward=None,registry_loader=None):
             except Exception:return JSONResponse({'success':False,'message':'Authoritative routing unavailable','submission_started':False},status_code=503)
         return await call_next(request)
     @app.exception_handler(RequestValidationError)
-    async def invalid(request,exc):return JSONResponse({'success':False,'message':'Invalid request'},status_code=422)
+    async def invalid(request,exc):
+        fields=[{'field':'.'.join('credential' if str(v)=='password' else str(v) for v in row.get('loc',())), 'type':row.get('type','invalid')} for row in exc.errors()]
+        return JSONResponse({'success':False,'message':'Invalid request','validation':fields},status_code=422)
     @app.get('/healthz')
     def health():return {'status':'ok','service':'isolated-account-router','accounts':len(routes),'standbyAccounts':sum(b.get('standby') is True for b in routes.values()),'ownedAccounts':sum('owner_kind' in b for b in routes.values()),'simulation':False,'execution_readiness_claimed':False}
     @app.get('/observer/assignments')

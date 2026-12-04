@@ -25,3 +25,11 @@ class ScannerOwnedReads(unittest.TestCase):
     self.assertEqual(client.post('/v1/scanner-quote',headers=headers,json={**body,'symbol':'OTHER'}).status_code,403)
     self.assertEqual(client.post('/v1/scanner-quote',json=body).status_code,401)
     self.assertEqual(sent,[])
+    original=sdk.symbol_info_tick
+    for tick in [None,NS(bid=0.,ask=0.,time_msc=0),NS(bid=1.1,ask=1.1001,time_msc=int(time.time()*1000)+7200000-10000)]:
+     sdk.symbol_info_tick=lambda *args,value=tick:value
+     bad=client.post('/v1/scanner-quote',headers=headers,json=body)
+     self.assertEqual(bad.status_code,409);self.assertEqual(bad.json()['code'],'MT5_QUOTES_UNAVAILABLE')
+    sdk.symbol_info_tick=original
+    self.assertEqual(client.post('/v1/scanner-quote',headers=headers,json=body).status_code,200)
+    self.assertEqual(sent,[])

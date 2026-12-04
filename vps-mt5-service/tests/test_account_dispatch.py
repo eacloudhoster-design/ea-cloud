@@ -21,6 +21,18 @@ class DispatchTests(unittest.TestCase):
   client=TestClient(create_dispatch_app([self.binding],'b'*64,lambda *a:(200,{'success':True,'simulation':True})))
   self.assertEqual(client.get('/observer/capabilities',headers=self.headers).status_code,503)
   self.assertEqual(client.post('/observer/sync-position',headers=self.headers,json=self.payload).status_code,503)
+ def test_validation_exposes_field_paths_without_private_inputs(self):
+  client=TestClient(create_dispatch_app([self.binding],'b'*64,self.forward))
+  r=client.post('/observer/scanner-check-order',headers=self.headers,json={'password':'private-value-must-not-leak'})
+  self.assertEqual(r.status_code,422);self.assertTrue(r.json()['validation']);self.assertNotIn('private-value-must-not-leak',r.text)
+ def test_owned_scanner_check_routes_complete_payload(self):
+  binding={**self.binding,'enrollment_state':'owned_session','owner_kind':'client','owner_id':7}
+  paths=[]
+  def forward(binding,path,payload):paths.append((path,payload));return 200,{'brokerChecked':True}
+  client=TestClient(create_dispatch_app([binding],'b'*64,forward))
+  r=client.post('/observer/scanner-check-order',headers=self.headers,json=dict(login=1,server='DemoFixture',password='fixture-private',symbol='EURUSD',direction='BUY',orderType='MARKET',entry=1.1,stopLoss=1.09,takeProfit=1.12,volume=.01))
+  self.assertEqual(r.status_code,200);self.assertEqual(paths[0][0],'/v1/scanner-check-order');self.assertEqual(paths[0][1]['volume'],.01)
+
  def test_remote_worker_and_live_mode_are_rejected(self):
   for changed in [{'url':'http://203.0.113.1:8201'},{'mode':'contest'}]:
    with self.assertRaises(ValueError):create_dispatch_app([{**self.binding,**changed}],'b'*64,self.forward)
