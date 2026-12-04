@@ -1,3 +1,4 @@
+import {scannerSetupFailure} from '../../../../lib/api-zod/src/scanner-setup';
 import {openActivityMonitor} from "@/lib/activity-monitor";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
@@ -17,6 +18,8 @@ export default function ScannerTradeAction({record,settings,clientToken,onSettin
   if(pending.current)return;
   if(!clientToken){setMessage('Sign in to execute this trade.');return;}
   if(!valid){setMessage('Analyse a readable chart before executing a trade.');return;}
+  const failure=scannerSetupFailure(report,new Date(record.createdAt).getTime());
+  if(failure){setMessage(failure.error);return;}
   openActivityMonitor(record.id,clientToken,false);
   pending.current=true;setSubmitting(true);setMessage('');onSettingsSaved?.(value);
   const controller=new AbortController();attempt.current=controller;const run=++generation.current;

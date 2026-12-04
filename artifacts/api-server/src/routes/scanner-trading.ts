@@ -1,3 +1,4 @@
+import {scannerSetupFailure} from '../../../../lib/api-zod/src/scanner-setup';
 import {queueScannerExecution,scannerExecutionStatus} from '../lib/scanner-execution-queue';
 import {executeScannerPlan} from '../lib/scanner-execution';
 import {scannerExecutionReceiptSchema} from "../../../../lib/api-zod/src/scanner-execution";
@@ -60,8 +61,9 @@ router.post('/execute',rateLimit({windowMs:60_000,limit:12,keyGenerator:req=>Str
     for(const outcome of checked.data.outcomes)void recordTradingActivity(req.scannerClientId!,'scanner',outcome.status==='accepted'?'success':'error',outcome.status==='accepted'?`Broker accepted scanner position ${outcome.position} · ticket #${outcome.ticket}`:`Scanner position ${outcome.position} rejected${outcome.reason?`: ${outcome.reason}`:''}`,{scanId,position:outcome.position,ticket:outcome.status==='accepted'?outcome.ticket:null});
    }
   });
-  const p=report.data,createdAt=new Date(row.createdAt).getTime(),ordered=p.signal==='BUY'?p.stopLoss!<p.entry!&&p.entry!<p.takeProfit!:p.takeProfit!<p.entry!&&p.entry!<p.stopLoss!,ratio=Math.abs(p.takeProfit!-p.entry!)/Math.abs(p.entry!-p.stopLoss!);
-  if(!ordered||!Number.isFinite(ratio)||ratio<2||!Number.isFinite(createdAt)||createdAt>Date.now()+1000||Date.now()-createdAt>15*60_000){res.status(409).json({error:'Scan a current chart with a valid trading setup.',code:'SCANNER_SETUP_INVALID'});return;}
+  const p=report.data;
+  const setupFailure=scannerSetupFailure(p,new Date(row.createdAt).getTime());
+  if(setupFailure){res.status(409).json(setupFailure);return;}
   const [account]=await db.select().from(clientSettingsTable).where(eq(clientSettingsTable.clientId,req.scannerClientId!)).limit(1);
   if(!account?.mt5Connected||!account.mt5Login||!account.mt5Server||!account.encryptedMt5Password){res.status(503).json({error:'Connect your MT5 account to execute this trade.',code:'MT5_ACCOUNT_REQUIRED'});return;}
   if(process.env.EA_SCANNER_EXECUTION_QUEUE==='1'){const queued=await queueScannerExecution(req,parsed.data,{mt5Login:account.mt5Login,mt5Server:account.mt5Server});res.status(queued.httpStatus).json(queued.body);return;}
