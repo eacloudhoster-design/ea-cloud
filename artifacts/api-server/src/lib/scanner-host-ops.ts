@@ -1,3 +1,4 @@
+import {waitForScannerQuote} from './scanner-quote-readiness';
 /** Private root controller operations for original-owner direct scanner intents. */
 import {createHash} from 'node:crypto';
 import {pool,db,appAccessTable,clientSettingsTable,mentorCopyPoliciesTable,scannerEntitlementsTable,scannerReportsTable} from '@workspace/db';
@@ -58,7 +59,7 @@ export async function runScannerHostCommand(input:any){
   const parsed=chartReportSchema.safeParse(saved?.report);
   if(!saved||saved.kind!=='chart'||!parsed.success||parsed.data.signal==='NO TRADE'||!parsed.data.symbol)throw Error('SCANNER_SETUP_EXPIRED');
   const report=parsed.data;
-  const data=await scannerMt5Read(row.owner_id,'quote',{symbol:report.symbol}) as any;
+  const data=await waitForScannerQuote(()=>scannerMt5Read(row.owner_id,'quote',{symbol:report.symbol}),()=>requestOwner(row.id),Math.min(Date.now()+5000,new Date(row.expires_at).getTime())) as any;
   const setup={...report,signal:report.signal as 'BUY'|'SELL',symbol:data?.requestedSymbol===report.symbol?data?.quote?.symbol:report.symbol,generatedAtMs:new Date(saved.createdAt).getTime(),chartClarity:'chartClarity' in report?report.chartClarity:undefined,confidence:'confidence' in report?report.confidence:null};
   const plan=planScannerOrder(setup,data?.quote,Number(row.lot_size),row.positions);
   if(!plan.eligible)throw Error('SCANNER_ORDER_BLOCKED');

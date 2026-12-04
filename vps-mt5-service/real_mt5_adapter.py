@@ -30,6 +30,9 @@ from trade_comment import valid_trade_comment
 
 class Mt5IntegrationError(PermissionError):pass
 
+def authorization_guard_denial(error):
+    return isinstance(error,Mt5IntegrationError) and str(error) in ('SESSION_AUTHORIZATION_EXPIRED','EMERGENCY_STOP_ACTIVE')
+
 
 class DemoSessionGrant(StrictModel):
     protocol: Literal['ea-mt5-demo-session-v1','ea-mt5-session-v1']
@@ -299,14 +302,16 @@ class RealMt5Adapter:
             if not self.__sdk.initialize(cfg.terminal_path,login=cfg.login,password=secret,server=cfg.server,portable=True,timeout=timeout):
                 raise Mt5IntegrationError('TERMINAL_INITIALIZATION_FAILED')
             self.__initialized=True;self._identity();return True
-        except Exception:
-            self._hold();self.shutdown()
+        except Exception as error:
+            if not authorization_guard_denial(error):self._hold()
+            self.shutdown()
             raise Mt5IntegrationError('SESSION_INITIALIZATION_REFUSED') from None
         finally:self.__last_initialize_ms=max(0,round((self.__monotonic()-initialize_started)*1000))
 
     def _identity(self,allow_disconnected=False):
+        # Expiry/Stop is denial of authority, not evidence of an unknown fill.
+        self._authorized()
         try:
-            self._authorized()
             if not self.__initialized:raise Mt5IntegrationError('SESSION_NOT_INITIALIZED')
             identity_started=time.monotonic()
             try:account=self.__sdk.account_info();terminal=self.__sdk.terminal_info()
@@ -329,7 +334,8 @@ class RealMt5Adapter:
             finally:self._metric('read_'+name+'_ms',time.monotonic()-started)
             if value is None:raise Mt5IntegrationError('SDK_READ_UNAVAILABLE')
             self._identity();return value
-        except Exception:
+        except Exception as error:
+            if authorization_guard_denial(error):raise
             self._hold();raise Mt5IntegrationError('SDK_READ_FAILED') from None
 
     def account_info(self):return self._identity()[0]
@@ -344,6 +350,12 @@ class RealMt5Adapter:
     def orders_get(self,**filters):return self._read('orders_get',**filters)
     def history_orders_get(self,*args,**filters):return self._read('history_orders_get',*args,**filters)
     def history_deals_get(self,*args,**filters):return self._read('history_deals_get',*args,**filters)
+    def scanner_quote_tick(self,symbol):
+        self._identity()
+        value=self.__sdk.symbol_info_tick(symbol)
+        self._identity()
+        return value # A warming/unavailable quote cannot submit a trade.
+
     def scanner_order_check(self,request):
         # Non-transactional broker validation. Never forwards to order_send.
         if not self.execution_authorized:raise Mt5IntegrationError('EXECUTION_NOT_AUTHORIZED')

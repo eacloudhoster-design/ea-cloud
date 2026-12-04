@@ -64,6 +64,22 @@ class RealAdapterTests(unittest.TestCase):
         return RealMt5Adapter(self.cfg,self.gateway,self.frame(**kw),self.key,secret,stop_checker=lambda:self.stop,clock=lambda:self.clock,monotonic=lambda:self.monotonic,sdk_loader=loader)
     def own(self,driver):
         SyncJournal(self.cfg.journal_path).open().close();lease=StateLease(self.cfg.journal_path);lease.acquire();driver.attach_owner(lease);self.leases.append(lease);return lease
+    def test_status_poll_at_expiry_or_stop_does_not_create_a_recovery_hold(self):
+        d=self.driver();self.own(d);self.connect(d)
+        self.stop=True
+        with self.assertRaises(Mt5IntegrationError):self.connect(d)
+        self.assertFalse(d.held)
+        self.stop=False;self.clock=250000;self.monotonic=250
+        with self.assertRaises(Mt5IntegrationError):self.connect(d)
+        self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
+    def test_expiry_does_not_clear_an_existing_hold(self):
+        d=self.driver();self.own(d);self.connect(d);d._hold();self.clock=250000;self.monotonic=250
+        with self.assertRaises(Mt5IntegrationError):self.connect(d)
+        self.assertTrue(d.held)
+    def test_quote_warmup_is_unavailable_market_data_without_a_fill_hold(self):
+        d=self.driver();self.own(d);self.connect(d);self.sdk.symbol_info_tick=lambda symbol:None
+        self.assertIsNone(d.scanner_quote_tick('EURUSD'));self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
+
     def test_unavailable_nontransactional_order_check_does_not_create_execution_hold(self):
         d=self.driver();self.own(d);self.connect(d)
         self.sdk.order_check=lambda request:None;self.sdk.last_error=lambda:(-2,'Invalid argument')
