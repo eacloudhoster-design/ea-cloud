@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-04T10:37:05.633736+00:00",
+  "updated_at": "2026-12-04T10:40:48.691063+00:00",
   "baseline": "731158d",
   "application_checkout": "/opt/ea-final-integration",
   "application_branch": "feat/production-trade-comments-scanner-20261204",
-  "deployment": "PR181 and PR182 merged; Render live dep-dc999au7bikc73f2pg6g; VPS production-workflows-20261204-e8374818 deployed gates closed; final journal issuer/error checkpoint pending rollout.",
+  "deployment": "PR181\u2013183 merged; Render live dep-dc99g5dg1s2s73acn180; VPS production-workflows-20261204-final; all financial gates closed. Final platform-disable renewal fence awaiting release pin.",
   "completed_implementation": [
     "Shared exact mentor bot comment formatter in native worker and backend; licensed bot resolver; copied market/pending/legacy endpoints use mandatory name; no fallback",
     "Scanner owned worker quote and broker check endpoints; direct scanner sender through existing absolute target journal with scan/client/account/slot stable scopes; no mentor broadcast",
@@ -78,9 +78,9 @@
   "new_financial_orders": 0,
   "verified_original_sessions": true,
   "accounts_flat": true,
-  "scanner_entitlement": "Missing for the original follower owner; production API correctly returns403 SCANNER_ACCESS_REQUIRED.",
+  "scanner_entitlement": "Absent; actual protected request403 SCANNER_ACCESS_REQUIRED; forged/no-session request401. Unchanged.",
   "native_adapter_tests": 56,
-  "controller_tests": 35,
+  "controller_tests": 36,
   "multiclient_simulation": {
     "mentors": 2,
     "clients": 64,
@@ -104,5 +104,8 @@
     "observed_database_connections": 6,
     "warm_db_roundtrip_ms": 284,
     "tls_connect_ms": 1916
-  }
+  },
+  "official_app_queue_polling_verified": true,
+  "original_sessions_reverified": true,
+  "journal_predecessor": "Actual original journal consumed signed predecessor verified read-only; live journal untouched."
 }

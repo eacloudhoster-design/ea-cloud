@@ -198,6 +198,7 @@ class Controller:
   with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=15) as r:d=json.load(r)
   return d.get('execution_enabled') is True and d.get('simulation') is False and d.get('account_mode')==cfg.account_mode and d.get('emergency_stop_active') is False and d.get('journal_holds')==0
  def renew_active(self,row,proof):
+  if os.environ.get('EA_BOT_EXECUTION_ENABLED')!='1' or emergency_stop_active() or not self.latest(dict(id=row['command_id'],owner_id=row['owner_id'])):raise Held('EXECUTION_RECOVERY_REQUIRED')
   from session_authority import make_grant
   import importlib.util
   spec=importlib.util.spec_from_file_location('production_policy',Path(__file__).with_name('production-execution-policy.py'));module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
@@ -271,6 +272,8 @@ class Controller:
   for row in self.db('watch'):
    if row['state']!='active':continue
    aliases=row['aliases']
+   if os.environ.get('EA_BOT_AUTHORIZATION_MODE')=='authenticated' and os.environ.get('EA_BOT_EXECUTION_ENABLED')!='1':
+    self.stop_accounts(aliases);self.quiesce_if_empty();self.finish(dict(id=row['command_id'],owner_id=row['owner_id']),'held',aliases,'EXECUTION_RECOVERY_REQUIRED');continue
    if row.get('copying_enabled') is False:
     self.stop_accounts(aliases);self.quiesce_if_empty();self.finish(dict(id=row['command_id'],owner_id=row['owner_id']),'stopped',aliases);continue
    expired=row['expires_at'] is None or self.clock()>=float(row['expires_at'])

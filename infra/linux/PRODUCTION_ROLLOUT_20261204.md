@@ -77,3 +77,5 @@ sudo systemctl restart ea-engine-gateway ea-bot-session-controller ea-bot-stop-c
 ```
 
 Do not delete releases, SQLite journals, holds or original evidence as part of rollback. Restoring an older API does not grant financial execution.
+
+The final controller fence also retires active authenticated runtimes when platform execution is disabled, and refuses lease renewal without the platform execution flag, current intent and clear emergency gates.36 controller tests pass. The public client bundle at `/ea-app/` contains the durable execution-status polling and uncertainty guard; both owner sessions remained valid after deployment. PR183 Render deployment `dep-dc99g5dg1s2s73acn180` is live. The final per-service deployment evidence remains under the immutable release and `/var/lib/ea-cloud/validation`.

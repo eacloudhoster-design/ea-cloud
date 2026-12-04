@@ -228,3 +228,13 @@ class ProductionPermitRefreshTests(unittest.TestCase):
   c=m.Controller(Path('/fixture/helper'),clock=lambda:300);c.db=lambda *a,**k:{};c.command=lambda *a,**k:self.fail('No issuer after expiry')
   with patch.dict(os.environ,{'EA_BOT_AUTHORIZATION_MODE':'authenticated'}):
    with self.assertRaises(m.Held):c.refresh_copy_permit(dict(command_id='fixture',owner_id=7,expires_at=299))
+
+class ProductionExecutionGateTests(unittest.TestCase):
+ def test_disabled_platform_cannot_renew_and_retires_an_active_runtime(self):
+  c=m.Controller(Path('/fixture/helper'));events=[]
+  c.db=lambda action,**kw:[dict(state='active',aliases=['fixture'],command_id='original',owner_id=7)] if action=='watch' else self.fail('Disabled controller must not request new authority')
+  c.stop_accounts=lambda aliases:events.append(('stop',aliases));c.quiesce_if_empty=lambda:None;c.finish=lambda job,state,aliases,code:events.append(('finish',state))
+  with patch.dict(os.environ,{'EA_BOT_AUTHORIZATION_MODE':'authenticated','EA_BOT_EXECUTION_ENABLED':'0'}):
+   c.watch()
+   with self.assertRaises(m.Held):c.renew_active(dict(command_id='original',owner_id=7),{})
+  self.assertEqual(events,[('stop',['fixture']),('finish','held')])
