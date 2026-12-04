@@ -30,6 +30,12 @@ def remote_repository(value):
         raise ValueError('Use remote endpoint without embedded credentials or URL parameters')
     return value
 
+def b2_repository(endpoint,bucket):
+    endpoint=endpoint.strip().removeprefix('https://').rstrip('/')
+    if not re.fullmatch(r's3\.[a-z0-9-]+\.backblazeb2\.com',endpoint):raise ValueError('Copy the Backblaze S3 endpoint hostname')
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,61}[a-z0-9]',bucket):raise ValueError('Use a DNS-compatible private bucket name')
+    return remote_repository('s3:https://'+endpoint+'/'+bucket+'/production')
+
 def verify_offsite():
     path=Path('/etc/ea-cloud/offsite.env');info=path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o077:raise ValueError('Private offsite environment required')
@@ -58,7 +64,7 @@ def verify_offsite():
     print(json.dumps(report))
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('mode',choices=['email','offsite','verify-offsite']);a=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('mode',choices=['email','offsite','offsite-b2','verify-offsite']);a=parser.parse_args()
     if os.geteuid()!=0 or not os.isatty(0):raise ValueError('Root and an interactive private terminal required')
     os.umask(0o077)
     if a.mode=='verify-offsite':return verify_offsite()
@@ -71,7 +77,9 @@ def main():
         atomic_private('/etc/ea-cloud/email-alerts.env',environment(dict(EA_ALERT_EMAIL_TO='eacloudhoster@gmail.com',EA_ALERT_SMTP_HOST='smtp.gmail.com',EA_ALERT_SMTP_USER=sender,EA_ALERT_SMTP_PASSWORD_FILE=secret)))
         print('Private SMTP binding saved. No email sent and no timer enabled.')
     else:
-        repository=remote_repository(input('Existing/approved restic repository URL: ').strip())
+        if a.mode=='offsite-b2':
+            repository=b2_repository(input('Backblaze bucket S3 endpoint: '),input('Private bucket name: ').strip())
+        else:repository=remote_repository(input('Existing/approved restic repository URL: ').strip())
         key=Path('/etc/ea-cloud/recovery-keys/offsite.password')
         if key.exists():
             mode=input('Use the prepared NEW-repository password or supply an EXISTING-repository password? [new/existing]: ').strip()
