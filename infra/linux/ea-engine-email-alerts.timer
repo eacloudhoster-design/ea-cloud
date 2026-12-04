@@ -1,0 +1,8 @@
+[Unit]
+Description=EA Cloud email alert retry schedule
+[Timer]
+OnBootSec=90
+OnUnitActiveSec=60
+Persistent=yes
+[Install]
+WantedBy=timers.target
