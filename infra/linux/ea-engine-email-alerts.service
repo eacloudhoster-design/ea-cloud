@@ -1,0 +1,15 @@
+[Unit]
+Description=EA Cloud private SMTP monitoring outbox
+After=network-online.target
+[Service]
+Type=oneshot
+# Install with an immutable release path only after reviewing SMTP configuration.
+EnvironmentFile=/etc/ea-cloud/email-alerts.env
+ExecStart=/usr/bin/python3 /opt/ea-cloud/infra/linux/engine-email-alerts.py --send
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ReadWritePaths=/var/lib/ea-cloud/monitor
+TimeoutStartSec=180
