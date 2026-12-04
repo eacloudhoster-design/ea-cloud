@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-04T10:15:09.964757+00:00",
+  "updated_at": "2026-12-04T10:37:05.633736+00:00",
   "baseline": "731158d",
   "application_checkout": "/opt/ea-final-integration",
   "application_branch": "feat/production-trade-comments-scanner-20261204",
-  "deployment": "Not deployed; financial execution disabled; code commit and combined main-based integration pending.",
+  "deployment": "PR181 and PR182 merged; Render live dep-dc999au7bikc73f2pg6g; VPS production-workflows-20261204-e8374818 deployed gates closed; final journal issuer/error checkpoint pending rollout.",
   "completed_implementation": [
     "Shared exact mentor bot comment formatter in native worker and backend; licensed bot resolver; copied market/pending/legacy endpoints use mandatory name; no fallback",
     "Scanner owned worker quote and broker check endpoints; direct scanner sender through existing absolute target journal with scan/client/account/slot stable scopes; no mentor broadcast",
@@ -68,12 +68,41 @@
     "api_build": "passed"
   },
   "remaining": [
-    "Combine application and canonical deployed native source on current main without deleting main-only files",
-    "Complete focused regression/build and new technical schema deployment",
-    "Stage immutable VPS release and deploy hosted backend with all financial gates closed",
-    "Fresh bounded original-owner demo authorization for new broker-side comments and scanner sender verification",
-    "Capacity expansion or safe space recovery required before new terminal admission; no purchases or migrations authorized"
+    "Fresh original-owner bounded demo authorization for new broker comments and Chart Scanner sender; no current financial window",
+    "Original follower owner needs existing legitimate Chart Scanner entitlement via current superadmin workflow; do not invent or alter subscriptions",
+    "Additional terminals remain below signed image+2GiB physical reserve; no infrastructure purchase authorized",
+    "Broker-backed partial closure remains deferred under the0.01-lot cap; existing offline logic verified",
+    "Fresh-account source installer and other brokers not claimed financially verified; live production authorization still required"
   ],
   "production_ready": false,
-  "new_financial_orders": 0
+  "new_financial_orders": 0,
+  "verified_original_sessions": true,
+  "accounts_flat": true,
+  "scanner_entitlement": "Missing for the original follower owner; production API correctly returns403 SCANNER_ACCESS_REQUIRED.",
+  "native_adapter_tests": 56,
+  "controller_tests": 35,
+  "multiclient_simulation": {
+    "mentors": 2,
+    "clients": 64,
+    "owned_sessions": 128,
+    "broker_orders": 0,
+    "isolation": true,
+    "stop": true,
+    "replay": true
+  },
+  "five_broker_simulation": "Passed after updating explicit replay to the exact current captured target, rather than an older cold-test revision.",
+  "resources": {
+    "disk_percent": 98,
+    "free_bytes": 1715269632,
+    "ram_mib": 3915,
+    "last_available_mib": 772,
+    "swap_mib": 2047,
+    "last_used_swap_mib": 2012,
+    "new_terminal_minimum_disk_bytes": 2353852125,
+    "reproducible_cache_bytes_removed": 35145131,
+    "database_max_connections": 20,
+    "observed_database_connections": 6,
+    "warm_db_roundtrip_ms": 284,
+    "tls_connect_ms": 1916
+  }
 }

@@ -3,7 +3,8 @@
 Only an explicit operator command signs a short-lived session. Execution grants
 require a reviewed enabled client configuration and an explicit confirmation.
 """
-import argparse,json,os,secrets,stat,time,subprocess,hashlib,hmac
+import argparse,json,os,secrets,stat,time,subprocess,hashlib,hmac,sqlite3
+from contextlib import closing
 from pathlib import Path
 from demo_worker import DemoAccount
 from private_ipc import sign,verify
@@ -41,12 +42,17 @@ def journal_predecessor(root,config,gateway,key):
     if witness.is_symlink():raise ValueError('Journal witness must not be redirected')
     binding=witness.read_text()
     if binding==state_binding(config,gateway,key):return None
+    journal=Path(config.journal_path)
+    if str(journal).startswith('Z:'):journal=Path(str(journal)[2:].replace('\\','/'))
+    with closing(sqlite3.connect('file:'+str(journal)+'?mode=ro',uri=True)) as db:
+        accepted={row[0]:tuple(row[1:]) for row in db.execute('SELECT id_hash,scope,issued_ms,expires_ms FROM real_sdk_authorizations')}
     candidates=[root/'mt5-session-authorization',*root.glob('issued-*.json'),*root.glob('retired-*')]
     for path in candidates:
         if not path.is_file():continue
         try:
             frame=private_file(path);old=DemoSessionGrant.model_validate(verify(frame,key,'request'))
-            if legacy_binding(old.assignment_digest,key)==binding:return frame
+            consumed=accepted.get(hashlib.sha256(old.authorization_id.encode()).hexdigest())==(old.scope,old.issued_ms,old.expires_ms)
+            if consumed and legacy_binding(old.assignment_digest,key)==binding:return frame
         except Exception:continue
     raise ValueError('Signed historical journal authorization required; journal is preserved')
 

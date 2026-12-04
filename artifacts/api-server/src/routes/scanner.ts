@@ -66,7 +66,7 @@ function requestSignal(res: Response) {
   return { signal: controller.signal, dispose: () => res.off("close", close) };
 }
 router.use("/app/scanner/live-shot", liveShotRouter);
-router.get("/app/scanner/status", (_req, res) => res.json({ ...scannerConfiguration(), executionAvailable: false }));
+router.get("/app/scanner/status", (_req, res) => res.json({ ...scannerConfiguration(), executionAvailable: process.env.EA_SCANNER_EXECUTION_QUEUE==='1' && process.env.EA_MT5_MANAGEMENT_ONLY!=='1' && process.env.EA_RELEASE_MODE!=='nontrading' }));
 router.get("/app/scanner/history", async (req: ClientRequest, res) => {
   const page = Number(req.query.page ?? 1);
   if (!Number.isInteger(page) || page < 1 || page > 500) { res.status(400).json({ error: "Invalid history page." }); return; }
