@@ -15,6 +15,10 @@ class AdmissionTests(unittest.TestCase):
   self.assertEqual(r['reasons'],['DISK_RESERVE_REQUIRED','CPU_CAPACITY_BUSY'])
  def test_invalid_measurement_fails_closed(self):
   with self.assertRaises(ValueError):m.evaluate(float('nan'),3*m.GIB,m.GIB,2,.1)
+ def test_first_boot_growth_cannot_consume_management_disk_reserve(self):
+  r=m.evaluate(3*m.GIB,3*m.GIB,m.GIB//4,2,.1,growth_bytes=2*m.GIB)
+  self.assertEqual(r['reasons'],['DISK_RESERVE_REQUIRED'])
+  self.assertEqual(r['required_disk_bytes'],4*m.GIB+m.GIB//4)
  def test_consumer_does_not_claim_or_run_helper_when_full(self):
   spec=importlib.util.spec_from_file_location('consumer',Path(__file__).with_name('provisioning-intent-consumer.py'))
   consumer=importlib.util.module_from_spec(spec);spec.loader.exec_module(consumer)
