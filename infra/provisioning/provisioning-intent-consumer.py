@@ -7,9 +7,15 @@ def resource_preflight():
  import importlib.util
  spec=importlib.util.spec_from_file_location('ea_provisioning_resources',Path(__file__).with_name('resource-admission.py'))
  resource=importlib.util.module_from_spec(spec);spec.loader.exec_module(resource)
- # Minimum host reserve before claiming a queue record. The driver subsequently
- # adds the exact image size under its existing serialized allocation lock.
- return resource.snapshot('/var/lib/ea-cloud')['admit_new_account']
+ # Include first-boot Wine growth before claiming. With no image selected yet,
+ # admit only if at least one pinned broker image can fit; the driver rechecks
+ # the actual selected image under its serialized allocation lock.
+ config=json.loads(Path('/etc/ea-cloud/private-provisioner/worker-driver.json').read_text())
+ images={row['image'] for row in config.get('dynamic_images',{}).values()}
+ if not images:return False
+ minimum=min(sum(p.stat().st_size for p in Path(image).rglob('*') if p.is_file()) for image in images)
+ growth=max(2*1024**3,int(config.get('wine_bootstrap_growth_bytes',2*1024**3)))
+ return resource.snapshot('/var/lib/ea-cloud',minimum,config,growth_bytes=growth)['admit_new_account']
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--helper',type=Path,required=True);a=p.parse_args()

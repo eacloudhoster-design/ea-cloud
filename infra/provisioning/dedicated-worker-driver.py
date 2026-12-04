@@ -186,7 +186,10 @@ class SystemdHost:
   import importlib.util
   spec=importlib.util.spec_from_file_location('ea_resource_admission',Path(__file__).with_name('resource-admission.py'))
   admission=importlib.util.module_from_spec(spec);spec.loader.exec_module(admission)
-  resources=admission.snapshot(home.parent,image_bytes,self.config)
+  # Wine first boot materializes Windows support files beyond the clean image.
+  # Keep the management reserve AFTER that growth, not just after copying images.
+  growth=max(2*1024**3,int(self.config.get('wine_bootstrap_growth_bytes',2*1024**3)))
+  resources=admission.snapshot(home.parent,image_bytes,self.config,growth_bytes=growth)
   # Before identity creation or allocation: a held request never evicts an account.
   if not resources['admit_new_account']:
    raise RuntimeError('RESOURCE_CAPACITY_HELD: '+','.join(resources['reasons']))
