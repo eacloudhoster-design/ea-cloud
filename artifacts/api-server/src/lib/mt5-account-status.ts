@@ -55,10 +55,11 @@ export async function readBoundAccount(login: string | number, server: string, p
     owner={kind:data.owner_kind,id:data.owner_id};
   }
   const validJournal=readonly ? data.protocol==="EA_READ_ONLY_STATUS_V1" && data.financial_routes===false && data.execution_enabled===false && data.journal_bound===false && data.journal_holds===null && (data.emergency_stop_active===null || typeof data.emergency_stop_active==="boolean") : typeof data?.emergency_stop_active==="boolean" && data.journal_bound===true && Number.isSafeInteger(data.journal_holds) && data.journal_holds>=0;
+  const liveStatusAllowed=data?.account_mode==="live" && ((readonly && data.execution_enabled===false) || (process.env.EA_BOT_LIVE_EXECUTION_ENABLED==="1" && owner!==undefined));
   const validBroker=typeof data?.broker==="string"&&/^[a-z0-9][a-z0-9-]{0,63}$/.test(data.broker);
-  if(data?.success===true && (!validBroker || (data.account_mode==="live" && !(readonly && data.execution_enabled===false))))
+  if(data?.success===true && (!validBroker || (data.account_mode==="live" && !liveStatusAllowed)))
     throw new AccountBindingError("UNSUPPORTED_ACCOUNT_CONFIGURATION",422);
-  if (!response.ok || data?.success !== true || data.connected !== true || data.simulation !== false || (data.account_mode !== "demo" && !(data.account_mode === "live" && readonly && data.execution_enabled === false)) ||
+  if (!response.ok || data?.success !== true || data.connected !== true || data.simulation !== false || (data.account_mode !== "demo" && !liveStatusAllowed) ||
       data.login !== Number(login) || data.server !== server || !validBroker || !["mentor","client"].includes(data.role) ||
       typeof data.execution_enabled !== "boolean" || !validJournal || !Number.isSafeInteger(data.open_positions) || data.open_positions < 0 || !Number.isSafeInteger(data.pending_orders) || data.pending_orders < 0)
     throw Error("Provisioned account verification unavailable");
