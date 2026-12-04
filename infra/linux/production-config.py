@@ -61,6 +61,12 @@ def verify_offsite():
     report=dict(observed_at=time.time(),remote_backup_verified=True,repository_check_passed=True,
         consistent_bundle_restore_verified=True,restore_directory=str(target),execution_started=False)
     atomic_private('/var/lib/ea-cloud/monitor/offsite-recovery-verification.json',json.dumps(report,indent=2)+'\n')
+    # Record the completed upload for the existing host monitor without requiring
+    # a second immediate backup just to refresh its status file. No secrets here.
+    status=Path('/var/lib/ea-cloud/monitor/offsite-status.json')
+    atomic_private(status,json.dumps(dict(configured=True,offsite_verified=True,
+        observed_at=report['observed_at'],reason='Remote backup and consistent recovery bundle verified'))+'\n')
+    status.chmod(0o644)
     print(json.dumps(report))
 
 def main():

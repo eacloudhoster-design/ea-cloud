@@ -41,12 +41,11 @@ For either a successfully initialized new repository or an existing one:
 
 ```sh
 sudo /usr/local/sbin/ea-cloud-production-config verify-offsite
-sudo systemctl start ea-offsite.service
 sudo systemctl enable --now ea-offsite.timer
 sudo cat /var/lib/ea-cloud/monitor/offsite-recovery-verification.json
 ```
 
-The verification uploads EXISTING local backups, checks the repository, restores the newest existing consistent recovery bundle into a new0700 audit directory, and compares SHA256. It does not repeat a database migration/local backup, delete retention, overwrite live files or start a restored worker. All three booleans `remote_backup_verified`, `repository_check_passed` and `consistent_bundle_restore_verified` must be true. The initial upload may take time; do not treat command acceptance or timer enablement as backup evidence. Keep both encryption-password escrow and remote credentials available privately; never post either.
+The verification uploads EXISTING local backups, checks the repository, restores the newest existing consistent recovery bundle into a new0700 audit directory, and compares SHA256. It also refreshes the host monitor's offsite-status file after successful recovery, avoiding a duplicate immediate upload. It does not repeat a database migration/local backup, delete retention, overwrite live files or start a restored worker. All three booleans `remote_backup_verified`, `repository_check_passed` and `consistent_bundle_restore_verified` must be true. The initial upload may take time; do not treat command acceptance or timer enablement as backup evidence. Keep both encryption-password escrow and remote credentials available privately; never post either.
 
 ## Remaining agent-owned cutover after credentials
 
