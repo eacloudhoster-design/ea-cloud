@@ -38,6 +38,7 @@ def signed_execution_grant(directory,config,now=None):
 
 def assess(report):
  alerts=[unit+': service unavailable' for unit,state in report['services'].items() if state!='active']
+ alerts += ['Infrastructure upgrade/admission hold: '+reason for reason in report.get('resource_capacity',{}).get('reasons',[])]
  alerts += [a['alias']+': revoked execution worker remains active' for a in report.get('engine_enrollments',[]) if a.get('state')=='owner_suspended' and a.get('service_state')=='active']
  alerts += [a['alias']+': engine journal requires reconciliation' for a in report.get('engine_enrollments',[]) if isinstance(a.get('journal_holds'),int) and a['journal_holds']>0]
  alerts += [a['alias']+': execution journal unavailable' for a in report.get('engine_enrollments',[]) if a.get('state')=='owned_session' and a.get('journal_holds') is None]
@@ -100,7 +101,17 @@ if __name__=='__main__':
  if os.geteuid()!=0:raise SystemExit('Root required for private metadata inspection')
  import argparse
  parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path);args=parser.parse_args()
- report=inventory();report['alerts']=assess(report)
+ report=inventory()
+ try:
+  import importlib.util
+  resource_path=Path(__file__).with_name('resource-admission.py')
+  if not resource_path.is_file():resource_path=Path(__file__).parent.parent/'provisioning/resource-admission.py'
+  spec=importlib.util.spec_from_file_location('ea_resource_monitor',resource_path)
+  resource=importlib.util.module_from_spec(spec);spec.loader.exec_module(resource)
+  report['resource_capacity']=resource.snapshot('/var/lib/ea-cloud')
+ except Exception:
+  report['resource_capacity']={'admit_new_account':False,'reasons':['RESOURCE_MEASUREMENT_UNAVAILABLE']}
+ report['alerts']=assess(report)
  if args.output:
   # Fixed destination; no user-selected path or credential file replacement.
   if args.output!=Path('/var/lib/ea-cloud/monitor/engine-status.json'):raise SystemExit('Unsupported inventory destination')

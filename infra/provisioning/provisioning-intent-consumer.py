@@ -3,6 +3,14 @@
 import argparse,fcntl,json,os,subprocess,sys
 from pathlib import Path
 
+def resource_preflight():
+ import importlib.util
+ spec=importlib.util.spec_from_file_location('ea_provisioning_resources',Path(__file__).with_name('resource-admission.py'))
+ resource=importlib.util.module_from_spec(spec);spec.loader.exec_module(resource)
+ # Minimum host reserve before claiming a queue record. The driver subsequently
+ # adds the exact image size under its existing serialized allocation lock.
+ return resource.snapshot('/var/lib/ea-cloud')['admit_new_account']
+
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--helper',type=Path,required=True);a=p.parse_args()
  if os.geteuid()!=0 or not str(a.helper).startswith('/opt/ea-cloud/releases/') or not a.helper.is_file():raise ValueError('PRIVATE_ENROLLMENT_HOST_REQUIRED')
@@ -10,6 +18,8 @@ def main():
  # Preserve the existing provisioner's closed-stop admission rule: keep queued
  # requests queued during an execution window, rather than failing their claim.
  if os.environ.get('EA_ISOLATED_READONLY_PROVISIONING')!='1' and not all((Path('/etc/ea-cloud/acceptance')/n).is_file() for n in ('XAUUSD.STOP','XAUUSD.CLEANUP_STOP')):return
+ if not resource_preflight():
+  print(json.dumps(dict(event='provisioning_capacity_deferred',queue_claimed=False,existing_accounts_affected=False)),flush=True);return
  r=subprocess.run(['node',str(a.helper)],input=b'{"action":"provision-once"}',stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=450,check=True)
  v=json.loads(r.stdout)
  if not isinstance(v,dict) or type(v.get('processed')) is not bool or v.get('processed') and (v.get('executionEnabled') is not False or v.get('state') not in ('connected','awaiting_verification','review_required')):raise ValueError('ENROLLMENT_RESULT_UNCERTAIN')

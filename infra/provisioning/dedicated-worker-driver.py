@@ -183,10 +183,13 @@ class SystemdHost:
   require(not home.exists())
   image=Path(template['image']);image_bytes=sum(p.stat().st_size for p in image.rglob('*') if p.is_file())
   # Admission uses physical resources, never an account-count quota.
-  reserve=int(self.config.get('wine_prefix_reserve_bytes',2*1024*1024*1024))
-  require(shutil.disk_usage(home.parent).free>=image_bytes+reserve)
-  mem={x.split(':')[0]:int(x.split()[1])*1024 for x in Path('/proc/meminfo').read_text().splitlines()}
-  require(mem.get('MemAvailable',0)>=int(self.config.get('worker_memory_reserve_bytes',512*1024*1024)))
+  import importlib.util
+  spec=importlib.util.spec_from_file_location('ea_resource_admission',Path(__file__).with_name('resource-admission.py'))
+  admission=importlib.util.module_from_spec(spec);spec.loader.exec_module(admission)
+  resources=admission.snapshot(home.parent,image_bytes,self.config)
+  # Before identity creation or allocation: a held request never evicts an account.
+  if not resources['admit_new_account']:
+   raise RuntimeError('RESOURCE_CAPACITY_HELD: '+','.join(resources['reasons']))
   used_ports={s['port'] for s in self.config.get('slots',[])}
   with sqlite3.connect(Path(self.config['state_root'])/'allocations.sqlite3') as db:
    for row in db.execute('SELECT config FROM runtime_slots'):used_ports.add(json.loads(row[0])['port'])
