@@ -1,0 +1,10 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {build} from '../../artifacts/api-server/node_modules/esbuild/lib/main.js';
+const b=await build({entryPoints:['artifacts/api-server/src/lib/mt5-account-status.ts'],bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'private-gateway-fixture',setup(p){p.onResolve({filter:/mt5-endpoint$/},()=>({path:'endpoint',namespace:'fixture'}));p.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const MT5_VPS_BASE="https://fixture.invalid";export const mt5Headers=()=>({});export const mt5ConfigurationIssues=()=>[];',loader:'js'}));}}]});
+const {readBoundAccount:read}=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64'));
+test('live status requires explicit deployment gate plus exact owner, broker, journal and emergency proof',async()=>{
+ const old=global.fetch,flag=process.env.EA_BOT_LIVE_EXECUTION_ENABLED;
+ const proof={success:true,connected:true,simulation:false,account_mode:'live',login:7,server:'Fixture',broker:'justmarkets',role:'client',owner_kind:'client',owner_id:9,execution_enabled:true,emergency_stop_active:false,journal_bound:true,journal_holds:0,open_positions:0,pending_orders:0};let value=proof;
+ global.fetch=async()=>Response.json(value);
+ try{delete process.env.EA_BOT_LIVE_EXECUTION_ENABLED;await assert.rejects(read('7','Fixture','fixture',{kind:'client',id:9}));process.env.EA_BOT_LIVE_EXECUTION_ENABLED='1';assert.equal((await read('7','Fixture','fixture',{kind:'client',id:9})).account_mode,'live');for(const patch of [{owner_id:10},{owner_id:undefined,owner_kind:undefined},{login:8},{server:'Other'},{journal_bound:false},{journal_holds:1},{emergency_stop_active:true},{simulation:true}]){value={...proof,...patch};await assert.rejects(read('7','Fixture','fixture',{kind:'client',id:9}));}}
+ finally{global.fetch=old;if(flag===undefined)delete process.env.EA_BOT_LIVE_EXECUTION_ENABLED;else process.env.EA_BOT_LIVE_EXECUTION_ENABLED=flag;}
+});

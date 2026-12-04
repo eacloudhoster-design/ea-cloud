@@ -62,7 +62,7 @@ def inventory():
     finally:db.close()
    accounts.append({'alias':alias,'broker':c.get('broker'),'role':c.get('role'),'account_mode':c.get('account_mode'),'enabled':c.get('enabled') is True,'execution_approved':c.get('execution_approved') is True,'journal_holds':holds,'journal_inspected':holds is not None})
   except Exception:accounts.append({'alias':file.parent.name,'status':'inspection_unavailable'})
- units=['ea-mt5-api','ea-simulation','ea-jm-demo-terminal','ea-jm-demo-readonly-api','ea-account-terminal@jm-client-demo','ea-account-readonly@jm-client-demo','ssh','fail2ban']
+ units=['ea-engine-gateway','ea-readonly-account-relay','ea-private-provisioner','ea-bot-session-controller','ea-bot-stop-controller','ea-scanner-session-controller','ea-execution-gates','ssh','fail2ban']
  services={u:subprocess.run(['systemctl','is-active',u],capture_output=True,text=True,timeout=3).stdout.strip() for u in units}
  enrollment=[];engine_grant_active=False
  state=Path('/var/lib/ea-cloud/engine-enrollment/enrollments.sqlite3')

@@ -1,5 +1,7 @@
 # Production completion checkpoint
 
+> Latest acceptance: copied opening/closing comments and Chart Scanner market SELL are now broker-confirmed. See SCANNER_MARKET_ACCEPTANCE_20261204.md. Earlier pending-acceptance statements below describe historical checkpoints. Financial execution is currently disabled and protections restored.
+
 Baseline: broker acceptance731158d (opening8.506s, SL/TP6.547s, closure6.112s). The owner accepted functionality and retired the five-second target. These results are preserved; they do not verify the newly changed human-readable broker comment or the scanner sender.
 
 ## New implementation
