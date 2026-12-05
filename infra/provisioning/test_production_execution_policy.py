@@ -31,3 +31,15 @@ class ProductionPolicyTests(unittest.TestCase):
   with self.assertRaisesRegex(ValueError,'SOURCE'):m.policy_from_owner(self.config(),owner,0)
   owner=self.owner();owner['settings']['maxLotSize']='nan'
   with self.assertRaisesRegex(ValueError,'RISK'):m.policy_from_owner(self.config(),owner,0)
+ def test_empty_saved_filter_matches_unset_without_weakening_other_limits(self):
+  for value in [None,'','  \t ',[], '[]']:
+   for scanner_only in [False,True]:
+    owner=self.owner();owner['settings']['symbolFilters']=value
+    policy=m.policy_from_owner(self.config(),owner,0,scanner_only=scanner_only)
+    self.assertTrue(all(symbols==['*'] for symbols in policy.allowed_sources.values()))
+    self.assertEqual(len(policy.allowed_sources),1 if scanner_only else 2)
+    self.assertEqual(policy.max_volume,.03);self.assertEqual(policy.max_daily_drawdown,4)
+ def test_explicit_invalid_filter_does_not_become_unrestricted(self):
+  for value in ['not-json','{}','"EURUSD"','[null]', '[""]']:
+   owner=self.owner();owner['settings']['symbolFilters']=value
+   with self.assertRaises(ValueError):m.policy_from_owner(self.config(),owner,0)
