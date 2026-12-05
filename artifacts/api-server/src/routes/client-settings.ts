@@ -72,7 +72,7 @@ router.patch("/app/trading-controls", requireClientAuth, async (req: any, res) =
         req.log.warn({event:'bot_activation_rejected',reason:'DEPLOYMENT_EXECUTION_DISABLED'},'Bot activation blocked by existing safety controls');
         res.status(409).json({code:'EXECUTION_NOT_APPROVED',reason:'DEPLOYMENT_EXECUTION_DISABLED',error:'Trading is disabled in this deployment.',action:'An approved execution deployment is required.'});return;
       }
-      const session=await queueBotSession(req,copyingEnabled,updates);
+      const session=await queueBotSession(req,copyingEnabled,updates,req.get('X-EA-Expected-Bot-Command'));
       req.log.info({event:'bot_control_intent',command:copyingEnabled?'start':'stop',commandId:session.commandId},'Authenticated bot intent persisted');
       res.setHeader('Cache-Control','no-store');res.status(202).json({copyingEnabled:false,copyingRequested:session.desired,botRunning:false,activation:null,executionSession:session});return;
     }

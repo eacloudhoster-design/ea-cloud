@@ -14,12 +14,19 @@ export async function botSessionControls(clientId:number){
  const [row]=await db.select({settings:clientSettingsTable,session:sql<any>`(SELECT json_build_object('commandId',command_id,'desired',desired,'state',state,'errorCode',error_code,'expiresAt',expires_at,'updatedAt',updated_at) FROM ea_bot_runtime WHERE owner_id=${clientId})`}).from(clientSettingsTable).where(eq(clientSettingsTable.clientId,clientId)).limit(1);
  return row??{settings:undefined,session:null};
 }
-export async function queueBotSession(req:{headers:{cookie?:string};clientId:number},enabled:boolean,updates:Record<string,unknown>={}){
+export async function queueBotSession(req:{headers:{cookie?:string};clientId:number},enabled:boolean,updates:Record<string,unknown>={},expectedCommandId?:string){
  const token=readSessionCookie(req,'client');if(!token)throw Error('BOT_SESSION_REQUIRED');
  const id=randomUUID(),hash=createHash('sha256').update(token).digest('hex');
  return withPoolClient(pool,async db=>{try{
   await db.query('BEGIN');
   await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['ea-bot-owner:'+req.clientId]);
+  // A repair retry may replace only the exact intent the owner last submitted.
+  // A newer Stop (including one from another device) must always win.
+  if(expectedCommandId!==undefined){
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(expectedCommandId))throw Error('BOT_CONTROL_CHANGED');
+   const current=(await db.query('SELECT command_id FROM ea_bot_runtime WHERE owner_id=$1',[req.clientId])).rows[0];
+   if(current?.command_id!==expectedCommandId.toLowerCase())throw Error('BOT_CONTROL_CHANGED');
+  }
   // A queued Start is not copying permission. Stop revokes preference immediately.
   const names:Record<string,string>={lotMode:'lot_mode',fixedLotSize:'fixed_lot_size',riskPercent:'risk_percent',lotMultiplier:'lot_multiplier',maxDailyDrawdown:'max_daily_drawdown',maxOpenTrades:'max_open_trades',maxLotSize:'max_lot_size',symbolFilters:'symbol_filters'};
   const entries=Object.entries(updates);if(entries.some(([k])=>!names[k]))throw Error('INVALID_BOT_SETTINGS');
