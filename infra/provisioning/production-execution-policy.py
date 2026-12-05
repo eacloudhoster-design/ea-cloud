@@ -20,7 +20,10 @@ def policy_from_owner(config, owner, clock_offset, scanner_only=False):
     count=min(positive(policy['max_open_trades']),positive(settings['maxOpenTrades']))
     drawdown=min(positive(policy['max_daily_drawdown']),positive(settings['maxDailyDrawdown']))
     symbols=settings.get('symbolFilters')
-    if isinstance(symbols,str):symbols=json.loads(symbols)
+    if isinstance(symbols,str):
+        # The existing client form saves an empty text field for no filter.
+        # Treat it exactly like unset/[]; malformed explicit JSON still fails.
+        symbols=json.loads(symbols) if symbols.strip() else []
     if symbols is None or symbols==[]:symbols=['*']
     if not isinstance(symbols,list) or not symbols or any(not isinstance(s,str) or not s or len(s)>64 for s in symbols):
         raise ValueError('VALID_CLIENT_SYMBOL_SETTINGS_REQUIRED')
