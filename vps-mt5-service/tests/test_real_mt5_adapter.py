@@ -72,6 +72,26 @@ class RealAdapterTests(unittest.TestCase):
         self.stop=False;self.clock=250000;self.monotonic=250
         with self.assertRaises(Mt5IntegrationError):self.connect(d)
         self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
+    def test_failed_nontransactional_initialization_retries_without_permanent_hold(self):
+        d=self.driver();self.own(d);self.sdk.initialize=lambda *a,**k:False
+        with self.assertRaises(Mt5IntegrationError):self.connect(d)
+        self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
+        diagnostic=json.loads(Path(self.cfg.journal_path+'.initialization-status.json').read_text())
+        self.assertEqual(diagnostic['code'],'TERMINAL_INITIALIZATION_FAILED');self.assertTrue(diagnostic['retryable'])
+        self.sdk.initialize=lambda *a,**k:True
+        self.assertTrue(self.connect(d));self.assertTrue(d.execution_authorized)
+    def test_busy_initialization_fence_retries_without_dropping_replay_state(self):
+        d=self.driver();self.own(d);self.connect(d)
+        busy=sqlite3.OperationalError('fixture lock');busy.sqlite_errorcode=sqlite3.SQLITE_BUSY
+        with patch('real_mt5_adapter.sqlite3.connect',side_effect=busy):
+            with self.assertRaises(Mt5IntegrationError):self.connect(d)
+        self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
+        self.assertTrue(self.connect(d));self.assertTrue(d.execution_authorized)
+    def test_initialization_failure_preserves_existing_uncertainty_hold(self):
+        d=self.driver();self.own(d);self.connect(d);d._hold();d.shutdown()
+        self.sdk.initialize=lambda *a,**k:False
+        with self.assertRaises(Mt5IntegrationError):self.connect(d)
+        self.assertTrue(d.held);self.assertEqual(self.sdk.sent,[])
     def test_expiry_does_not_clear_an_existing_hold(self):
         d=self.driver();self.own(d);self.connect(d);d._hold();self.clock=250000;self.monotonic=250
         with self.assertRaises(Mt5IntegrationError):self.connect(d)

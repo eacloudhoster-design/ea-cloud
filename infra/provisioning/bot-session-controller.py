@@ -195,7 +195,19 @@ class Controller:
   token=private_file(Path('/etc/ea-cloud/engine-router/router-token')).decode().strip()
   payload=dict(login=cfg.login,server=cfg.server,password=password)
   req=urllib.request.Request('http://127.0.0.1:8004/observer/account-capabilities',data=json.dumps(payload).encode(),headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
-  with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=15) as r:d=json.load(r)
+  opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+  try:
+   with opener.open(req,timeout=15) as r:d=json.load(r)
+  except urllib.error.HTTPError as error:
+   if error.code!=503:raise
+   # Scoped capability intentionally fails closed. Inspect the authenticated
+   # read-only status to distinguish a durable hold from temporary readiness.
+   status=urllib.request.Request('http://127.0.0.1:8004/observer/account-status',data=json.dumps(payload).encode(),headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+   try:
+    with opener.open(status,timeout=15) as r:proof=json.load(r)
+   except (urllib.error.URLError,TimeoutError):return False
+   if type(proof.get('journal_holds')) is int and proof['journal_holds']>0:raise Held('EXECUTION_RECOVERY_REQUIRED')
+   return False
   return d.get('execution_enabled') is True and d.get('simulation') is False and d.get('account_mode')==cfg.account_mode and d.get('emergency_stop_active') is False and d.get('journal_holds')==0
  def renew_active(self,row,proof):
   if os.environ.get('EA_BOT_EXECUTION_ENABLED')!='1' or emergency_stop_active() or not self.latest(dict(id=row['command_id'],owner_id=row['owner_id'])):raise Held('EXECUTION_RECOVERY_REQUIRED')

@@ -238,3 +238,20 @@ class ProductionExecutionGateTests(unittest.TestCase):
    c.watch()
    with self.assertRaises(m.Held):c.renew_active(dict(command_id='original',owner_id=7),{})
   self.assertEqual(events,[('stop',['fixture']),('finish','held')])
+
+class CapabilityReadinessTests(unittest.TestCase):
+ def test_durable_hold_is_explicit_and_transient_unavailability_is_retryable(self):
+  import io,urllib.error
+  cfg=ApprovalTests().config()
+  for holds in [0,1]:
+   requests=[]
+   def request(req,timeout):
+    requests.append(req.full_url)
+    if len(requests)==1:raise urllib.error.HTTPError(req.full_url,503,'Unavailable',{},io.BytesIO(b'{}'))
+    return io.BytesIO(json.dumps({'journal_holds':holds}).encode())
+   c=m.Controller(Path('/fixture/helper'),run=lambda *a,**k:NS(stdout=b'fixture-password',returncode=0),account_root=Path('/fixture/accounts'))
+   with patch.object(m,'private_file',lambda p:cfg.model_dump_json().encode() if p.name=='account.json' else b'fixture-token'),patch.object(m.urllib.request,'build_opener',return_value=NS(open=request)):
+    if holds:
+     with self.assertRaisesRegex(m.Held,'EXECUTION_RECOVERY_REQUIRED'):c.capability('fixture')
+    else:self.assertFalse(c.capability('fixture'))
+   self.assertEqual(len(requests),2);self.assertTrue(requests[1].endswith('/observer/account-status'))
