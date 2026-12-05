@@ -54,8 +54,13 @@ def install(controller,job,owner):
   enrollment.atomic(cache,saved) # Recoverable before any compiler/service action.
   proof=module('source_cold_proof',ROOT/'infra/provisioning/production-execution-policy.py').cold_proof(alias,cfg)
   if proof.get('automated_trading_enabled') is not False:raise ValueError('READONLY_SOURCE_TERMINAL_REQUIRED')
-  if saved.get('digest')==digest and controller.active(host['terminal_unit']) and (directory/'source-startup.json').is_file():continue
-  descriptor['symbol']=None if token else proof.get('contract',{}).get('symbol')
+  startup_path=directory/'source-startup.json'
+  startup=json.loads(private_file(startup_path)) if startup_path.is_file() else {}
+  if saved.get('digest')==digest and controller.active(host['terminal_unit']) and startup.get('symbol') and startup.get('expert')==descriptor['expert']:continue
+  # An existing token proves identity, not that a chart survives terminal restart.
+  # Bind the capture-only expert to an actual broker-verified chart symbol.
+  descriptor['symbol']=proof.get('contract',{}).get('symbol')
+  if not descriptor['symbol']:raise ValueError('VERIFIED_SOURCE_CHART_REQUIRED')
   folder.mkdir(mode=0o700,parents=True,exist_ok=True)
   if folder.is_symlink() or not folder.resolve().is_relative_to(home.resolve()):raise ValueError('OWNED_SOURCE_PATH_REQUIRED')
   os.chown(folder,user.pw_uid,user.pw_gid)

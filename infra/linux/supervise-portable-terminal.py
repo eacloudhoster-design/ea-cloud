@@ -19,11 +19,13 @@ def source_startup(content, value):
  text=re.sub(r'^\[StartUp\]\s*\n.*?(?=^\[|\Z)','',text,flags=re.M|re.S)
  def experts(match):
   section=match.group(0)
-  for key,setting in [('Enabled','1'),('AllowLiveTrading','0'),('AllowDllImport','0')]:
+  # Loading a capture EA does not require enabling automated order execution.
+  # MT5's global Enabled switch is reflected in terminal_info.trade_allowed.
+  for key,setting in [('Enabled','0'),('AllowLiveTrading','0'),('AllowDllImport','0')]:
    section=re.sub(r'^'+key+r'=.*$',key+'='+setting,section,flags=re.M) if re.search(r'^'+key+'=',section,re.M) else section.rstrip()+'\n'+key+'='+setting+'\n'
   return section
  if re.search(r'^\[Experts\]',text,re.M):text=re.sub(r'^\[Experts\]\s*\n.*?(?=^\[|\Z)',experts,text,flags=re.M|re.S)
- else:text+='\n[Experts]\nEnabled=1\nAllowLiveTrading=0\nAllowDllImport=0\n'
+ else:text+='\n[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n'
  symbol=value['symbol']
  if symbol is not None and (not isinstance(symbol,str) or not symbol or any(ord(c)<32 for c in symbol)):raise ValueError('Verified chart symbol required')
  text+='\n[StartUp]\nExpert='+expert+'\n'+('Symbol='+symbol+'\n' if symbol else '')+'Period=M1\n'
