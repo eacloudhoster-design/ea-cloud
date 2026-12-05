@@ -303,7 +303,21 @@ class RealMt5Adapter:
                 raise Mt5IntegrationError('TERMINAL_INITIALIZATION_FAILED')
             self.__initialized=True;self._identity();return True
         except Exception as error:
-            if not authorization_guard_denial(error):self._hold()
+            # Initialization has not dispatched an order. A refused SDK connection
+            # or a busy read/fence database is retryable, never an unknown fill.
+            # Identity, assignment, replay and existing uncertainty holds stay strict.
+            busy=isinstance(error,sqlite3.OperationalError) and getattr(error,'sqlite_errorcode',None) in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED)
+            unavailable=isinstance(error,Mt5IntegrationError) and str(error)=='TERMINAL_INITIALIZATION_FAILED'
+            if not (authorization_guard_denial(error) or busy or unavailable):self._hold()
+            try:
+                code=str(error) if isinstance(error,Mt5IntegrationError) else ('JOURNAL_BUSY' if busy else type(error).__name__)
+                # Closed internal codes only; never persist a vendor error message.
+                if code not in ('TERMINAL_INITIALIZATION_FAILED','JOURNAL_BUSY','SESSION_AUTHORIZATION_EXPIRED','EMERGENCY_STOP_ACTIVE'):code='INITIALIZATION_REVIEW_REQUIRED'
+                diagnostic=dict(observed_ms=self.__clock(),code=code,retryable=bool(busy or unavailable))
+                target=Path(self.__config.journal_path+'.initialization-status.json')
+                fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+                with os.fdopen(fd,'w') as stream:__import__('json').dump(diagnostic,stream)
+            except Exception:pass
             self.shutdown()
             raise Mt5IntegrationError('SESSION_INITIALIZATION_REFUSED') from None
         finally:self.__last_initialize_ms=max(0,round((self.__monotonic()-initialize_started)*1000))
