@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Root-only interactive operational credentials; never accepts secrets in argv."""
-import argparse,getpass,hashlib,json,os,re,secrets,shlex,shutil,stat,subprocess,tempfile,time
+import argparse,fcntl,getpass,hashlib,json,os,re,secrets,shlex,shutil,signal,stat,subprocess,tempfile,time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -36,7 +36,38 @@ def b2_repository(endpoint,bucket):
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,61}[a-z0-9]',bucket):raise ValueError('Use a DNS-compatible private bucket name')
     return remote_repository('s3:https://'+endpoint+'/'+bucket+'/production')
 
+class VerificationFailed(RuntimeError):pass
+
+def verification_error(stderr):
+    text=stderr.lower()
+    if 'already locked' in text:return 'REPOSITORY_LOCKED_REVIEW_PROCESS'
+    if 'wrong password' in text or 'no key found' in text:return 'REPOSITORY_PASSWORD_REJECTED'
+    if 'cap_exceeded' in text or 'storage cap' in text:return 'PROVIDER_USAGE_CAP_REACHED'
+    if 'accessdenied' in text or 'access denied' in text or 'unauthorized' in text:return 'PROVIDER_ACCESS_DENIED'
+    return 'RESTIC_OPERATION_FAILED'
+
+def verification_step(phase,args,env,timeout=1900):
+    path='/var/lib/ea-cloud/monitor/offsite-verification-progress.json'
+    def record(state,code=None):
+        atomic_private(path,json.dumps(dict(observed_at=time.time(),phase=phase,state=state,error_code=code))+'\n')
+    record('running');print(json.dumps(dict(phase=phase,state='running')),flush=True)
+    process=subprocess.Popen(['/usr/bin/restic','--retry-lock','30s',*args],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
+    try:stdout,stderr=process.communicate(timeout=timeout)
+    except (subprocess.TimeoutExpired,KeyboardInterrupt) as error:
+        # Let restic release its repository lock on a timeout/interruption.
+        os.killpg(process.pid,signal.SIGINT)
+        try:process.communicate(timeout=60)
+        except subprocess.TimeoutExpired:os.killpg(process.pid,signal.SIGKILL);process.communicate()
+        code='RESTIC_TIMEOUT_REVIEW_PROCESS' if isinstance(error,subprocess.TimeoutExpired) else 'VERIFICATION_INTERRUPTED'
+        record('failed',code);raise VerificationFailed(phase+': '+code)
+    if process.returncode:
+        code=verification_error(stderr.decode(errors='replace'));record('failed',code)
+        raise VerificationFailed(phase+': '+code+' (exit '+str(process.returncode)+')')
+    record('passed');return stdout
+
 def verify_offsite():
+    lock=Path('/var/lib/ea-cloud/monitor/offsite-operation.lock').open('a')
+    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     path=Path('/etc/ea-cloud/offsite.env');info=path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o077:raise ValueError('Private offsite environment required')
     env=dict(os.environ)
@@ -50,11 +81,12 @@ def verify_offsite():
     if not bundles:raise ValueError('Existing consistent local recovery bundle required')
     bundle=max(bundles,key=lambda p:p.stat().st_mtime_ns)
     if shutil.disk_usage('/var/lib/ea-cloud').free<bundle.stat().st_size*2+256*1024**2:raise ValueError('Restore-check disk headroom required')
-    def run(args):return subprocess.run(['/usr/bin/restic',*args],env=env,capture_output=True,check=True,timeout=1900).stdout
     # Never initialize, prune, forget or restore over production paths.
-    run(['snapshots','--json']);run(['backup','--json','/var/backups/ea-cloud']);run(['check'])
+    verification_step('repository_access',['snapshots','--json'],env)
+    verification_step('remote_backup',['backup','--json','/var/backups/ea-cloud'],env)
+    verification_step('integrity_check',['check'],env)
     target=Path(tempfile.mkdtemp(prefix='offsite-recovery-',dir='/var/lib/ea-cloud/validation'));target.chmod(0o700)
-    run(['restore','latest','--include',str(bundle),'--target',str(target)])
+    verification_step('bundle_restore',['restore','latest','--include',str(bundle),'--target',str(target)],env)
     restored=target/str(bundle).lstrip('/')
     with bundle.open('rb') as a,restored.open('rb') as b:
         if hashlib.file_digest(a,'sha256').hexdigest()!=hashlib.file_digest(b,'sha256').hexdigest():raise ValueError('Remote restore checksum mismatch')
@@ -67,11 +99,12 @@ def verify_offsite():
     atomic_private(status,json.dumps(dict(configured=True,offsite_verified=True,
         observed_at=report['observed_at'],reason='Remote backup and consistent recovery bundle verified'))+'\n')
     status.chmod(0o644)
+    atomic_private('/var/lib/ea-cloud/monitor/offsite-verification-progress.json',json.dumps(dict(observed_at=time.time(),phase='complete',state='passed',error_code=None))+'\n')
     print(json.dumps(report))
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('mode',choices=['email','offsite','offsite-b2','verify-offsite']);a=parser.parse_args()
-    if os.geteuid()!=0 or not os.isatty(0):raise ValueError('Root and an interactive private terminal required')
+    if os.geteuid()!=0 or (a.mode!='verify-offsite' and not os.isatty(0)):raise ValueError('Root and an interactive private terminal required for credentials')
     os.umask(0o077)
     if a.mode=='verify-offsite':return verify_offsite()
     if a.mode=='email':
@@ -111,4 +144,5 @@ def main():
 
 if __name__=='__main__':
     try:main()
+    except VerificationFailed as error:raise SystemExit('OFFSITE_VERIFICATION_FAILED '+str(error))
     except (ValueError,OSError,EOFError,KeyboardInterrupt,subprocess.SubprocessError):raise SystemExit('Configuration incomplete; inspect private files locally. No secret is printed.')

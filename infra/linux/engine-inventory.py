@@ -43,7 +43,9 @@ def assess(report):
  alerts += [a['alias']+': engine journal requires reconciliation' for a in report.get('engine_enrollments',[]) if isinstance(a.get('journal_holds'),int) and a['journal_holds']>0]
  alerts += [a['alias']+': execution journal unavailable' for a in report.get('engine_enrollments',[]) if a.get('state')=='owned_session' and a.get('journal_holds') is None]
  alerts += [a['alias']+': broker submission requires reconciliation' for a in report['accounts'] if isinstance(a.get('journal_holds'),int) and a['journal_holds']>0]
- if not report['both_emergency_stops_active'] and not report['active_execution_grant']:alerts.append('Emergency gates are not both latched and no active grant exists')
+ # An idle production platform needs no trading grant. Each active financial
+ # worker does: one tenant's valid grant must never cover another worker.
+ alerts += [a['alias']+': active execution worker has no verified grant' for a in report.get('engine_enrollments',[]) if a.get('state')=='owned_session' and a.get('service_state')=='active' and a.get('grant_verified') is not True]
  if report.get("publisher",{}).get("installed") and not report["publisher"].get("metadata_fresh"):alerts.append("Root stop publisher metadata unavailable or stale")
  return alerts
 
@@ -75,7 +77,7 @@ def inventory():
     if not re.fullmatch('[a-z][a-z0-9-]{0,47}',alias):continue
     prefix='ea-engine-standby@' if status in ('awaiting_owner','owned_standby') else 'ea-engine-worker@'
     unit=prefix+alias;active=subprocess.run(['systemctl','is-active',unit],capture_output=True,text=True,timeout=3).stdout.strip()
-    holds=None
+    holds=None;grant_verified=False
     try:
      host=json.loads((Path('/etc/ea-cloud/engine-accounts')/alias/'host.json').read_text());home=Path(host['home'])
      if home.parent not in (Path('/var/lib/ea-cloud/accounts'),Path('/var/lib/ea-cloud/selfservice-accounts')) or home.name!=alias or home!=home.resolve():raise ValueError()
@@ -83,9 +85,9 @@ def inventory():
      if journal is not None:
       holds=execution_holds(journal)
      if status=='owned_session' and owner is not None and active=='active':
-      directory=Path('/etc/ea-cloud/engine-accounts')/alias;engine_grant_active=engine_grant_active or signed_execution_grant(directory,json.loads((directory/'account.json').read_text()))
+      directory=Path('/etc/ea-cloud/engine-accounts')/alias;grant_verified=signed_execution_grant(directory,json.loads((directory/'account.json').read_text()));engine_grant_active=engine_grant_active or grant_verified
     except Exception:holds=None
-    enrollment.append(dict(alias=alias,state=status,owner_bound=owner is not None,unit=unit,service_state=active,journal_holds=holds))
+    enrollment.append(dict(alias=alias,state=status,owner_bound=owner is not None,unit=unit,service_state=active,journal_holds=holds,grant_verified=grant_verified))
     if status in ('awaiting_owner','owned_standby','owned_session'):services[unit]=active
   finally:db.close()
  publisher={'installed':subprocess.run(['systemctl','show','ea-execution-gates.service','--property=LoadState','--value'],capture_output=True,text=True,timeout=3).stdout.strip()=='loaded','metadata_fresh':False}
@@ -96,7 +98,7 @@ def inventory():
    publisher['metadata_fresh']=not file.is_symlink() and not file.parent.is_symlink() and meta.st_uid==parent.st_uid==0 and not (meta.st_mode|parent.st_mode)&0o022 and type(observed) in (int,float) and type(expiry) in (int,float) and 0<=now-observed<=3 and now<expiry<=observed+3 and type(data.get('stops_active')) is bool
   except Exception:pass
 
- return {'observed_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'read_only':True,'engine_enrollments':enrollment,'accounts':accounts,'services':services,'publisher':publisher,'both_emergency_stops_active':all((root/'acceptance'/n).is_file() for n in ['XAUUSD.STOP','XAUUSD.CLEANUP_STOP']),'active_execution_grant':engine_grant_active or (root/'acceptance/XAUUSD_AUTHORIZATION.json').exists(),'production_api_env_available':(root/'api.env').is_file(),'process_database_url_bound':bool(os.environ.get('DATABASE_URL')),'process_encryption_secret_bound':bool(os.environ.get('SESSION_SECRET')),'external_alert_destination_config_available':(root/'alerts.env').is_file(),'offsite_destination_config_available':(root/'offsite.env').is_file(),'broker_execution_or_production_readiness_claimed':False}
+ return {'observed_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'read_only':True,'engine_enrollments':enrollment,'accounts':accounts,'services':services,'publisher':publisher,'both_emergency_stops_active':all((root/'acceptance'/n).is_file() for n in ['XAUUSD.STOP','XAUUSD.CLEANUP_STOP']),'active_execution_grant':engine_grant_active,'production_api_env_available':(root/'api.env').is_file(),'process_database_url_bound':bool(os.environ.get('DATABASE_URL')),'process_encryption_secret_bound':bool(os.environ.get('SESSION_SECRET')),'external_alert_destination_config_available':(root/'alerts.env').is_file() or (root/'email-alerts.env').is_file(),'offsite_destination_config_available':(root/'offsite.env').is_file(),'broker_execution_or_production_readiness_claimed':False}
 if __name__=='__main__':
  if os.geteuid()!=0:raise SystemExit('Root required for private metadata inspection')
  import argparse

@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Sanitized alert queue and encrypted offsite-backup runner. No secret output."""
-import hashlib,json,os,sqlite3,subprocess,time,urllib.request,tempfile
+import fcntl,hashlib,json,os,signal,sqlite3,subprocess,time,urllib.request,tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -69,6 +69,10 @@ def alerts_main():
     db.close();print(json.dumps({'alert_destination_configured':configured,'pending_alerts':pending}))
 
 def offsite_main():
+    lock=Path('/var/lib/ea-cloud/monitor/offsite-operation.lock').open('a')
+    try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:
+        print(json.dumps({'event':'offsite_deferred','reason':'Verification or backup already running'}));return
     repository=os.environ.get('RESTIC_REPOSITORY','')
     password_file=os.environ.get('RESTIC_PASSWORD_FILE','')
     # No local filesystem destination can be labeled offsite. Only HTTPS remote
@@ -85,9 +89,16 @@ def offsite_main():
         report['reason']='Unsupported remote repository or missing secure password file'
     else:
         # Never initializes, prunes, forgets or deletes an existing repository.
-        r=subprocess.run(['restic','backup','--json','/var/backups/ea-cloud'],capture_output=True,timeout=1800)
-        report['offsite_verified']=r.returncode==0
-        report['reason']='Encrypted backup completed' if r.returncode==0 else 'Restic failed; inspect repository access without exposing credentials'
+        process=subprocess.Popen(['restic','--retry-lock','30s','backup','--json','/var/backups/ea-cloud'],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+        try:
+            process.communicate(timeout=1800)
+            report['offsite_verified']=process.returncode==0
+            report['reason']='Encrypted backup completed' if process.returncode==0 else 'Restic failed; inspect repository access and lock ownership privately'
+        except subprocess.TimeoutExpired:
+            process.send_signal(signal.SIGINT)
+            try:process.communicate(timeout=60)
+            except subprocess.TimeoutExpired:process.kill();process.communicate()
+            report['reason']='Backup timed out; graceful interruption attempted; review repository locks before retry'
     atomic_json('/var/lib/ea-cloud/monitor/offsite-status.json',report)
     print(json.dumps(report))
 

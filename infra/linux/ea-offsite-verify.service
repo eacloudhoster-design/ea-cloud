@@ -1,0 +1,17 @@
+[Unit]
+Description=EA Cloud remote backup, integrity and recovery verification
+After=network-online.target
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/ea-cloud/infra/linux/production-config.py verify-offsite
+Nice=10
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ReadWritePaths=/var/lib/ea-cloud/monitor /var/lib/ea-cloud/validation /var/cache
+TimeoutStartSec=7200
+TimeoutStopSec=90
+KillSignal=SIGINT
