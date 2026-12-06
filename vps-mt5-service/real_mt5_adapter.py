@@ -577,7 +577,12 @@ class RealMt5Adapter:
         # Called under the worker lock. Expiry/revocation/identity failure closes
         # IPC; process lifespan cleanup always calls actual shutdown separately.
         try:
-            if self.execution_authorized:self._identity();return
+            # A failed read-only initialize has already closed IPC. Do not turn
+            # SESSION_NOT_INITIALIZED into a durable unknown-fill hold here.
+            if self.__initialized and self.execution_authorized:
+                # Known account/path may disconnect between a status read and
+                # cleanup. The next request reconnects under the same grant.
+                self._identity(allow_disconnected=True);return
         except Exception:pass
         self.shutdown()
 
