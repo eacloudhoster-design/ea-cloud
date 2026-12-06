@@ -1,3 +1,4 @@
+import {provisioningMessage} from '../../../../../lib/mt5-ui/provisioning-messages.mjs';
 import { supportedMt5Brokers } from "../../../../../lib/mt5-ui/supported-brokers.mjs";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, Eye, EyeOff, PlugZap } from "lucide-react";
@@ -40,6 +41,8 @@ export default function Mt5Connections() {
       const d = await r.json();
       if (!r.ok) throw Error("Connection could not be verified.");
       setSummary(d);
+      if (!d.verified) setError(provisioningMessage(d.connectionCode) ?? "");
+      else setError("");
     } catch (e) {
       setSummary((s) => ({ ...s, verified: false }));
       setError((e as Error).message);
@@ -77,8 +80,8 @@ export default function Mt5Connections() {
         }),
       });
       const d = await r.json();
-      if (!r.ok) throw Error(d.error || "Connection could not be verified.");
-      if (r.status === 202) setSummary({ verified: false, connecting: true });
+      if (!r.ok) throw Error(provisioningMessage(d.code) || "Connection could not be verified. Please check its status before trying again.");
+      if (r.status === 202) {setSummary({ verified: false, connecting: ["queued","provisioning"].includes(d.provisioning?.state) });setError(provisioningMessage(d.provisioning?.errorCode)??"");}
       else await refresh();
     } catch (e) {
       setError((e as Error).message);

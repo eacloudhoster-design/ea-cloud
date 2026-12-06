@@ -39,7 +39,7 @@ router.post("/admin/mt5/connect", requireAuth, async (req: any, res) => {
     let account;
     try{account=await readBoundAccount(loginNum,server,password,{kind:'mentor',id:req.userId});}
     catch(e){const failure=accountBindingFailure(e);if(failure.code!=='ACCOUNT_NOT_ASSIGNED'){res.status(failure.status).json({code:failure.code,error:'Master account verification unavailable'});return;}
-     try{const provisioning=await ensureConnectionRequest({kind:'mentor',id:req.userId},{login:String(loginNum),server,password,broker:req.body.broker});res.status(202).json({status:'provisioning',connected:false,executionEnabled:false,provisioning});}catch{res.status(503).json({error:'Master account connection could not be prepared'});}return;}
+     try{const provisioning=await ensureConnectionRequest({kind:'mentor',id:req.userId},{login:String(loginNum),server,password,broker:req.body.broker});res.status(202).json({status:'provisioning',connected:false,executionEnabled:false,provisioning});}catch(error){const code=error instanceof Error&&['PROVISIONING_ALREADY_PENDING','PROVISIONING_REQUEST_CONFLICT','INVALID_PROVISIONING_REQUEST','PROVISIONING_NOT_CONFIGURED','OWNERSHIP_CONFIRMATION_REQUIRED'].includes(error.message)?error.message:'PROVISIONING_STORAGE_UNAVAILABLE';res.status(503).json({code,error:'Master account connection could not be prepared'});}return;}
     if(loginNum>2147483647){
       if(process.env.MT5_ACCOUNT_INVENTORY!=="1"){res.status(503).json({code:"ACCOUNT_MANAGEMENT_UNAVAILABLE",error:"Account inventory must be configured for this source login"});return;}
       const linked=await linkOwnedAccount({kind:"mentor",id:mentor.id},{login:String(loginNum),server,password,...(req.body.broker?{broker:req.body.broker}:{})});
@@ -101,7 +101,7 @@ router.get("/admin/mt5/status",requireAuth,async(req:any,res)=>{
  res.setHeader("Cache-Control","no-store");if(!["mentor","superadmin"].includes(req.userRole)){res.status(403).json({error:"Forbidden"});return;}
  try{
   const row=await selectedMentorAccount(req.userId);
-  if(!row?.encryptedPassword){const pending=process.env.MT5_SELF_SERVICE_PROVISIONING==='1'?(await provisioningStatus({kind:'mentor',id:req.userId})).some(r=>['queued','provisioning'].includes(r.state)):false;res.json({connected:false,verified:false,connecting:pending,code:"MENTOR_ACCOUNT_NOT_CONFIGURED"});return;}
+  if(!row?.encryptedPassword){const jobs=process.env.MT5_SELF_SERVICE_PROVISIONING==='1'?await provisioningStatus({kind:'mentor',id:req.userId}):[];const job=jobs[0];res.json({connected:false,verified:false,connecting:!!job&&['queued','provisioning'].includes(job.state),code:'MENTOR_ACCOUNT_NOT_CONFIGURED',connectionCode:job?.errorCode??null,provisioningState:job?.state??null});return;}
   const proof=await readBoundAccount(row.login,row.server,decryptMT5Password(row.encryptedPassword),{kind:"mentor",id:req.userId});
   if(proof.role!=="mentor"||(row.broker&&row.broker!==proof.broker)||(row.accountMode&&row.accountMode!==proof.account_mode))throw Error();
   // Refresh only proof freshness after actual credential-bound broker verification.

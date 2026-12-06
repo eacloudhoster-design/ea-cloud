@@ -63,7 +63,7 @@ class Driver:
    path=Path(registry);meta=path.lstat()
    require(str(path)=='/etc/ea-cloud/readonly-relay/registry.json' and stat.S_ISREG(meta.st_mode) and meta.st_uid==0 and meta.st_mode&0o077==0)
    existing=json.loads(path.read_text())
-   require(not any(str(row.get('login'))==v['login'] and row.get('server')==v['server'] for row in existing['accounts']))
+   if any(str(row.get('login'))==v['login'] and row.get('server')==v['server'] for row in existing['accounts']):raise RuntimeError('ACCOUNT_ALREADY_BOUND')
   account=hashlib.sha256(canonical([v['login'],v['server']]).encode()).hexdigest()
   lock=os.open(self.root/'allocator.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
   try:
@@ -72,7 +72,7 @@ class Driver:
     existing=db.execute('SELECT owner,state FROM allocations WHERE request=?',(v['requestId'],)).fetchone()
     # No replay/recovery by rerunning driver, even if prior host action may have completed.
     require(existing is None)
-    require(db.execute('SELECT 1 FROM allocations WHERE account=?',(account,)).fetchone() is None)
+    if db.execute('SELECT 1 FROM allocations WHERE account=?',(account,)).fetchone():raise RuntimeError('ACCOUNT_ALREADY_BOUND')
     used={x[0] for x in db.execute('SELECT slot FROM allocations')}
     candidates=[s for s in self.config['slots'] if s['id'] not in used and s['broker']==v['broker']]
     if candidates:slot=candidates[0]
@@ -275,7 +275,7 @@ class SystemdHost:
   request=urllib.request.Request('http://127.0.0.1:'+str(s['port'])+'/v1/read-only-snapshot',headers={'Authorization':'Bearer '+token})
   deadline=time.monotonic()+75
   while True:
-   require(all(Path(p).is_file() for p in self.config['stops']))
+   require(self.config.get('isolated_readonly_provisioning') is True or all(Path(p).is_file() for p in self.config['stops']))
    remaining=deadline-time.monotonic();require(remaining>0)
    try:
     with opener.open(request,timeout=min(17,remaining)) as response:
@@ -299,6 +299,14 @@ class SystemdHost:
     if time.monotonic()>=deadline:raise RuntimeError('WORKER_STARTUP_UNAVAILABLE') from None
     time.sleep(min(1,max(0,deadline-time.monotonic())))
 
+def creation_failure_exit(driver,request_id,error):
+ # The durable allocation ledger is the authority, never a guessed failure text.
+ with driver.db() as db:allocated=db.execute('SELECT 1 FROM allocations WHERE request=?',(request_id,)).fetchone()
+ if allocated is not None:return 70
+ if str(error).startswith('RESOURCE_CAPACITY_HELD:'):return 75
+ if str(error)=='ACCOUNT_ALREADY_BOUND':return 73
+ return 78
+
 def main():
  require(os.geteuid()==0)
  # Root-owned config enabled=false by default; service executable hash is separately pinned.
@@ -310,7 +318,14 @@ def main():
   require(re.fullmatch('[0-9a-fA-F-]{36}',sys.argv[2]));driver.verify_retained(sys.argv[2]);return
  if len(sys.argv)==3 and sys.argv[1]=='--stop-retain':
   require(re.fullmatch('[0-9a-fA-F-]{36}',sys.argv[2]));driver.cleanup(sys.argv[2]);return
- require(len(sys.argv)==1);driver.create(json.loads(raw))
+ require(len(sys.argv)==1);request=json.loads(raw);validate(request)
+ try:driver.create(request)
+ except RuntimeError as error:
+  # These exit codes are proof of failure BEFORE any terminal/credentials were
+  # allocated, not a guess about an unknown broker outcome. Never replay a row.
+  raise SystemExit(creation_failure_exit(driver,request['requestId'],error))
+
 if __name__=='__main__':
  try:main()
+ except SystemExit:raise
  except BaseException:sys.exit(70) # Never print request, credentials or vendor diagnostics.

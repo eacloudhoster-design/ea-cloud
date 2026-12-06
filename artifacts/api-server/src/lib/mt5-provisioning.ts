@@ -13,7 +13,7 @@ export function validateProvisioning(body:any,owner:Owner){
  if(!Number.isSafeInteger(owner.id)||owner.id<=0 || (typeof body.requestKey!=="string" || !uuidPattern.test(body.requestKey)) || !isSupportedMt5Broker(body.broker) || typeof body.login!=="string" || !/^\d+$/.test(body.login) || Number(body.login)<=0 || body.login.length>32 || !Number.isSafeInteger(Number(body.login)) || typeof body.server!=="string" || !body.server.trim() || body.server!==body.server.trim() || body.server.length>256 || /[\x00-\x1f\x7f]/.test(body.server) || typeof body.password!=="string" || !body.password || body.password.length>1024)throw Error("INVALID_PROVISIONING_REQUEST");
  return {requestKey:body.requestKey,broker:body.broker,login:body.login,server:body.server,password:body.password,accountRole:role,accountMode:body.accountMode};
 }
-const errors=new Set(["BROKER_AUTHENTICATION_FAILED","BROKER_SERVER_UNAVAILABLE","PROVISIONING_CAPACITY_UNAVAILABLE","ACCOUNT_ALREADY_BOUND","OWNERSHIP_VERIFICATION_REQUIRED","PROVISIONING_OUTCOME_UNCERTAIN","REQUEST_EXPIRED"]);
+const errors=new Set(["BROKER_AUTHENTICATION_FAILED","BROKER_SERVER_UNAVAILABLE","PROVISIONING_CAPACITY_UNAVAILABLE","ACCOUNT_ALREADY_BOUND","OWNERSHIP_VERIFICATION_REQUIRED","PROVISIONING_OUTCOME_UNCERTAIN","REQUEST_EXPIRED","PROVISIONING_SETUP_UNAVAILABLE","PROVISIONING_NOT_STARTED"]);
 export function publicProvisioning(row:any){
  return {id:row.id,broker:row.broker,login:row.login,server:row.server,accountRole:row.account_role,accountMode:row.account_mode??"demo",state:row.state,
   // Provisioning success alone is not a fresh account connection proof.

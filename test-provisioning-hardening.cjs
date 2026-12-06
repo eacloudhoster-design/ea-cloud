@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const ts=require('typescript');
-function load(path,deps){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>deps[n],process:{env:{SESSION_SECRET:'offline-fixture-secret-only-123456789',MT5_SELF_SERVICE_PROVISIONING:'1'}},AbortController,setTimeout,clearTimeout});return exports;}
+function load(path,deps){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>n.endsWith('/supported-brokers.mjs')?load('lib/mt5-ui/supported-brokers.mjs',{}):n==='./mt5-provisioning-errors'?load('artifacts/api-server/src/lib/mt5-provisioning-errors.ts',{}):deps[n],process:{env:{SESSION_SECRET:'offline-fixture-secret-only-123456789',MT5_SELF_SERVICE_PROVISIONING:'1'}},AbortController,setTimeout,clearTimeout});return exports;}
 let assertions=0;const check=fn=>{fn();assertions++};
 const lib=load('artifacts/api-server/src/lib/mt5-provisioning.ts',{'node:crypto':crypto,'@workspace/db':{pool:{}},'./mt5-crypto':{}});
 const body={requestKey:crypto.randomUUID(),broker:'justmarkets',login:'123',server:'DemoFixture',password:'NOT_REAL',accountRole:'follower',accountMode:'demo'};

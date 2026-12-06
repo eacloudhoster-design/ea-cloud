@@ -154,4 +154,23 @@ class Tests(unittest.TestCase):
   with patch.object(urllib.request,'build_opener',return_value=opener),patch.object(m.time,'sleep'):
    result=m.SystemdHost(self.config).snapshot(self.config['slots'][0],'FIXTURE')
   self.assertTrue(result['success']);self.assertEqual(opener.open.call_count,2);self.assertNotIn('start',self.host.calls)
+ def test_isolated_readonly_snapshot_does_not_depend_on_global_acceptance_stops(self):
+  import urllib.request
+  from unittest.mock import patch,MagicMock
+  self.config['isolated_readonly_provisioning']=True
+  for p in self.stops:p.unlink()
+  response=MagicMock();response.status=200;response.read.return_value=json.dumps(self.host.snapshot({},'fixture')).encode();response.__enter__.return_value=response
+  opener=MagicMock();opener.open.return_value=response
+  with patch.object(urllib.request,'build_opener',return_value=opener):
+   proof=m.SystemdHost(self.config).snapshot(self.config['slots'][0],'fixture')
+  self.assertTrue(proof['read_only']);self.assertEqual(proof['financial_trades'],0)
+  self.config['isolated_readonly_provisioning']=False
+  with patch.object(urllib.request,'build_opener',return_value=opener),self.assertRaises(RuntimeError):m.SystemdHost(self.config).snapshot(self.config['slots'][0],'fixture')
+ def test_safe_failure_codes_require_no_committed_allocation(self):
+  self.assertEqual(m.creation_failure_exit(self.driver,self.request['requestId'],RuntimeError('RESOURCE_CAPACITY_HELD: DISK_RESERVE_REQUIRED')),75)
+  self.assertEqual(m.creation_failure_exit(self.driver,self.request['requestId'],RuntimeError('ACCOUNT_ALREADY_BOUND')),73)
+  self.assertEqual(m.creation_failure_exit(self.driver,self.request['requestId'],RuntimeError('setup')),78)
+  self.driver.create(self.request)
+  for error in ['RESOURCE_CAPACITY_HELD: DISK_RESERVE_REQUIRED','ACCOUNT_ALREADY_BOUND','setup']:
+   self.assertEqual(m.creation_failure_exit(self.driver,self.request['requestId'],RuntimeError(error)),70)
 if __name__=='__main__':unittest.main(verbosity=2)
