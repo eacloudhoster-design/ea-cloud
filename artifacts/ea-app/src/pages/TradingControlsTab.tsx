@@ -28,7 +28,7 @@ interface SymbolConfig {
 const BASE = "/api";
 
 export default function TradingControlsTab() {
-  const { accentColor, clientToken, botRunning, botStatusConfirmed, refreshBotStatus } = useApp();
+  const { accentColor, clientToken, botRunning, botRequested, botStatusConfirmed, refreshBotStatus } = useApp();
   const [controls, setControls] = useState<TradingControls>({
     lotMode: "fixed",
     fixedLotSize: "0.01",
@@ -44,6 +44,7 @@ export default function TradingControlsTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const saveInFlight = useRef(false);
+  const copyingIntent = useRef<boolean | undefined>(undefined);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
@@ -73,6 +74,13 @@ export default function TradingControlsTab() {
       .finally(() => setLoading(false));
   }, [clientToken]);
 
+  // Status refreshes and opening this form never issue lifecycle commands.
+  useEffect(() => {
+    if (!loading && botStatusConfirmed && copyingIntent.current === undefined) {
+      setControls(c => ({...c, copyingEnabled: botRequested ?? botRunning}));
+    }
+  }, [loading, botRequested, botRunning, botStatusConfirmed]);
+
   const setConfig = (pairName: string, patch: Partial<SymbolConfig>) =>
     setSymbolConfigs(prev => prev.map(c => c.pairName === pairName ? { ...c, ...patch } : c));
 
@@ -80,12 +88,14 @@ export default function TradingControlsTab() {
     if (!clientToken || saveInFlight.current) return;
     saveInFlight.current = true;
     const saveId = crypto.randomUUID();
+    const requestedCopying = copyingIntent.current;
+    const {copyingEnabled: _snapshotOnly, ...settings} = controls;
     setSaving(true);
     setError("");
     try {
       const headers = { "Content-Type": "application/json", Authorization: `Bearer ${clientToken}` };
       const responses = await Promise.all([
-        fetch(`${BASE}/app/trading-controls`, { method: "PATCH", headers, body: JSON.stringify({...controls,...Object.fromEntries(["fixedLotSize","riskPercent","lotMultiplier","maxDailyDrawdown","maxLotSize","maxOpenTrades"].map(key=>[key,Number((controls as any)[key])]))}) }),
+        fetch(`${BASE}/app/trading-controls`, { method: "PATCH", headers, body: JSON.stringify({...settings,...(requestedCopying === undefined ? {} : {copyingEnabled: requestedCopying}),...Object.fromEntries(["fixedLotSize","riskPercent","lotMultiplier","maxDailyDrawdown","maxLotSize","maxOpenTrades"].map(key=>[key,Number((controls as any)[key])]))}) }),
         ...(symbolConfigs.length > 0 ? [
           fetch(`${BASE}/app/symbol-configs`, {
             method: "PATCH", headers: { ...headers, "X-Symbol-Save-Id": saveId },
@@ -114,6 +124,7 @@ export default function TradingControlsTab() {
         refreshBotStatus?.();
       } else {
         refreshBotStatus?.();
+        if (copyingIntent.current === requestedCopying) copyingIntent.current = undefined;
         setSaved(true);
         setTimeout(() => setSaved(false), 2500);
       }
@@ -156,7 +167,7 @@ export default function TradingControlsTab() {
             <p className="text-white font-semibold text-sm">Copy Trading</p>
             <p className="text-white/40 text-xs mt-0.5">{!botStatusConfirmed ? "Bot status unconfirmed — refresh status" : botRunning ? "Bot enabled — backend confirmed" : "Bot stopped or execution blocked"}</p>
           </div>
-          <button onClick={() => setControls(c => ({ ...c, copyingEnabled: !c.copyingEnabled }))}>
+          <button onClick={() => { const next = !controls.copyingEnabled; copyingIntent.current = next; setControls(c => ({...c, copyingEnabled: next})); }}>
             {controls.copyingEnabled
               ? <ToggleRight className="w-8 h-8" style={{ color: accentColor }} />
               : <ToggleLeft className="w-8 h-8 text-white/30" />
