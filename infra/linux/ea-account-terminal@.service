@@ -1,6 +1,6 @@
 # Review template only: render readonly-account to the pinned approved release.
 [Unit]
-Description=EA Cloud isolated demo terminal %i
+Description=EA Cloud isolated MT5 terminal %i
 Requires=ea-account-display@%i.service
 After=ea-account-display@%i.service network-online.target
 [Service]

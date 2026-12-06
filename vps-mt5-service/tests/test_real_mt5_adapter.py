@@ -189,6 +189,16 @@ class RealAdapterTests(unittest.TestCase):
         with self.assertRaises(Mt5IntegrationError):self.connect(d)
         self.assertGreater(self.sdk.shutdowns,0)
 
+    def test_failed_status_initialization_cleanup_does_not_reintroduce_hold(self):
+        d=self.driver();self.own(d);self.sdk.initialize=lambda *a,**k:False
+        with self.assertRaises(Mt5IntegrationError):self.connect(d)
+        d.release_request();self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
+        self.sdk.initialize=lambda *a,**k:True
+        self.assertTrue(self.connect(d));self.assertTrue(d.execution_authorized)
+    def test_status_cleanup_tolerates_disconnect_only_for_same_bound_identity(self):
+        d=self.driver();self.own(d);self.connect(d);self.sdk.terminal.connected=False
+        d.release_request();self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
+        self.sdk.identity.login=999;d.release_request();self.assertTrue(d.held)
     def test_disconnected_same_terminal_reconnects_under_existing_grant(self):
         d=self.driver();self.own(d);self.connect(d);self.sdk.terminal.connected=False
         original=self.sdk.initialize
