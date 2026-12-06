@@ -1,3 +1,4 @@
+import {provisioningMessage} from '../../../../lib/mt5-ui/provisioning-messages.mjs';
 import {ApiRequestError} from "./request";
 /** Fixed customer copy only. Never render an upstream message, credential or diagnostic. */
 export function mt5AccountMessage(error:unknown):string{
@@ -5,7 +6,9 @@ export function mt5AccountMessage(error:unknown):string{
   AUTH_REQUIRED:"Please sign in again to connect your account.",ACCESS_DENIED:"You are not authorized to connect this account.",
   BROKER_AUTHENTICATION_FAILED:"Check your account number, password and exact broker server, then try again.",
   BROKER_SERVER_UNAVAILABLE:"The broker server is unavailable. Check the exact server name or try again later.",
-  PROVISIONING_CAPACITY_UNAVAILABLE:"We cannot connect another account right now. Please contact support.",
+  PROVISIONING_CAPACITY_UNAVAILABLE:"Account setup is waiting for available server resources. Existing accounts remain connected.",
+  PROVISIONING_SETUP_UNAVAILABLE:"Account setup could not start. Please try again; if it repeats, contact support.",
+  PROVISIONING_NOT_STARTED:"Your earlier account setup did not start. Re-enter your MT5 details to connect securely.",
   HTTP_429:"Too many connection attempts. Wait a moment before trying again.",
   API_TIMEOUT:"The connection is taking longer than expected. Check its status before trying again.",
   PROVISIONING_OUTCOME_UNCERTAIN:"We could not confirm this connection. Please contact support before trying again.",
@@ -31,5 +34,5 @@ export function mt5AccountMessage(error:unknown):string{
   MT5_BINDING_UNVERIFIED:"We could not confirm your MT5 account. Check your details or contact support.",
  };
  const code=error instanceof ApiRequestError?error.code:typeof error==="string"?error:"";
- return Object.hasOwn(messages,code)?messages[code]:"We could not confirm the connection. Check its status before trying again.";
+ return provisioningMessage(code)??(Object.hasOwn(messages,code)?messages[code]:"We could not confirm the connection. Check its status before trying again.");
 }

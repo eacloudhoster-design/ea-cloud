@@ -28,7 +28,7 @@ def main():
   print(json.dumps(dict(event='provisioning_capacity_deferred',queue_claimed=False,existing_accounts_affected=False)),flush=True);return
  r=subprocess.run(['node',str(a.helper)],input=b'{"action":"provision-once"}',stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=450,check=True)
  v=json.loads(r.stdout)
- if not isinstance(v,dict) or type(v.get('processed')) is not bool or v.get('processed') and (v.get('executionEnabled') is not False or v.get('state') not in ('connected','awaiting_verification','review_required')):raise ValueError('ENROLLMENT_RESULT_UNCERTAIN')
+ if not isinstance(v,dict) or type(v.get('processed')) is not bool or v.get('processed') and (v.get('executionEnabled') is not False or v.get('state') not in ('connected','awaiting_verification','review_required','queued','failed')):raise ValueError('ENROLLMENT_RESULT_UNCERTAIN')
  if v['processed']:print(json.dumps(dict(event='readonly_enrollment_transition',state=v['state'],executionEnabled=False)),flush=True)
 if __name__=='__main__':
  try:main()

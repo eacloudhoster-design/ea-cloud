@@ -56,6 +56,8 @@ function createService({token,root,enabled=false,driver,stops,dispatch,allowLive
    if(!fs.existsSync(intent))return reply(404,{code:'REQUEST_NOT_FOUND'});
    if(fs.existsSync(path.join(root,id+'.stopped.json')))return reply(409,{requestId:id,code:'STOPPED_RETAINED_NO_REPLAY',executionEnabled:false});
    if(fs.existsSync(done))return reply(200,JSON.parse(fs.readFileSync(done)));
+   const notStarted=path.join(root,id+'.not-started.json');
+   if(fs.existsSync(notStarted)){const failure=JSON.parse(fs.readFileSync(notStarted));return reply(failure.code==='ACCOUNT_ALREADY_BOUND'?409:503,failure);}
    if(fs.existsSync(held)||!active.has(id))return reply(409,{requestId:id,code:'UNCERTAIN_NO_RETRY',executionEnabled:false});
    const old=JSON.parse(fs.readFileSync(intent));return reply(202,{requestId:id,state:'provisioning',accountMode:old.accountMode,executionEnabled:false});
   }
@@ -77,9 +79,14 @@ function createService({token,root,enabled=false,driver,stops,dispatch,allowLive
     if(fs.existsSync(path.join(root,id+'.stopped.json')))throw Error('STOPPED_RETAINED_NO_REPLAY');
     const done=path.join(root,id+'.done.json');
     if(fs.existsSync(done))return reply(200,JSON.parse(fs.readFileSync(done)));
-    return reply(409,{requestId:id,code:'UNCERTAIN_NO_RETRY',executionEnabled:false});
-   }
-   write(root,id,{binding,state:'reserved',observedAt:new Date().toISOString(),ownerKind:v.ownerKind,ownerId:v.ownerId,accountMode:v.accountMode});
+    const notStarted=path.join(root,id+'.not-started.json');
+    if(fs.existsSync(notStarted)){
+     const failure=JSON.parse(fs.readFileSync(notStarted));
+     // Only reviewed driver exit 75 proves this exact intent allocated nothing.
+     if(failure.code==='PROVISIONING_CAPACITY_UNAVAILABLE'&&failure.allocationStarted===false)fs.unlinkSync(notStarted);
+     else return reply(failure.code==='ACCOUNT_ALREADY_BOUND'?409:503,failure);
+    }else return reply(409,{requestId:id,code:'UNCERTAIN_NO_RETRY',executionEnabled:false});
+   }else write(root,id,{binding,state:'reserved',observedAt:new Date().toISOString(),ownerKind:v.ownerKind,ownerId:v.ownerId,accountMode:v.accountMode});
    // Exactly one reviewed driver invocation. No path/command from request.
    active.add(id);
    // Accepted intents run independently of the HTTP connection. Credentials stay
@@ -87,7 +94,10 @@ function createService({token,root,enabled=false,driver,stops,dispatch,allowLive
    const requestId=id;
    void Promise.resolve().then(()=>dispatch(driver,v)).then(()=>{
     const result={requestId,state:'worker_prepared',accountMode:v.accountMode,executionEnabled:false};write(root,requestId+'.done',result);
-   }).catch(()=>{try{write(root,requestId+'.held',{requestId,code:'UNCERTAIN_NO_RETRY',executionEnabled:false});}catch{}}).finally(()=>{active.delete(requestId);busy=false;});
+   }).catch(error=>{try{
+    if(error?.allocationStarted===false&&['PROVISIONING_CAPACITY_UNAVAILABLE','PROVISIONING_SETUP_UNAVAILABLE','ACCOUNT_ALREADY_BOUND'].includes(error.message))write(root,requestId+'.not-started',{requestId,state:'not_started',code:error.message,accountMode:v.accountMode,allocationStarted:false,executionEnabled:false});
+    else write(root,requestId+'.held',{requestId,code:'UNCERTAIN_NO_RETRY',executionEnabled:false});
+   }catch{}}).finally(()=>{active.delete(requestId);busy=false;});
    reply(202,{requestId,state:'provisioning',accountMode:v.accountMode,executionEnabled:false});
   }catch{reply(409,{...(id?{requestId:id}:{}),code:'PROVISIONING_REVIEW_REQUIRED',executionEnabled:false});}
   finally{if(!id||!active.has(id))busy=false;}
@@ -112,7 +122,7 @@ function dispatchDriver(config,input){
    };
    const timer=setTimeout(()=>{timedOut=true;kill();stopRetain();},360000);
    child.on('error',()=>{clearTimeout(timer);reject(Error('UNCERTAIN'));});child.stdin.on('error',()=>{});
-   child.on('exit',code=>{clearTimeout(timer);if(timedOut)return;if(code===0)resolve();else reject(Error('UNCERTAIN'));});
+   child.on('exit',code=>{clearTimeout(timer);if(timedOut)return;if(code===0)resolve();else if([73,75,78].includes(code)){const error=Error(({73:'ACCOUNT_ALREADY_BOUND',75:'PROVISIONING_CAPACITY_UNAVAILABLE',78:'PROVISIONING_SETUP_UNAVAILABLE'})[code]);error.allocationStarted=false;reject(error);}else reject(Error('UNCERTAIN'));});
    child.stdin.end(JSON.stringify(input));
   }catch{reject(Error('DRIVER_UNAVAILABLE'));}
  });

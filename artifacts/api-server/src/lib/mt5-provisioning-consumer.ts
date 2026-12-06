@@ -1,3 +1,4 @@
+import {ProvisioningNotStartedError} from './mt5-provisioning-errors';
 import {resolveAppSessionAccess} from "./app-session-access";
 /** Inactive queue consumer contract. No SDK imports, endpoints or automatic startup.
  * A separately approved private supervisor must supply the dedicated-worker port.
@@ -64,8 +65,13 @@ export async function processNextProvisioning(port:DedicatedWorkerPort){
   const state="connected";
   await pool.query("WITH changed AS (UPDATE mt5_provisioning_requests SET state=$2,encrypted_password=NULL,updated_at=now() WHERE id=$1 AND state='provisioning' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,$2 FROM changed",[row.id,state]);
   return {processed:true,state,executionEnabled:false};
- }catch{
+ }catch(error){
   controller.abort();
+  if(error instanceof ProvisioningNotStartedError){
+   const deferred=['PROVISIONING_CAPACITY_UNAVAILABLE','PROVISIONER_BUSY'].includes(error.message),state=deferred?'queued':'failed',code=error.message==='PROVISIONER_BUSY'?'PROVISIONING_CAPACITY_UNAVAILABLE':error.message;
+   await pool.query("WITH changed AS (UPDATE mt5_provisioning_requests SET state=$2,error_code=$3,encrypted_password=CASE WHEN $4 THEN encrypted_password ELSE NULL END,updated_at=now() WHERE id=$1 AND state='provisioning' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,$5 FROM changed",[row.id,state,code,deferred,deferred?'capacity_deferred_no_allocation':'failed_before_allocation']);
+   return {processed:true,state,executionEnabled:false};
+  }
   if(port.stopRetain)try{await port.stopRetain(row.id);}catch{/* State stays uncertain and never automatically requeued. */}
   await pool.query("WITH changed AS (UPDATE mt5_provisioning_requests SET state='review_required',error_code='PROVISIONING_OUTCOME_UNCERTAIN',encrypted_password=NULL,updated_at=now() WHERE id=$1 AND state='provisioning' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,'review_required' FROM changed",[row.id]);
   return {processed:true,state:"review_required",executionEnabled:false};

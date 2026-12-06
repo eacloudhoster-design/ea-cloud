@@ -1,3 +1,4 @@
+import {notStartedResponse} from './mt5-provisioning-errors';
 import type {DedicatedWorkerPort} from "./mt5-provisioning-consumer";
 /** Separate provisioning origin/token; never reuse the public status gateway. */
 export function createDedicatedWorkerPort():DedicatedWorkerPort{
@@ -17,6 +18,7 @@ export function createDedicatedWorkerPort():DedicatedWorkerPort{
   let response=await fetch(new URL("/v1/provision",url),{method:"POST",redirect:"error",headers:{...access,Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify(body),signal});
   for(;;){
    const data:any=await response.json().catch(()=>null);
+   const notStarted=notStartedResponse(data,response.status,input.requestId);if(notStarted)throw notStarted;
    if(!response.ok||data?.requestId!==input.requestId||data?.executionEnabled!==false||(data?.accountMode!==input.accountMode && !(input.accountMode==='auto'&&response.status===200&&['demo','live'].includes(data?.accountMode))))throw Error("PROVISIONER_OUTCOME_UNCERTAIN");
    if(response.status===200&&data.state==="worker_prepared")return;
    if(response.status!==202||data.state!=="provisioning")throw Error("PROVISIONER_OUTCOME_UNCERTAIN");
