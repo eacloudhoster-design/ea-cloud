@@ -199,6 +199,44 @@ class RealAdapterTests(unittest.TestCase):
         d=self.driver();self.own(d);self.connect(d);self.sdk.terminal.connected=False
         d.release_request();self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
         self.sdk.identity.login=999;d.release_request();self.assertTrue(d.held)
+    def test_unavailable_read_or_identity_denies_until_reconnection_without_unknown_fill_hold(self):
+        d=self.driver();self.own(d);self.connect(d)
+        old=self.sdk.positions_get;self.sdk.positions_get=lambda **kw:None
+        with self.assertRaises(Mt5IntegrationError):d.positions_get()
+        self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
+        self.sdk.positions_get=old;self.assertEqual(d.positions_get(),())
+        original=self.sdk.account_info;self.sdk.account_info=lambda:None
+        with self.assertRaises(Mt5IntegrationError):self.connect(d)
+        d.release_request();self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
+        self.sdk.account_info=original;self.assertTrue(self.connect(d));self.assertTrue(d.execution_authorized)
+    def test_disconnect_during_read_denies_without_adopting_account_or_dispatch(self):
+        d=self.driver();self.own(d);self.connect(d);self.sdk.terminal.connected=False
+        with self.assertRaises(Mt5IntegrationError):d.positions_get()
+        self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
+        self.sdk.identity.login=999
+        with self.assertRaises(Mt5IntegrationError):self.connect(d)
+        self.assertTrue(d.held)
+    def test_read_only_fence_busy_and_transport_timeout_are_not_unknown_fills(self):
+        d=self.driver();self.own(d);self.connect(d)
+        busy=sqlite3.OperationalError('fixture busy');busy.sqlite_errorcode=sqlite3.SQLITE_BUSY_SNAPSHOT
+        with patch('real_mt5_adapter.sqlite3.connect',side_effect=busy):
+            with self.assertRaises(Mt5IntegrationError):d.positions_get()
+        self.assertFalse(d.held);self.assertEqual(self.sdk.sent,[])
+        original=self.sdk.positions_get;self.sdk.positions_get=lambda:(_ for _ in ()).throw(TimeoutError())
+        with self.assertRaises(Mt5IntegrationError):d.positions_get()
+        self.assertFalse(d.held);self.sdk.positions_get=original;self.assertEqual(d.positions_get(),())
+    def test_explicit_internal_guard_denial_is_not_misclassified_as_transport_error(self):
+        from real_mt5_adapter import transient_read_failure
+        self.assertFalse(transient_read_failure(Mt5IntegrationError('STALE_SESSION_FENCE')))
+        d=self.driver();self.own(d);self.connect(d)
+        self.sdk.positions_get=lambda:(_ for _ in ()).throw(Mt5IntegrationError('SDK_PRIVATE_GUARD'))
+        with self.assertRaises(Mt5IntegrationError):d.positions_get()
+        self.assertTrue(d.held);self.assertEqual(self.sdk.sent,[])
+    def test_identity_unavailable_after_financial_send_still_holds_uncertain_fill(self):
+        d=self.driver();self.own(d)
+        self.sdk.after_send=lambda:setattr(self.sdk,'account_info',lambda:None)
+        self.run_sync(d)
+        self.assertTrue(d.held);self.assertEqual(len(self.sdk.sent),1)
     def test_disconnected_same_terminal_reconnects_under_existing_grant(self):
         d=self.driver();self.own(d);self.connect(d);self.sdk.terminal.connected=False
         original=self.sdk.initialize
@@ -457,7 +495,7 @@ class RealAdapterTests(unittest.TestCase):
                 self.assertEqual(client.post('/v1/account-status',headers=headers,json=payload).status_code,200)
                 stop.assert_called_with(self.cfg.native_stop_directory,self.cfg.native_stop_mirror)
     def test_disconnect_and_terminal_reinitialization_never_clear_existing_hold(self):
-        d=self.driver();self.own(d);self.connect(d);self.sdk.terminal.connected=False
+        d=self.driver();self.own(d);self.connect(d);d._hold();self.sdk.terminal.connected=False
         with self.assertRaises(Mt5IntegrationError):d.positions_get()
         d.shutdown();self.sdk.terminal.connected=True;self.assertTrue(self.connect(d));self.assertEqual(d.positions_get(),())
         self.assertTrue(d.held);self.assertFalse(d.execution_authorized);self.assertEqual(self.sdk.sent,[])

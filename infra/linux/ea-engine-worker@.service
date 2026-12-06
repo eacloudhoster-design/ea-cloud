@@ -20,6 +20,8 @@ LoadCredential=mt5-session-authorization:/etc/ea-cloud/engine-accounts/%i/mt5-se
 ExecStart=/opt/ea-cloud/infra/linux/.venv/bin/python /opt/ea-engine/infra/linux/engine-supervisor.py
 Restart=on-failure
 RestartSec=10
+# The controller reissues consumed grants from the latest authenticated intent.
+RestartPreventExitStatus=77
 TimeoutStopSec=10
 KillMode=control-group
 UMask=0077

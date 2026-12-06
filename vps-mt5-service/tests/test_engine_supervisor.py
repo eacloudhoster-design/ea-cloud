@@ -48,3 +48,15 @@ class SupervisorTests(unittest.TestCase):
   with patch('execution_gates.mirrored_stop_active',return_value=False):
    result=module.supervise([sys.executable,'-c','import sys,time;sys.stdin.buffer.read();time.sleep(.1)'],{'standby':True,'port':1,'credentials':{'api-token':'test-only'}},self.home,startup_timeout=1,health_timeout=1,poll_interval=.02)
   self.assertEqual(result,70);self.assertNotIn('MetaTrader5',sys.modules)
+
+ def test_consumed_grant_is_detected_before_sdk_boot_without_ledger_mutation(self):
+  import sqlite3,hashlib
+  binding=module.packet(self.root,self.home,8301);self.assertFalse(module.authorization_consumed(binding))
+  grant=json.loads(binding['credentials']['mt5-session-authorization'])['message']
+  with sqlite3.connect(self.home/'state.db') as db:
+   db.execute('CREATE TABLE real_sdk_authorizations(id_hash TEXT PRIMARY KEY)')
+   db.execute('INSERT INTO real_sdk_authorizations VALUES(?)',[hashlib.sha256(grant['authorization_id'].encode()).hexdigest()])
+  self.assertTrue(module.authorization_consumed(binding));self.assertNotIn('MetaTrader5',sys.modules)
+  self.write('mt5-session-authorization',make_grant(self.cfg,'a'*32,b'k'*32,'connect-read',60).decode())
+  self.assertFalse(module.authorization_consumed(module.packet(self.root,self.home,8301)))
+  with sqlite3.connect(self.home/'state.db') as db:self.assertEqual(db.execute('SELECT count(*) FROM real_sdk_authorizations').fetchone()[0],1)
