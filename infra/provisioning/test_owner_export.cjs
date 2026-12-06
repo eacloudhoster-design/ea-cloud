@@ -30,3 +30,10 @@ test('ownership export honors protected active binding override and rejects publ
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'ea-owner-binding-')),file=path.join(root,'active.json'),link=path.join(root,'link.json'),old=process.env.EA_ENGINE_DATABASE_CONFIG;
  try{fs.writeFileSync(file,JSON.stringify({DATABASE_URL:'postgresql://synthetic:fixture@localhost/demo',SESSION_SECRET:'synthetic-secret-for-fixture'}),{mode:0o600});process.env.EA_ENGINE_DATABASE_CONFIG=file;assert.equal(loadBackendBinding().SESSION_SECRET,'synthetic-secret-for-fixture');fs.symlinkSync(file,link);assert.throws(()=>loadBackendBinding(link));fs.chmodSync(file,0o644);assert.throws(()=>loadBackendBinding(file));}finally{if(old===undefined)delete process.env.EA_ENGINE_DATABASE_CONFIG;else process.env.EA_ENGINE_DATABASE_CONFIG=old;fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('scoped ownership proof needs no broker reachability and never exports credentials',()=>{
+ const {approvedIdentity,mergeOwnershipRows}=require('./export-engine-bindings.cjs');const rows=[{...row(1),encrypted_password:'must-never-leave-root-export'},row(2)];
+ const out=approvedIdentity(rows,identity(rows[0]));assert.equal(out.length,1);assert.equal(out[0].owner_id,1);assert.equal(out[0].login,1);assert.ok(!JSON.stringify(out).includes('must-never-leave'));
+ assert.deepEqual(approvedIdentity(rows,'f'.repeat(64)),[]);assert.throws(()=>approvedIdentity(rows,'unscoped'));
+ const conflict=mergeOwnershipRows(rows,[{...row(1),owner_id:99}]);assert.deepEqual(approvedIdentity(conflict.rows,identity(rows[0])),[]);
+});

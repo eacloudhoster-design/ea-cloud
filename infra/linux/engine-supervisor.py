@@ -45,6 +45,19 @@ def packet(root,home,port,standby=False):
     if type(port) is not int or not 1024<=port<=65535:raise ValueError()
     return dict(config=cfg.model_dump(),credentials=credentials,port=port,**({'standby':True} if standby else {}))
 
+def authorization_consumed(binding):
+    """A service restart needs fresh authority, never replay of its old mount."""
+    if binding.get('standby'):return False
+    import sqlite3,hashlib
+    cfg=DemoAccount.model_validate(binding['config']);credentials=binding['credentials']
+    grant=verify_session_grant(credentials['mt5-session-authorization'].encode(),bytes.fromhex(credentials['mt5-session-verifier-key']),cfg,credentials['gateway-id'],time.time_ns()//1000000)
+    journal=linux_path(cfg.journal_path)
+    if not journal.exists():return False
+    with sqlite3.connect('file:'+str(journal)+'?mode=ro',uri=True,timeout=1) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='real_sdk_authorizations'").fetchone():return False
+        aid=hashlib.sha256(grant.authorization_id.encode()).hexdigest()
+        return db.execute('SELECT 1 FROM real_sdk_authorizations WHERE id_hash=?',[aid]).fetchone() is not None
+
 def supervise(command,binding,home,*,startup_timeout=45,health_timeout=30,poll_interval=2):
     lease=(home/'engine-controller.lock').open('a')
     fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -94,6 +107,9 @@ def main():
         # Standby is permanently SDK-denied by wine_engine_entry, independent
         # of another user's global gate state. Execution still checks stops.
         binding=packet(root,home,int(os.environ['API_PORT']),standby)
+        if not standby and authorization_consumed(binding):
+            print('ENGINE_FRESH_SESSION_REQUIRED: controller must reissue from current owner intent',flush=True)
+            return 77
         alias=home.name
         conflicts=[('ea-selfservice-readonly@' if home.parent==Path('/var/lib/ea-cloud/selfservice-accounts') else 'ea-account-readonly@')+alias+'.service']
         if alias=='jm-demo':conflicts.append('ea-jm-demo-readonly-api.service')

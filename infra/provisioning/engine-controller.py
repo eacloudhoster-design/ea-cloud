@@ -8,6 +8,9 @@ from session_authority import private_file
 REGISTRY=Path('/etc/ea-cloud/engine-router/registry.json')
 spec=importlib.util.spec_from_file_location('enrollment',Path(__file__).with_name('engine-enrollment.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
+def owned_assignment(records,config,owner_kind,owner_id):
+ return any((r['login'],r['server'],r['owner_kind'],r['owner_id'],r['role'])==(config.login,config.server,owner_kind,owner_id,config.role) and r.get('broker') in (None,config.broker) and r.get('mode') in (None,config.account_mode) for r in records)
+
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['start','stop']);p.add_argument('--alias',required=True);p.add_argument('--scope',choices=['connect-read','connect-execute-demo','connect-execute-live'],default='connect-read');p.add_argument('--seconds',type=int,default=300);p.add_argument('--demo-daily-drawdown-waiver',action='store_true');p.add_argument('--confirm-user-controlled-execution',action='store_true');args=p.parse_args()
  if not 1<=args.seconds<=3600:raise ValueError('Session lifetime must be bounded')
@@ -24,9 +27,9 @@ def main():
    if args.scope!='connect-read' and not args.confirm_user_controlled_execution:raise ValueError('Explicit user-controlled execution authorization required')
    active=subprocess.run(['systemctl','is-active','ea-engine-worker@'+args.alias+'.service'],capture_output=True,text=True,timeout=3)
    if active.returncode not in (3,4) or active.stdout.strip() not in ('inactive','failed','unknown'):raise ValueError('Stop the prior SDK session before issuing another grant')
-   proof=subprocess.run(['/usr/bin/node',str(Path(__file__).with_name('export-engine-bindings.cjs')),'--identity',hashlib.sha256(json.dumps([config.login,config.server],separators=(',',':')).encode()).hexdigest()],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=120)
+   proof=subprocess.run(['/usr/bin/node',str(Path(__file__).with_name('export-engine-bindings.cjs')),'--owned-identity',hashlib.sha256(json.dumps([config.login,config.server],separators=(',',':')).encode()).hexdigest()],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=120)
    records=json.loads(proof.stdout)
-   if not any((r['login'],r['server'],r['owner_kind'],r['owner_id'])==(config.login,config.server,row['owner_kind'],row['owner_id']) for r in records):raise ValueError('Fresh owner authorization unavailable')
+   if not owned_assignment(records,config,row['owner_kind'],row['owner_id']):raise ValueError('Fresh owner authorization unavailable')
    if args.scope!='connect-read':
     if config.role!='client' or args.scope!='connect-execute-'+config.account_mode:raise ValueError('Execution scope must match receiving account mode')
     if config.risk_policy is None or config.risk_policy.tenant_id!=row['owner_kind']+':'+str(row['owner_id']):raise ValueError('Original-owner approved risk policy required')

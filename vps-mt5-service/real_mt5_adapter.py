@@ -29,6 +29,13 @@ from trade_comment import valid_trade_comment
 
 
 class Mt5IntegrationError(PermissionError):pass
+class Mt5UnavailableError(Mt5IntegrationError):
+    """Nonfinancial broker read unavailable; never permits an unverified order."""
+    pass
+
+def transient_read_failure(error):
+    return isinstance(error,Mt5UnavailableError) or (isinstance(error,OSError) and not isinstance(error,Mt5IntegrationError)) or (isinstance(error,sqlite3.OperationalError) and (getattr(error,'sqlite_errorcode',0)&255) in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED))
+
 
 def authorization_guard_denial(error):
     return isinstance(error,Mt5IntegrationError) and str(error) in ('SESSION_AUTHORIZATION_EXPIRED','EMERGENCY_STOP_ACTIVE')
@@ -306,8 +313,8 @@ class RealMt5Adapter:
             # Initialization has not dispatched an order. A refused SDK connection
             # or a busy read/fence database is retryable, never an unknown fill.
             # Identity, assignment, replay and existing uncertainty holds stay strict.
-            busy=isinstance(error,sqlite3.OperationalError) and getattr(error,'sqlite_errorcode',None) in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED)
-            unavailable=isinstance(error,Mt5IntegrationError) and str(error)=='TERMINAL_INITIALIZATION_FAILED'
+            busy=isinstance(error,sqlite3.OperationalError) and (getattr(error,'sqlite_errorcode',0)&255) in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED)
+            unavailable=isinstance(error,Mt5UnavailableError) or (isinstance(error,Mt5IntegrationError) and str(error)=='TERMINAL_INITIALIZATION_FAILED')
             if not (authorization_guard_denial(error) or busy or unavailable):self._hold()
             try:
                 code=str(error) if isinstance(error,Mt5IntegrationError) else ('JOURNAL_BUSY' if busy else type(error).__name__)
@@ -326,19 +333,23 @@ class RealMt5Adapter:
         # Expiry/Stop is denial of authority, not evidence of an unknown fill.
         self._authorized()
         try:
-            if not self.__initialized:raise Mt5IntegrationError('SESSION_NOT_INITIALIZED')
+            if not self.__initialized:raise Mt5UnavailableError('SESSION_NOT_INITIALIZED')
             identity_started=time.monotonic()
             try:account=self.__sdk.account_info();terminal=self.__sdk.terminal_info()
             finally:self._metric('identity_sdk_ms',time.monotonic()-identity_started)
             cfg=self.__config
             norm=lambda p:ntpath.normcase(ntpath.normpath(p))
             directory=norm(ntpath.dirname(cfg.terminal_path))
-            if not account or (account.login,account.server,account.trade_mode)!=(cfg.login,cfg.server,0 if cfg.account_mode=='demo' else 2) or account.margin_mode not in (0,1,2):
+            if account is None or terminal is None:raise Mt5UnavailableError('BROKER_IDENTITY_UNAVAILABLE')
+            if (account.login,account.server,account.trade_mode)!=(cfg.login,cfg.server,0 if cfg.account_mode=='demo' else 2) or account.margin_mode not in (0,1,2):
                 self._hold();raise Mt5IntegrationError('ACCOUNT_MODE_IDENTITY_MISMATCH')
-            if not terminal or (not allow_disconnected and not terminal.connected) or any(norm(getattr(terminal,k,''))!=directory for k in ('path','data_path')):
+            if any(norm(getattr(terminal,k,''))!=directory for k in ('path','data_path')):
                 self._hold();raise Mt5IntegrationError('TERMINAL_IDENTITY_MISMATCH')
+            if not allow_disconnected and not terminal.connected:raise Mt5UnavailableError('BROKER_DISCONNECTED')
             return account,terminal
-        except Exception:
+        except Mt5UnavailableError:raise
+        except Exception as error:
+            if isinstance(error,OSError) and not isinstance(error,Mt5IntegrationError):raise Mt5UnavailableError('BROKER_IDENTITY_UNAVAILABLE') from None
             self._hold();raise Mt5IntegrationError('SESSION_IDENTITY_UNAVAILABLE') from None
 
     def _read(self,name,*args,**kwargs):
@@ -346,10 +357,11 @@ class RealMt5Adapter:
             self._identity();started=time.monotonic()
             try:value=getattr(self.__sdk,name)(*args,**kwargs)
             finally:self._metric('read_'+name+'_ms',time.monotonic()-started)
-            if value is None:raise Mt5IntegrationError('SDK_READ_UNAVAILABLE')
+            if value is None:raise Mt5UnavailableError('SDK_READ_UNAVAILABLE')
             self._identity();return value
         except Exception as error:
-            if authorization_guard_denial(error):raise
+            if authorization_guard_denial(error) or isinstance(error,Mt5UnavailableError):raise
+            if transient_read_failure(error):raise Mt5UnavailableError('SDK_READ_UNAVAILABLE') from None
             self._hold();raise Mt5IntegrationError('SDK_READ_FAILED') from None
 
     def account_info(self):return self._identity()[0]

@@ -7,6 +7,7 @@ function mergeOwnershipRows(inventory,legacy){
  for(const r of [...inventory,...legacy]){const key=identity(r),old=found.get(key);if(old&&(old.owner_kind!==r.owner_kind||old.owner_id!==r.owner_id||old.account_role!==r.account_role)){conflicts.add(key);continue;}if(!old)found.set(key,r);}
  return {rows:[...found].filter(([key])=>!conflicts.has(key)).map(([,row])=>row),conflicts:conflicts.size};
 }
+function approvedIdentity(rows,id){if(!/^[a-f0-9]{64}$/.test(id))throw Error('INVALID_ACCOUNT_IDENTITY');return rows.filter(r=>identity(r)===id).map(owner);}
 async function collectSnapshot(rows,verify,{cursor=0,budgetMs=15000,parallel=8,clock=Date.now}={}){
  const approved=rows.map(owner),verified=[],unavailable=[];let claimed=0,completed=0;
  const start=rows.length?cursor%rows.length:0,deadline=clock()+budgetMs;
@@ -40,6 +41,9 @@ async function main(){
   ({rows,conflicts}=mergeOwnershipRows(rows,[...clients,...mentors]));
   await c.query('COMMIT');
  }finally{await c.end();}
+ // Ownership is a fresh database fact; connectivity is separately checked by
+ // the signed worker before any dispatch. Do not launch SDK readers here.
+ if(process.argv[2]==='--owned-identity'&&process.argv.length===4){process.stdout.write(JSON.stringify(approvedIdentity(rows,process.argv[3])));return;}
  const snapshot=process.argv[2]==='--snapshot';let cursor=0;
  if(snapshot){if(process.argv.length!==4||!/^\d+$/.test(process.argv[3]))throw Error();cursor=Number(process.argv[3]);}
  else if(process.argv[2]==='--identity'&&process.argv.length===4&&/^[a-f0-9]{64}$/.test(process.argv[3]))rows=rows.filter(r=>identity(r)===process.argv[3]);
@@ -56,5 +60,5 @@ async function main(){
  },{cursor});
  process.stdout.write(JSON.stringify(snapshot?{...result,ownership_conflicts:conflicts}:result.verified));
 }
-module.exports={collectSnapshot,identity,mergeOwnershipRows,loadBackendBinding};
+module.exports={collectSnapshot,identity,mergeOwnershipRows,loadBackendBinding,approvedIdentity};
 if(require.main===module)main().catch(()=>{process.stderr.write('ORIGINAL_OWNERSHIP_EXPORT_UNAVAILABLE\n');process.exitCode=1});
