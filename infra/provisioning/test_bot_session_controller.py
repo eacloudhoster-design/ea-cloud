@@ -239,6 +239,36 @@ class ProductionExecutionGateTests(unittest.TestCase):
    with self.assertRaises(m.Held):c.renew_active(dict(command_id='original',owner_id=7),{})
   self.assertEqual(events,[('stop',['fixture']),('finish','held')])
 
+class RenewalTransportTests(unittest.TestCase):
+ setUp=LifecycleTests.setUp
+ config=ApprovalTests.config
+ frame=ApprovalTests.frame
+ def test_transient_in_place_renewal_failure_preserves_only_old_valid_lease(self):
+  import urllib.error
+  self.workers.add('first');self.copy=True;self.watch_rows=[dict(command_id='fixture-command',owner_id=7,state='active',aliases=['first'],expires_at=300,copying_enabled=True)]
+  with patch.object(self.c,'renew_active',side_effect=urllib.error.URLError('fixture timeout')),patch.object(m,'emergency_stop_active',return_value=False),patch.dict(os.environ,EA_BOT_AUTHORIZATION_MODE='authenticated',EA_BOT_EXECUTION_ENABLED='1'):
+   self.c.watch()
+  self.assertEqual(self.workers,{'first'});self.assertTrue(self.copy);self.assertFalse(self.finished);self.assertEqual(self.heartbeats,1)
+ def test_consumer_renewal_outage_is_retryable_without_extending_unconfirmed_permission(self):
+  import subprocess
+  self.copy=True;row=dict(command_id='fixture-command',owner_id=7)
+  with patch.object(self.c,'command',side_effect=subprocess.CalledProcessError(1,['fixture-issuer'])):
+   with self.assertRaisesRegex(m.Held,'WORKER_SESSION_UNAVAILABLE'):self.c.refresh_renewed_consumer(row,[300])
+  self.assertTrue(self.copy);self.assertFalse(self.finished)
+ def test_newer_stop_still_supersedes_renewal_consumer_refresh(self):
+  self.copy=True;self.current=False
+  with self.assertRaisesRegex(m.Held,'SESSION_SUPERSEDED'):self.c.refresh_renewed_consumer(dict(command_id='fixture-command',owner_id=7),[300])
+ def test_expired_authenticated_lease_uses_fresh_handover_instead_of_failed_in_place_extension(self):
+  self.workers.add('first');self.copy=True;self.watch_rows=[dict(command_id='fixture-command',owner_id=7,state='active',aliases=['first'],expires_at=199,copying_enabled=True)]
+  original=self.c.db;renewed={'id':'fresh-command','owner_id':7,'action':'start','state':'pending'};processed=[]
+  def db(action,**fields):
+   if action=='renew':return renewed
+   value=original(action,**fields)
+   return {**value,'credentialHash':'f'*64} if action=='validate-active' else value
+  with patch.object(self.c,'db',side_effect=db),patch.object(self.c,'process',side_effect=processed.append),patch.object(self.c,'renew_active',side_effect=AssertionError('Expired lease cannot be extended in place')),patch.object(m,'emergency_stop_active',return_value=False),patch.dict(os.environ,EA_BOT_AUTHORIZATION_MODE='authenticated',EA_BOT_EXECUTION_ENABLED='1'):
+   self.c.watch()
+  self.assertEqual(processed,[renewed]);self.assertFalse(self.workers);self.assertFalse(self.finished)
+
 class CapabilityReadinessTests(unittest.TestCase):
  def test_durable_hold_is_explicit_and_transient_unavailability_is_retryable(self):
   import io,urllib.error
