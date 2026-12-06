@@ -233,10 +233,15 @@ class Controller:
     with os.fdopen(fd,'wb') as stream:stream.write(frame);stream.flush();os.fsync(stream.fileno())
     os.replace(temp,target)
    expiry.append(result['expires_ms']/1000)
-  self.command([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(max(1,int(min(expiry)-self.clock()))),'--confirm-user-controlled-execution'],timeout=120)
-  self.command(['systemctl','restart','ea-copy-engine'])
-  if not self.active('ea-copy-engine') or not self.latest(dict(id=row['command_id'],owner_id=row['owner_id'])):raise Held('EXECUTION_RECOVERY_REQUIRED')
+  self.refresh_renewed_consumer(row,expiry)
   self.finish(dict(id=row['command_id'],owner_id=row['owner_id']),'active',row['aliases'],expires=min(expiry))
+ def refresh_renewed_consumer(self,row,expiry):
+  try:
+   self.command([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(max(1,int(min(expiry)-self.clock()))),'--confirm-user-controlled-execution'],timeout=120)
+   self.command(['systemctl','restart','ea-copy-engine'])
+  except (subprocess.SubprocessError,OSError):raise Held('WORKER_SESSION_UNAVAILABLE') from None
+  if not self.latest(dict(id=row['command_id'],owner_id=row['owner_id'])):raise Held('SESSION_SUPERSEDED')
+  if not self.active('ea-copy-engine'):raise Held('WORKER_SESSION_UNAVAILABLE')
  def refresh_copy_permit(self,row):
   if os.environ.get('EA_BOT_AUTHORIZATION_MODE')!='authenticated':return False
   # Refresh only the shared consumer permit from EXISTING signed SDK leases.
@@ -294,7 +299,7 @@ class Controller:
    if os.environ.get('EA_BOT_AUTHORIZATION_MODE')=='authenticated' and renewable and not emergency_stop_active() and (row['expires_at'] is None or float(row['expires_at'])-self.clock()<120 or any(not self.active('ea-engine-worker@'+a) for a in aliases)):
     try:
      proof=self.db('validate-active',id=row['command_id'],ownerId=row['owner_id'])
-     if all(self.active('ea-engine-worker@'+a) for a in aliases):
+     if not expired and all(self.active('ea-engine-worker@'+a) for a in aliases):
       with ExitStack() as locks:
        for alias in sorted(aliases):locks.enter_context(self.account_lifecycle(alias))
        self.renew_active(row,proof)
@@ -302,8 +307,16 @@ class Controller:
       renewed=self.db('renew',id=row['command_id'],ownerId=row['owner_id'],credentialHash=proof['credentialHash'])
       self.stop_accounts(aliases);self.quiesce_if_empty();self.process(renewed)
     except Exception as error:
-     if isinstance(error,Held) and str(error)=='WORKER_SESSION_UNAVAILABLE' and not expired:
-      if all(self.capability(a) for a in aliases):self.db('heartbeat',id=row['command_id'],ownerId=row['owner_id'])
+     # A renewal RPC may fail or lose its acknowledgement without any financial
+     # submission. Retain only the old lease/permit until confirmed; retry while
+     # that lease is valid. Once expired, perform fresh, fenced handover above.
+     transport=isinstance(error,(urllib.error.URLError,TimeoutError)) and (not isinstance(error,urllib.error.HTTPError) or 500<=error.code<600)
+     if (transport or isinstance(error,Held) and str(error)=='WORKER_SESSION_UNAVAILABLE') and not expired:
+      try:
+       if all(self.capability(a) for a in aliases):self.db('heartbeat',id=row['command_id'],ownerId=row['owner_id'])
+      except Held as held:
+       self.stop_accounts(aliases);self.quiesce_if_empty();self.finish(dict(id=row['command_id'],owner_id=row['owner_id']),'held',aliases,str(held))
+      except (urllib.error.URLError,TimeoutError):pass
       continue
      self.stop_accounts(aliases);self.quiesce_if_empty();self.finish(dict(id=row['command_id'],owner_id=row['owner_id']),'held',aliases,'EXECUTION_RECOVERY_REQUIRED')
     continue
