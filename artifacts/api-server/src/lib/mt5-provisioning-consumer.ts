@@ -9,6 +9,7 @@ import {decryptMT5Password} from "./mt5-crypto";
 import {readBoundAccount} from "./mt5-account-status";
 export interface DedicatedWorkerPort {
  stopRetain?(requestId:string):Promise<void>;
+ verifyNoAllocation?(requestId:string,login:string,server:string):Promise<boolean>;
  provisionDedicatedWorker(input:{requestId:string;ownerKind:"client"|"mentor";ownerId:number;broker:string;login:string;server:string;password:string;role:"client"|"mentor";accountMode:"demo"|"live"|"auto";executionEnabled:false;signal:AbortSignal}):Promise<void>;
 }
 // Raw pg rows use snake_case; the shared licence resolver consumes app DTO names.
@@ -25,6 +26,7 @@ export async function processNextProvisioning(port:DedicatedWorkerPort){
   await db.query("INSERT INTO mt5_provisioning_audit(request_id,event) VALUES($1,'provisioning')",[row.id]);
   await db.query("COMMIT");
  }catch(e){await db.query("ROLLBACK");throw e;}finally{db.release();}
+ let dispatched=false;
  const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;
  try{
   // Revocation/mentor reassignment can occur after submission. Recheck at dispatch.
@@ -40,6 +42,7 @@ export async function processNextProvisioning(port:DedicatedWorkerPort){
   const password=decryptMT5Password(row.encrypted_password);
   await Promise.race([
    (async()=>{
+    dispatched=true;
     await port.provisionDedicatedWorker({requestId:row.id,ownerKind:row.owner_kind,ownerId:row.owner_id,broker:row.broker,login:row.login,server:row.server,password,role:row.account_role==="master"?"mentor":"client",accountMode:row.account_mode??"demo",executionEnabled:false,signal:controller.signal});
     if(controller.signal.aborted)throw Error("PROVISIONING_OUTCOME_UNCERTAIN");
     const proof=await readBoundAccount(row.login,row.server,password,{kind:row.owner_kind,id:row.owner_id});
@@ -67,6 +70,11 @@ export async function processNextProvisioning(port:DedicatedWorkerPort){
   return {processed:true,state,executionEnabled:false};
  }catch(error){
   controller.abort();
+  if(!dispatched){
+   const code=error instanceof Error && error.message==="OWNERSHIP_VERIFICATION_REQUIRED"?"OWNERSHIP_VERIFICATION_REQUIRED":"PROVISIONING_NOT_STARTED";
+   await pool.query("WITH changed AS (UPDATE mt5_provisioning_requests SET state='failed',error_code=$2,encrypted_password=NULL,updated_at=now() WHERE id=$1 AND state='provisioning' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,'failed_before_allocation' FROM changed",[row.id,code]);
+   return {processed:true,state:"failed",executionEnabled:false};
+  }
   if(error instanceof ProvisioningNotStartedError){
    const deferred=['PROVISIONING_CAPACITY_UNAVAILABLE','PROVISIONER_BUSY'].includes(error.message),state=deferred?'queued':'failed',code=error.message==='PROVISIONER_BUSY'?'PROVISIONING_CAPACITY_UNAVAILABLE':error.message;
    await pool.query("WITH changed AS (UPDATE mt5_provisioning_requests SET state=$2,error_code=$3,encrypted_password=CASE WHEN $4 THEN encrypted_password ELSE NULL END,updated_at=now() WHERE id=$1 AND state='provisioning' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,$5 FROM changed",[row.id,state,code,deferred,deferred?'capacity_deferred_no_allocation':'failed_before_allocation']);
@@ -89,4 +97,37 @@ export async function recoverAbandonedProvisioning(port:DedicatedWorkerPort){
   await pool.query("WITH changed AS (UPDATE mt5_provisioning_requests SET state='review_required',error_code='PROVISIONING_OUTCOME_UNCERTAIN',encrypted_password=NULL,updated_at=now() WHERE id=$1 AND state='provisioning' AND updated_at<now()-interval '10 minutes' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,'review_required' FROM changed",[row.id]);
  }
  return stale.rows.length;
+}
+
+
+// A retry always uses a new, owner-submitted intent. A sealed request never
+// starts a terminal again, even if its original HTTP submission arrives late.
+export async function reconcileUnallocatedProvisioning(port:DedicatedWorkerPort){
+ if(!port.verifyNoAllocation)return 0;
+ const claimed=await pool.query(`
+   WITH candidate AS (
+     SELECT id FROM mt5_provisioning_requests
+     WHERE state='review_required' AND encrypted_password IS NULL
+       AND updated_at < now()-interval '10 minutes'
+       AND (reconciliation_checked_at IS NULL OR reconciliation_checked_at < now()-interval '30 minutes')
+     ORDER BY reconciliation_checked_at NULLS FIRST, updated_at, id
+     LIMIT 1 FOR UPDATE SKIP LOCKED
+   )
+   UPDATE mt5_provisioning_requests AS request SET reconciliation_checked_at=now()
+   FROM candidate WHERE request.id=candidate.id
+   RETURNING request.id, request.login, request.server, request.updated_at::text AS version`);
+ const row=claimed.rows[0];
+ if(!row)return 0;
+ try{if(!await port.verifyNoAllocation(row.id,row.login,row.server))return 0;}
+ catch{return 0;}
+ const changed=await pool.query(`
+   WITH changed AS (
+     UPDATE mt5_provisioning_requests
+     SET state='failed',error_code='PROVISIONING_NOT_STARTED',updated_at=now()
+     WHERE id=$1 AND state='review_required' AND encrypted_password IS NULL AND updated_at=$2
+     RETURNING id
+   )
+   INSERT INTO mt5_provisioning_audit(request_id,event)
+   SELECT id,'no_allocation_confirmed_retry_allowed' FROM changed RETURNING request_id`,[row.id,row.version]);
+ return changed.rows.length;
 }

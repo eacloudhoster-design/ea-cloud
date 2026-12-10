@@ -8,11 +8,11 @@ import {copierFixture} from './helpers/copier-fixture.mjs';
 test('licensed mentor comments and scanner dispatch stay client scoped with stable replay identities',async()=>{
  const keys=['SESSION_SECRET','EA_MT5_MANAGEMENT_ONLY','EA_RELEASE_MODE','OBSERVER_MT5_VPS_URL','OBSERVER_MT5_VPS_TOKEN','OBSERVER_MT5_ACCOUNT_ASSIGNMENTS','OBSERVER_MT5_ACCOUNT_ASSIGNMENTS_SOURCE','OBSERVER_MT5_ATOMIC_SYNC'];
  const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
- const requests=[];let snapshotAvailable=true,rejectionCode=0;
+ const requests=[];let snapshotAvailable=true,rejectionCode=0,legacyComment=true;
  const server=http.createServer(async(req,res)=>{
   let raw='';for await(const chunk of req)raw+=chunk;
   const body=JSON.parse(raw);
-  if(req.url==='/observer/account-snapshot'){if(!snapshotAvailable){res.statusCode=503;res.end('{}');return;}res.setHeader('Content-Type','application/json');res.end(JSON.stringify({success:true,positions:[{ticket:String(1000+body.login),symbol:'EURUSD',price_open:1.101,comment:(body.login===1?'Alpha Bot':'Beta Bot')+'| EA Cloud'}]}));return;}
+  if(req.url==='/observer/account-snapshot'){if(!snapshotAvailable){res.statusCode=503;res.end('{}');return;}res.setHeader('Content-Type','application/json');res.end(JSON.stringify({success:true,positions:[{ticket:String(1000+body.login),symbol:'EURUSD',price_open:1.101,comment:(body.login===1?'Alpha Bot':'Beta Bot')+ (legacyComment?'| EA Cloud':' | EA Cloud')}]}));return;}
   requests.push(body);
   assert.equal(req.url,'/observer/sync-position-verified');
   if(rejectionCode){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({success:false,submission_started:false,data:{retcode:rejectionCode}}));return;}
@@ -25,7 +25,7 @@ test('licensed mentor comments and scanner dispatch stay client scoped with stab
   process.env.OBSERVER_MT5_VPS_URL=`http://127.0.0.1:${server.address().port}`;process.env.OBSERVER_MT5_VPS_TOKEN='f'.repeat(64);
   process.env.OBSERVER_MT5_ACCOUNT_ASSIGNMENTS=JSON.stringify([1,2].map(login=>({login,server:'Synthetic',broker:'justmarkets',gatewayOrigin:process.env.OBSERVER_MT5_VPS_URL})));
   f=await copierFixture();const {db,schema:s,api}=f;
-  assert.equal(api.formatTradeComment('Alpha Bot'),'Alpha Bot| EA Cloud');
+  assert.equal(api.formatTradeComment('Alpha Bot'),'Alpha Bot | EA Cloud');
   assert.throws(()=>api.formatTradeComment(''),/MENTOR_BOT_NAME_REQUIRED/);
   assert.ok(Buffer.byteLength(api.formatTradeComment('金'.repeat(30)))<=31);
   for(const id of [1,2]){
@@ -39,7 +39,7 @@ test('licensed mentor comments and scanner dispatch stay client scoped with stab
   const plan={eligible:true,type:'MARKET',entry:1.1,stopLoss:1.09,takeProfit:1.13,reasons:[],quoteTimeMs:Date.now(),riskRewardRatio:3};
   const receipt=await api.executeScannerPlan(1,input,plan);assert.equal(receipt.outcomes[0].ticket,'1001');assert.equal(receipt.outcomes[0].executionPrice,1.101);assert.equal(receipt.outcomes[0].comment,'Alpha Bot| EA Cloud');
   await api.executeScannerPlan(1,{...input,requestId:randomUUID()},plan);
-  await api.executeScannerPlan(2,{...input,requestId:randomUUID()},plan);
+  legacyComment=false;const newReceipt=await api.executeScannerPlan(2,{...input,requestId:randomUUID()},plan);assert.equal(newReceipt.outcomes[0].comment,'Beta Bot | EA Cloud');
   assert.equal(requests.length,3);assert.equal(requests[0].sourceKey,requests[1].sourceKey);assert.notEqual(requests[0].sourceKey,requests[2].sourceKey);
   assert.equal(requests[0].mentorBotName,'Alpha Bot');assert.equal(requests[2].mentorBotName,'Beta Bot');assert.equal(requests[0].login,1);assert.equal(requests[2].login,2);
   assert.equal((await f.engine.query('SELECT count(*)::int AS n FROM trade_signals')).rows[0].n,0);

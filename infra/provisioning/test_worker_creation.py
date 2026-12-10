@@ -44,6 +44,26 @@ class Tests(unittest.TestCase):
   self.driver.create(self.request)
   with self.assertRaises(RuntimeError):self.driver.create(self.request)
   self.assertEqual(self.host.calls.count('start'),1)
+ def test_reconciliation_requires_host_absence_and_fences_old_request(self):
+  self.config['accounts_root']=str(self.root)
+  self.driver.static_registry=lambda:[]
+  self.host.inactive_alias=lambda alias:not self.host.live
+  r=self.request
+  verify=lambda:self.driver.verify_no_allocation(r['requestId'],r['login'],r['server'])
+  with self.assertRaises(FileNotFoundError):verify()
+  self.driver.db().close()
+  self.host.live=True
+  with self.assertRaises(RuntimeError):verify()
+  self.host.live=False
+  artifact=self.state/('ss-'+hashlib.sha256(m.canonical([r['login'],r['server']]).encode()).hexdigest()[:18]+'-runtime.env')
+  artifact.touch()
+  with self.assertRaises(RuntimeError):verify()
+  artifact.unlink()
+  verify();verify()
+  with self.assertRaises(RuntimeError):self.driver.create(r)
+  self.driver.create(r|{'requestId':str(uuid.uuid4())})
+  with self.assertRaises(RuntimeError):verify()
+  self.assertEqual(self.host.calls.count('start'),1)
  def test_cross_owner_same_account_blocked(self):
   self.driver.create(self.request);self.request.update(requestId=str(uuid.uuid4()),ownerId=99)
   with self.assertRaises(RuntimeError):self.driver.create(self.request)

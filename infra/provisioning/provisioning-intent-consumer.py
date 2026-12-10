@@ -21,6 +21,13 @@ def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--helper',type=Path,required=True);a=p.parse_args()
  if os.geteuid()!=0 or not str(a.helper).startswith('/opt/ea-cloud/releases/') or not a.helper.is_file():raise ValueError('PRIVATE_ENROLLMENT_HOST_REQUIRED')
  lock=Path('/run/ea-provisioning-intent-consumer.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ # Evidence checks need no new terminal capacity or financial permission.
+ try:
+  r=subprocess.run(['node',str(a.helper)],input=b'{"action":"reconcile-provisioning"}',stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=20,check=True)
+  v=json.loads(r.stdout)
+  if v.get('reconciled')==1:print(json.dumps(dict(event='readonly_enrollment_reconciled',credentials_required=True)),flush=True)
+ except (subprocess.SubprocessError,ValueError,AttributeError):
+  print(json.dumps(dict(event='readonly_reconciliation_unavailable')),flush=True)
  # Preserve the existing provisioner's closed-stop admission rule: keep queued
  # requests queued during an execution window, rather than failing their claim.
  if os.environ.get('EA_ISOLATED_READONLY_PROVISIONING')!='1' and not all((Path('/etc/ea-cloud/acceptance')/n).is_file() for n in ('XAUUSD.STOP','XAUUSD.CLEANUP_STOP')):return

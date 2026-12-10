@@ -216,10 +216,10 @@ def _result_payload(result) -> dict[str, Any]:
 # ──────────────────────────────────────────────────────────────────────────────
 # Trade comment — every EA-Cloud-executed order MUST carry the "| EA CLOUD" marker
 # ──────────────────────────────────────────────────────────────────────────────
-from trade_comment import trade_comment, valid_trade_comment, SUFFIX
+from trade_comment import trade_comment, valid_trade_comment, LEGACY_SUFFIX
 
 def _build_trade_comment(raw: Optional[str]) -> tuple[str, str]:
-    if valid_trade_comment(raw):return raw[:-len(SUFFIX)],raw
+    if valid_trade_comment(raw):raw=raw[:-len(LEGACY_SUFFIX)].rstrip()
     comment = trade_comment(raw)
     return raw.strip(), comment
 
