@@ -101,6 +101,11 @@ test('real browser sessions, owned engine status, strict broker proof and accoun
   await f.engine.query("UPDATE mt5_provisioning_requests SET updated_at=now()-interval '11 minutes' WHERE id=$1",[staleProvisionId]);
   assert.equal(await api.reconcileUnallocatedProvisioning({verifyNoAllocation:async()=>false}),0);
   assert.equal((await f.engine.query('SELECT state FROM mt5_provisioning_requests WHERE id=$1',[staleProvisionId])).rows[0].state,'review_required');
+  globalThis.fetch=async()=>Response.json({code:'ACCOUNT_NOT_ASSIGNED'},{status:403});
+  const reauthenticated=await request('/app/mt5-connect',{method:'POST',headers:{cookie:clientCookie,'Content-Type':'application/json'},body:JSON.stringify({...assignmentBody,login:'12345',server:'RecoveredDemo'})});
+  assert.equal(reauthenticated.status,202,'A fresh authenticated owner attempt must not reuse an erased held password');
+  assert.notEqual((await reauthenticated.json()).provisioning.id,staleProvisionId);
+  assert.equal((await f.engine.query('SELECT state FROM mt5_provisioning_requests WHERE id=$1',[staleProvisionId])).rows[0].state,'review_required','Fresh credentials do not erase old uncertainty or bypass private allocation checks');
   await f.engine.query('UPDATE mt5_provisioning_requests SET reconciliation_checked_at=NULL WHERE id=$1',[staleProvisionId]);
   const evidence={verifyNoAllocation:async(id,login,server)=>{assert.equal(id,staleProvisionId);assert.equal(login,'12345');assert.equal(server,'RecoveredDemo');return true;}};
   assert.equal(await api.reconcileUnallocatedProvisioning(evidence),1);
