@@ -1,4 +1,4 @@
-import {licensedMentorBot,formatTradeComment} from './trade-comment';
+import {licensedMentorBot} from './trade-comment';
 import { MT5_VPS_BASE, mt5Headers } from "./mt5-endpoint";
 import type { Logger } from "pino";
 
@@ -113,7 +113,7 @@ export async function executeTradeOnVps(p: ExecuteParams, log: Logger): Promise<
     volume: p.volume,
     sl: p.sl ?? undefined,
     tp: p.tp ?? undefined,
-    comment: formatTradeComment(mentor.botName),
+    comment: mentor.botName,
   }, log);
 }
 
@@ -124,7 +124,7 @@ export async function closeTradeOnVps(p: CloseParams, log: Logger): Promise<VpsR
     password: p.password,
     server: p.server,
     ticket: Number(p.ticket),
-    comment: formatTradeComment(mentor.botName),
+    comment: mentor.botName,
     volume: p.volume ?? undefined,
   }, log);
 }
@@ -136,7 +136,7 @@ export async function modifyTradeOnVps(p: ModifyParams, log: Logger): Promise<Vp
     password: p.password,
     server: p.server,
     ticket: Number(p.ticket),
-    comment: formatTradeComment(mentor.botName),
+    comment: mentor.botName,
     sl: p.sl ?? undefined,
     tp: p.tp ?? undefined,
   }, log);

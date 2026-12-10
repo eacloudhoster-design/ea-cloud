@@ -11,7 +11,7 @@ const url=new URL(binding.DATABASE_URL);url.searchParams.set('sslmode','verify-f
 const {pool}=await import('@workspace/db');
 const chunks:Buffer[]=[];let size=0;for await(const c of process.stdin){size+=c.length;if(size>8192)throw Error('INVALID_HOST_COMMAND');chunks.push(c);}
 const input=JSON.parse(Buffer.concat(chunks).toString());
-if(['provision-once','inspect-readonly-enrollment','finalize-readonly-enrollment'].includes(input.action)){
+if(['provision-once','reconcile-provisioning','inspect-readonly-enrollment','finalize-readonly-enrollment'].includes(input.action)){
  const privateToken=(file:string)=>{const f=openSync(file,constants.O_RDONLY|constants.O_NOFOLLOW);try{const s=fstatSync(f);if(!s.isFile()||s.uid!==0||s.mode&0o077||s.size>4096)throw Error('PRIVATE_PROVISIONER_BINDING_REQUIRED');return readFileSync(f,'utf8').trim();}finally{closeSync(f);}};
  process.env.MT5_ACCOUNT_INVENTORY='1';process.env.MT5_SELF_SERVICE_PROVISIONING='1';process.env.MT5_LIVE_READONLY_ACCOUNTS='1';
  process.env.MT5_PROVISIONER_URL='http://127.0.0.1:10040';process.env.MT5_PROVISIONER_TOKEN=privateToken('/etc/ea-cloud/private-provisioner/token');

@@ -1,4 +1,4 @@
-import {formatTradeComment} from './trade-comment-format';
+import {matchesTradeComment} from './trade-comment-format';
 import { createHash } from 'node:crypto';
 import { db, clientSettingsTable } from '@workspace/db';
 import { eq } from 'drizzle-orm';
@@ -48,7 +48,7 @@ export async function executeScannerPlan(clientId: number, input: {scanId: strin
       try{
        const snapshot=await scannerAccountRead({login:settings.mt5Login,server:settings.mt5Server,password},'account-snapshot',{}) as any;
        const position=snapshot.positions?.find((p:any)=>String(p.ticket)===ticket);
-       if(snapshot.success!==true||!position||position.symbol!==input.symbol||position.comment!==formatTradeComment(current.botName)||!Number.isFinite(position.price_open)||position.price_open<=0)throw Error('SCANNER_FILL_PRICE_UNAVAILABLE');
+       if(snapshot.success!==true||!position||position.symbol!==input.symbol||!matchesTradeComment(position.comment,current.botName)||!Number.isFinite(position.price_open)||position.price_open<=0)throw Error('SCANNER_FILL_PRICE_UNAVAILABLE');
        accepted.executionPrice=position.price_open;accepted.suggestedEntry=plan.suggestedEntry??null;const ratio=Math.abs(plan.takeProfit-position.price_open)/Math.abs(position.price_open-plan.stopLoss);if(Number.isFinite(ratio))accepted.riskRewardRatio=ratio;accepted.comment=position.comment;
       }catch{throw Object.assign(Error('SCANNER_EXECUTION_UNCERTAIN'),{uncertain:true,confirmedOutcomes:outcomes});}
     }

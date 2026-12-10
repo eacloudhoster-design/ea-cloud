@@ -56,6 +56,40 @@ class Driver:
   require(row is not None);return json.loads(row[0])
  def gate(self):
   require(self.config.get('enabled') is True and len(self.config['stops'])==2 and (self.config.get('isolated_readonly_provisioning') is True or all(Path(p).is_file() for p in self.config['stops'])))
+ def static_registry(self):
+  registry=Path(self.config['existing_registry']);meta=registry.lstat()
+  require(str(registry)=='/etc/ea-cloud/readonly-relay/registry.json' and stat.S_ISREG(meta.st_mode) and meta.st_uid==0 and meta.st_mode&0o077==0)
+  return json.loads(registry.read_text())['accounts']
+ def verify_no_allocation(self,request_id,login,server):
+  require(re.fullmatch(r'[1-9][0-9]*',login) and int(login)<=9007199254740991)
+  require(type(server) is str and 0<len(server)<=256 and server==server.strip())
+  account=hashlib.sha256(canonical([login,server]).encode()).hexdigest()
+  alias='ss-'+account[:18]
+  # The live root ledger must exist; an empty replacement is not evidence.
+  ledger=(self.root/'allocations.sqlite3').lstat()
+  require(stat.S_ISREG(ledger.st_mode) and ledger.st_uid==os.geteuid() and ledger.st_mode&0o077==0)
+  lock=os.open(self.root/'allocator.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+  try:
+   fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+   with sqlite3.connect(f"file:{self.root/'allocations.sqlite3'}?mode=ro",uri=True,timeout=1) as db:
+    require(not db.execute('SELECT 1 FROM allocations WHERE request=? OR account=? OR slot=?',(request_id,account,alias)).fetchone())
+    require(not db.execute('SELECT 1 FROM audit WHERE request=?',(request_id,)).fetchone())
+   require(not any(str(row['login'])==login and row['server']==server for row in self.static_registry()))
+   for path in self.root.glob('*-enrollment.json'):
+    meta=path.lstat()
+    require(stat.S_ISREG(meta.st_mode) and meta.st_uid==os.geteuid() and meta.st_mode&0o077==0)
+    row=json.loads(path.read_text())
+    require(row['requestId']!=request_id and (str(row['login'])!=login or row['server']!=server))
+   for path in [Path(self.config['accounts_root'])/alias,*(self.root/(alias+suffix) for suffix in ('-credentials','-runtime.env','-enrollment.json'))]:
+    require(not os.path.lexists(path))
+   require(self.host.inactive_alias(alias))
+   fence=self.root/(request_id+'.allocation-sealed.json')
+   if os.path.lexists(fence):
+    meta=fence.lstat()
+    require(stat.S_ISREG(meta.st_mode) and meta.st_uid==os.geteuid() and meta.st_mode&0o077==0)
+    require(json.loads(fence.read_text())=={'account':account})
+   else:save(fence,{'account':account})
+  finally:os.close(lock)
  def create(self,v):
   validate(v);self.gate();require(v['accountMode'] in ('demo','auto') or self.config.get('allow_live_readonly') is True);owner=[v['ownerKind'],v['ownerId']]
   registry=self.config.get('existing_registry')
@@ -68,6 +102,7 @@ class Driver:
   lock=os.open(self.root/'allocator.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
   try:
    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+   require(not os.path.lexists(self.root/(v['requestId']+'.allocation-sealed.json')))
    with self.db() as db:
     existing=db.execute('SELECT owner,state FROM allocations WHERE request=?',(v['requestId'],)).fetchone()
     # No replay/recovery by rerunning driver, even if prior host action may have completed.
@@ -80,9 +115,11 @@ class Driver:
      template=self.config.get('dynamic_images',{}).get(v['broker'])
      require(template is not None and hasattr(self.host,'allocate_slot'))
      inspect_image(Path(template['image']),template['manifest'])
-     slot=self.host.allocate_slot(v,template)
-     require(slot['id'] not in used)
-     db.execute('INSERT INTO runtime_slots VALUES(?,?)',(slot['id'],canonical(slot)));db.commit()
+     alias='ss-'+account[:18]
+     previous=db.execute('SELECT config FROM runtime_slots WHERE id=?',(alias,)).fetchone()
+     slot=json.loads(previous[0]) if previous else self.host.allocate_slot(v,template)
+     require(slot['id']==alias and slot['id'] not in used and slot['broker']==v['broker'])
+     if not previous:db.execute('INSERT INTO runtime_slots VALUES(?,?)',(slot['id'],canonical(slot)))
     require(type(slot.get('servers')) is list and (v['server'] in slot['servers'] or slot.get('discover_server') is True))
     require(re.fullmatch('ss-[a-z0-9]{1,20}',slot['id']) and type(slot['uid']) is int and slot['uid']>0 and type(slot['gid']) is int and slot['gid']>0)
     require(type(slot['port']) is int and 1024<=slot['port']<=65535 and type(slot['display']) is int and 100<=slot['display']<=65535)
@@ -90,6 +127,8 @@ class Driver:
     for field in ('uid','port','display','home'):
      require(len({s[field] for s in self.config['slots']})==len(self.config['slots']))
     image=Path(slot['image']);home=Path(slot['home']);require(not home.exists() and not home.is_symlink())
+    for suffix in ('-credentials','-runtime.env','-enrollment.json'):
+     require(not os.path.lexists(self.root/(slot['id']+suffix)))
     inspect_image(image,slot['manifest']);self.host.verify_slot(slot)
     db.execute("INSERT INTO allocations VALUES(?,?,?,?,'reserved')",(v['requestId'],account,canonical(owner),slot['id']))
     db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(v['requestId'],'reserved',time.time()));db.commit()
@@ -267,6 +306,14 @@ class SystemdHost:
    if value not in ('inactive','failed'):return False
   result=subprocess.run(['/usr/bin/pgrep','-u',str(s['uid'])],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=2)
   return result.returncode==1
+ def inactive_alias(self,alias):
+  import pwd
+  for unit in [*('ea-selfservice-'+name for name in ('readonly','terminal','bootstrap','display')),'ea-engine-worker']:
+   state=self.run(['/usr/bin/systemctl','show','--property=ActiveState','--value',unit+'@'+alias+'.service']).decode().strip()
+   if state not in ('inactive','failed'):return False
+  try:uid=pwd.getpwnam('ea-account-'+alias).pw_uid
+  except KeyError:return True
+  return subprocess.run(['/usr/bin/pgrep','-u',str(uid)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=2).returncode==1
  def snapshot(self,s,token):
   import urllib.request,urllib.error
   class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -314,6 +361,10 @@ def main():
  require(stat.S_ISREG(meta.st_mode) and meta.st_uid==0 and meta.st_mode&0o077==0)
  config=json.loads(config_path.read_text());raw=sys.stdin.buffer.read(8193);require(len(raw)<=8192)
  driver=Driver(config,SystemdHost(config))
+ if len(sys.argv)==3 and sys.argv[1]=='--verify-no-allocation':
+  require(re.fullmatch(r'[0-9a-fA-F-]{36}',sys.argv[2]))
+  identity=json.loads(raw);require(set(identity)=={'login','server'})
+  driver.verify_no_allocation(sys.argv[2],identity['login'],identity['server']);return
  if len(sys.argv)==3 and sys.argv[1]=='--verify-retained':
   require(re.fullmatch('[0-9a-fA-F-]{36}',sys.argv[2]));driver.verify_retained(sys.argv[2]);return
  if len(sys.argv)==3 and sys.argv[1]=='--stop-retain':

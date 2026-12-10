@@ -9,7 +9,7 @@ function validate(v){
 }
 function privateDir(root){const s=fs.lstatSync(root);if(!s.isDirectory()||s.isSymbolicLink()||s.uid!==0||(s.mode&0o077))throw Error('PRIVATE_STATE_REQUIRED');}
 function write(root,id,value){const target=path.join(root,id+'.json');const fd=fs.openSync(target,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600);try{fs.writeFileSync(fd,JSON.stringify(value));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}const d=fs.openSync(root,'r');try{fs.fsyncSync(d);}finally{fs.closeSync(d);}}
-function createService({token,root,enabled=false,driver,stops,dispatch,allowLiveReadonly=false,isolatedReadonlyProvisioning=false,statusToken,statusDriver,dispatchStatus,dispatchStop}){
+function createService({token,root,enabled=false,driver,stops,dispatch,allowLiveReadonly=false,isolatedReadonlyProvisioning=false,statusToken,statusDriver,dispatchStatus,dispatchStop,dispatchReconcile}){
  if(typeof token!=='string'||!/^[\x21-\x7e]{32,2048}$/.test(token))throw Error('STRONG_TOKEN_REQUIRED');privateDir(root);
  if(statusToken!==undefined&&(typeof statusToken!=='string'||! /^[\x21-\x7e]{32,2048}$/.test(statusToken)||statusToken===token||typeof dispatchStatus!=='function'))throw Error('SEPARATE_STATUS_CREDENTIAL_REQUIRED');
  let busy=false;const statusActive=new Map(),active=new Set();
@@ -39,6 +39,28 @@ function createService({token,root,enabled=false,driver,stops,dispatch,allowLive
     // In-flight only: no cached success, no skipped owner/password/SDK checks.
     return reply(200,await job.promise);
    }catch(error){const code=error instanceof Error?error.message:'';return reply(['ACCOUNT_NOT_ASSIGNED','ACCOUNT_PROOF_REJECTED'].includes(code)?403:503,{success:false,code:['ACCOUNT_NOT_ASSIGNED','ACCOUNT_PROOF_REJECTED'].includes(code)?code:'READONLY_STATUS_UNAVAILABLE'});}
+  }
+  const reconcile=req.method==='POST'&&/^\/v1\/provision\/([0-9a-f-]{36})\/reconcile$/i.exec(req.url||'');
+  if(reconcile){
+   const id=reconcile[1];
+   if(!uuid.test(id)||!enabled||typeof dispatchReconcile!=='function'||busy||active.has(id))return reply(409,{code:'RECONCILIATION_HELD'});
+   busy=true;
+   try{
+    if(req.headers['content-type']!=='application/json')throw Error();
+    let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>2048)throw Error();chunks.push(chunk);}
+    const identity=JSON.parse(Buffer.concat(chunks));
+    if(!identity||Object.keys(identity).sort().join(',')!=='login,server'||typeof identity.login!=='string'||!/^[1-9]\d*$/.test(identity.login)||!Number.isSafeInteger(Number(identity.login))||typeof identity.server!=='string'||!identity.server||identity.server.length>256||identity.server!==identity.server.trim()||/[\x00-\x1f\x7f]/.test(identity.server))throw Error();
+    if(['done','stopped'].some(suffix=>fs.existsSync(path.join(root,id+'.'+suffix+'.json'))))throw Error();
+    const sealed=id+'.reconciled';
+    const binding=crypto.createHmac('sha256',token).update(JSON.stringify([id,identity.login,identity.server])).digest('hex');
+    const marker=path.join(root,sealed+'.json');
+    if(fs.existsSync(marker)&&JSON.parse(fs.readFileSync(marker)).binding!==binding)throw Error();
+    // Recheck host evidence even on repeat. Seal the old UUID before releasing its DB hold.
+    await dispatchReconcile(driver,id,identity);
+    if(!fs.existsSync(marker))write(root,sealed,{binding,state:'no_allocation'});
+    return reply(200,{requestId:id,state:'no_allocation',executionEnabled:false});
+   }catch{return reply(409,{code:'RECONCILIATION_HELD'});}
+   finally{busy=false;}
   }
   const stop=req.method==='POST'&&/^\/v1\/provision\/([0-9a-f-]{36})\/stop$/i.exec(req.url||'');
   if(stop){
@@ -72,6 +94,7 @@ function createService({token,root,enabled=false,driver,stops,dispatch,allowLive
    if(!Array.isArray(stops)||stops.length!==2||(isolatedReadonlyProvisioning!==true&&!stops.every(p=>fs.lstatSync(p).isFile())))throw Error('STOPS_REQUIRED');
    // HMAC binds credential changes without storing a reversible password or unsalted hash.
    const binding=crypto.createHmac('sha256',token).update(JSON.stringify(v)).digest('hex');
+   if(fs.existsSync(path.join(root,id+'.reconciled.json')))return reply(409,{requestId:id,code:'STOPPED_RETAINED_NO_REPLAY',executionEnabled:false});
    const intentPath=path.join(root,id+'.json');
    if(fs.existsSync(intentPath)){
     const old=JSON.parse(fs.readFileSync(intentPath));
@@ -127,18 +150,20 @@ function dispatchDriver(config,input){
   }catch{reject(Error('DRIVER_UNAVAILABLE'));}
  });
 }
-function dispatchStopDriver(config,id){
+function dispatchMaintenance(config,id,action,input){
  return new Promise((resolve,reject)=>{
   try{
    if(!uuid.test(id)||!config||!path.isAbsolute(config.path)||!config.path.startsWith('/opt/ea-cloud/releases/'))throw Error();
    const meta=fs.lstatSync(config.path);if(!meta.isFile()||meta.isSymbolicLink()||meta.uid!==0||(meta.mode&0o022)||hash(fs.readFileSync(config.path))!==config.sha256)throw Error();
-   const child=cp.spawn(config.path,['--stop-retain',id],{stdio:['pipe','ignore','ignore'],shell:false,detached:true,env:{PATH:'/usr/bin:/bin'}});
-   const timer=setTimeout(()=>{try{process.kill(-child.pid,'SIGKILL');}catch{}reject(Error('STOP_OUTCOME_UNCERTAIN'));},45000);
-   child.stdin.end();child.on('error',()=>{clearTimeout(timer);reject(Error('STOP_OUTCOME_UNCERTAIN'));});
+   const child=cp.spawn(config.path,[action,id],{stdio:['pipe','ignore','ignore'],shell:false,detached:true,env:{PATH:'/usr/bin:/bin'}});
+   const timer=setTimeout(()=>{try{process.kill(-child.pid,'SIGKILL');}catch{}reject(Error('STOP_OUTCOME_UNCERTAIN'));},action==='--verify-no-allocation'?15000:45000);
+   child.stdin.on('error',()=>{});child.stdin.end(input);child.on('error',()=>{clearTimeout(timer);reject(Error('STOP_OUTCOME_UNCERTAIN'));});
    child.on('exit',code=>{clearTimeout(timer);code===0?resolve():reject(Error('STOP_OUTCOME_UNCERTAIN'));});
   }catch{reject(Error('STOP_REVIEW_REQUIRED'));}
  });
 }
+const dispatchStopDriver=(config,id)=>dispatchMaintenance(config,id,'--stop-retain');
+const dispatchReconcileDriver=(config,id,identity)=>dispatchMaintenance(config,id,'--verify-no-allocation',JSON.stringify(identity));
 function dispatchStatusDriver(config,input){
  return new Promise((resolve,reject)=>{
   try{
@@ -161,7 +186,7 @@ function main(){
  const config=JSON.parse(fs.readFileSync(process.env.MT5_PRIVATE_PROVISIONER_CONFIG,'utf8'));
  const tokenFile=fs.lstatSync(config.tokenFile);if(tokenFile.isSymbolicLink()||tokenFile.uid!==0||(tokenFile.mode&0o077))throw Error('PRIVATE_TOKEN_REQUIRED');
  if(config.statusTokenFile!==undefined){const meta=fs.lstatSync(config.statusTokenFile);if(!meta.isFile()||meta.isSymbolicLink()||meta.uid!==0||(meta.mode&0o077))throw Error('PRIVATE_STATUS_CREDENTIAL_REQUIRED');config.statusToken=fs.readFileSync(config.statusTokenFile,'utf8').trim();}
- const server=http.createServer(createService({...config,enabled:true,token:fs.readFileSync(config.tokenFile,'utf8').trim(),dispatch:dispatchDriver,dispatchStatus:dispatchStatusDriver,dispatchStop:dispatchStopDriver}));
+ const server=http.createServer(createService({...config,enabled:true,token:fs.readFileSync(config.tokenFile,'utf8').trim(),dispatch:dispatchDriver,dispatchStatus:dispatchStatusDriver,dispatchStop:dispatchStopDriver,dispatchReconcile:dispatchReconcileDriver}));
  server.requestTimeout=5000;server.headersTimeout=5000;server.maxRequestsPerSocket=1;
  if(!Number.isInteger(config.port)||config.port<10000||config.port>11000)throw Error('PRIVATE_PORT_REQUIRED');
  server.listen(config.port,'127.0.0.1');

@@ -16,6 +16,10 @@ switch(input.action){
  case 'finalize-readonly-enrollment':{
   const {finalizeReadonlyEnrollment}=await import('./reconcile-readonly-enrollment');result=await finalizeReadonlyEnrollment(input.requestId,input.password);break;
  }
+ case 'reconcile-provisioning':{
+  const {reconcileUnallocatedProvisioning}=await import('./mt5-provisioning-consumer');const {createDedicatedWorkerPort}=await import('./mt5-provisioning-port');
+  result={reconciled:await reconcileUnallocatedProvisioning(createDedicatedWorkerPort())};break;
+ }
  case 'provision-once':{
   const {expireQueuedProvisioning,processNextProvisioning,recoverAbandonedProvisioning}=await import('./mt5-provisioning-consumer');const {createDedicatedWorkerPort}=await import('./mt5-provisioning-port');
   const port=createDedicatedWorkerPort();await expireQueuedProvisioning();await recoverAbandonedProvisioning(port);result=await processNextProvisioning(port);break;

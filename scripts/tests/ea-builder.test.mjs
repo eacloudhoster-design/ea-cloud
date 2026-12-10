@@ -342,7 +342,7 @@ test("branding containing replacement syntax cannot corrupt lifecycle handlers o
     functionBody(intelligenceTemplate.replace(/\r\n/g, "\n"), "OnInit"),
   );
   assert(
-    main.includes("g_comment    = " + module.exports.mqlString('$& int OnInit() "Qu| EA Cloud') + ";"),
+    main.includes("g_comment    = " + module.exports.mqlString('$& int OnInit() "Q | EA Cloud') + ";"),
   );
   assert(
     main.includes(module.exports.mqlString(name + " | EA Manager: " + manager)),

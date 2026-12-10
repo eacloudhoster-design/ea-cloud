@@ -49,7 +49,7 @@ router.get('/app/activity/snapshot',async(req:any,res)=>{
   try{
    if(!settings.mt5Login||!settings.mt5Server||!settings.encryptedMt5Password)throw Error('ACCOUNT_NOT_CONFIGURED');
    const live=await readBoundAccount(settings.mt5Login,settings.mt5Server,decryptMT5Password(settings.encryptedMt5Password),{kind:'client',id});
-   const snapshot={...base,connected:live.connected,tradeAllowed:live.execution_enabled,account:live.currency?{balance:live.balance,equity:live.equity,profit:live.profit,currency:live.currency}:null,observedAt:Date.now()};
+   const snapshot={...base,connected:live.connected,tradeAllowed:live.execution_enabled,account:live.currency&&live.balance!==null&&live.equity!==null&&live.profit!==null?{balance:live.balance,equity:live.equity,profit:live.profit,currency:live.currency}:null,observedAt:Date.now()};
    return observed(id,snapshot);
   }catch{return observed(id,{...base,unavailable:'Live MT5 account verification unavailable.'});}
  })();entry={at:now,promise};cache.set(id,entry);if(cache.size>1000)cache.delete(cache.keys().next().value!);
