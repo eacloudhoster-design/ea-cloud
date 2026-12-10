@@ -107,7 +107,8 @@ class Driver:
     existing=db.execute('SELECT owner,state FROM allocations WHERE request=?',(v['requestId'],)).fetchone()
     # No replay/recovery by rerunning driver, even if prior host action may have completed.
     require(existing is None)
-    if db.execute('SELECT 1 FROM allocations WHERE account=?',(account,)).fetchone():raise RuntimeError('ACCOUNT_ALREADY_BOUND')
+    retained=db.execute('SELECT request,owner,slot,state FROM allocations WHERE account=?',(account,)).fetchone()
+    if retained:return self.reconnect_stopped(v,account,retained)
     used={x[0] for x in db.execute('SELECT slot FROM allocations')}
     candidates=[s for s in self.config['slots'] if s['id'] not in used and s['broker']==v['broker']]
     if candidates:slot=candidates[0]
@@ -141,20 +142,7 @@ class Driver:
     for name,value in [('account.json',canonical(cfg)),('broker-password',v['password']),('api-token',token),('terminal-login.ini','[Common]\nLogin='+v['login']+'\nServer='+v['server']+'\nPassword='+v['password']+'\nKeepPrivate=0\n[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n')]:
      self.host.encrypt(name,value,secrets_dir/name)
     self.host.prepare(slot)
-    self.gate();self.host.start(slot,secrets_dir)
-    proof=self.host.snapshot(slot,token)
-    actual=proof.get('account',{}).get('mode')
-    require(actual in ('demo','live') and (v['accountMode']=='auto' or actual==v['accountMode']) and (actual!='live' or self.config.get('allow_live_readonly') is True))
-    verify_proof(proof,int(v['login']),v['server'],actual)
-    if v['accountMode']=='auto':
-     cfg['account_mode']=actual
-     updated=secrets_dir/'account-mode.json';self.host.encrypt('account.json',canonical(cfg),updated);os.replace(updated,secrets_dir/'account.json')
-    # Private descriptor, not a claim that the existing static relay hot-reloaded.
-    save(self.root/(slot['id']+'-enrollment.json'),{'requestId':v['requestId'],'owner':owner,'slot':slot['id'],'broker':v['broker'],'login':int(v['login']),'server':v['server'],'role':v['role'],'url':'http://127.0.0.1:'+str(slot['port']),'credentials':str(secrets_dir),'executionEnabled':False,'accountMode':actual})
-    self.host.persist(slot,True)
-    with self.db() as db:
-     db.execute("UPDATE allocations SET state='verified_readonly' WHERE request=?",(v['requestId'],));db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(v['requestId'],'verified_readonly',time.time()))
-    return {'state':'verified_readonly','slot':slot['id'],'executionEnabled':False}
+    return self.start_verify(v,slot,cfg,token,secrets_dir)
    except BaseException:
     # Stop only our allowlisted new units. Keep encrypted state/audit for reconciliation.
     stopped=False
@@ -164,6 +152,64 @@ class Driver:
      db.execute("UPDATE allocations SET state='held' WHERE request=?",(v['requestId'],));db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(v['requestId'],'held_stopped' if stopped else 'held_shutdown_uncertain',time.time()))
     raise RuntimeError('WORKER_CREATION_HELD') from None
   finally:os.close(lock)
+ def start_verify(self,v,slot,cfg,token,secrets_dir):
+  owner=[v['ownerKind'],v['ownerId']]
+  self.gate();self.host.start(slot,secrets_dir)
+  proof=self.host.snapshot(slot,token)
+  actual=proof.get('account',{}).get('mode')
+  require(actual in ('demo','live') and (v['accountMode']=='auto' or actual==v['accountMode']) and (actual!='live' or self.config.get('allow_live_readonly') is True))
+  verify_proof(proof,int(v['login']),v['server'],actual)
+  if v['accountMode']=='auto':
+   cfg['account_mode']=actual
+   updated=secrets_dir/'account-mode.json';self.host.encrypt('account.json',canonical(cfg),updated);os.replace(updated,secrets_dir/'account.json')
+  # Private descriptor, not a claim that the existing static relay hot-reloaded.
+  save(self.root/(slot['id']+'-enrollment.json'),{'requestId':v['requestId'],'owner':owner,'slot':slot['id'],'broker':v['broker'],'login':int(v['login']),'server':v['server'],'role':v['role'],'url':'http://127.0.0.1:'+str(slot['port']),'credentials':str(secrets_dir),'executionEnabled':False,'accountMode':actual})
+  self.host.persist(slot,True)
+  with self.db() as db:
+   db.execute("UPDATE allocations SET state='verified_readonly' WHERE request=?",(v['requestId'],));db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(v['requestId'],'verified_readonly',time.time()))
+  return {'state':'verified_readonly','slot':slot['id'],'executionEnabled':False}
+ def reconnect_stopped(self,v,account,retained):
+  # Called only under the allocator lock by a NEW owner-authenticated intent.
+  # Never recover verified accounts, active sessions, different owners or unknown
+  # stop outcomes. The original request stays fenced/audited, not replayed.
+  old_id,owner,slot_id,state=retained
+  if owner!=canonical([v['ownerKind'],v['ownerId']]) or state!='stopped_retained':raise RuntimeError('ACCOUNT_ALREADY_BOUND')
+  slot=self.slot(slot_id);home=Path(slot['home']);credentials=self.root/(slot_id+'-credentials')
+  if os.path.lexists(self.root/(slot_id+'-enrollment.json')) or not (home/'.runtime-prepared').is_file() or not self.host.inactive(slot):raise RuntimeError('ACCOUNT_ALREADY_BOUND')
+  cfg=json.loads(self.host.decrypt('account.json',credentials/'account.json'))
+  require(cfg.get('enabled') is False and cfg.get('execution_approved') is False)
+  require((str(cfg['login']),cfg['server'],cfg['broker'],cfg['role'])==(v['login'],v['server'],v['broker'],v['role']))
+  self.host.verify_slot(slot);self.gate()
+  history=self.root/(slot_id+'-credential-history');history.mkdir(mode=0o700,exist_ok=True)
+  require(not history.is_symlink() and history.stat().st_uid==os.geteuid() and history.stat().st_mode&0o077==0)
+  backup=history/old_id
+  if backup.exists():
+   require(not backup.is_symlink() and {p.name for p in backup.iterdir()}=={p.name for p in credentials.iterdir()})
+   require(all(p.is_file() and not p.is_symlink() and p.read_bytes()==(credentials/p.name).read_bytes() for p in backup.iterdir()))
+  else:shutil.copytree(credentials,backup);os.chmod(backup,0o700)
+  fence=self.root/(old_id+'.allocation-sealed.json')
+  if os.path.lexists(fence):require(not fence.is_symlink() and json.loads(fence.read_text())=={'account':account})
+  else:save(fence,{'account':account})
+  with self.db() as db:
+   changed=db.execute("UPDATE allocations SET request=?,state='reserved' WHERE request=? AND owner=? AND state='stopped_retained'",(v['requestId'],old_id,owner))
+   require(changed.rowcount==1)
+   db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(old_id,'fresh_owner_reauthentication_superseded',time.time()))
+   db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(v['requestId'],'fresh_owner_reauthentication_started',time.time()))
+  try:
+   cfg['account_mode']=v['accountMode']
+   token=secrets.token_urlsafe(48)
+   ini='[Common]\nLogin='+v['login']+'\nServer='+v['server']+'\nPassword='+v['password']+'\nKeepPrivate=0\n[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n'
+   for name,value in [('account.json',canonical(cfg)),('broker-password',v['password']),('api-token',token),('terminal-login.ini',ini)]:
+    scratch=credentials/(name+'.new-'+v['requestId']);self.host.encrypt(name,value,scratch);os.replace(scratch,credentials/name)
+   return self.start_verify(v,slot,cfg,token,credentials)
+  except BaseException:
+   stopped=False
+   try:self.host.stop(slot);stopped=self.host.inactive(slot)
+   except Exception:pass
+   with self.db() as db:
+    db.execute("UPDATE allocations SET state=? WHERE request=?",('stopped_retained' if stopped else 'held',v['requestId']))
+    db.execute('INSERT INTO audit(request,event,observed) VALUES(?,?,?)',(v['requestId'],'fresh_owner_reauthentication_failed',time.time()))
+   raise RuntimeError('WORKER_CREATION_HELD') from None
  def verify_retained(self,request_id):
   # Explicit root reconciliation of a previously verified descriptor. This never
   # starts/rebuilds/reallocates a worker or retries a claimed provisioning job.
