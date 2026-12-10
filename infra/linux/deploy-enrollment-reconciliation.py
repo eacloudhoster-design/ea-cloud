@@ -52,7 +52,8 @@ def main():
     if os.geteuid() != 0:
         raise ValueError('Root access required on the existing provisioning VPS')
     source = Path(__file__).resolve().parents[2]
-    read_git = lambda *args: subprocess.check_output(['git', '-C', str(source), *args])
+    def read_git(*args):
+        return subprocess.check_output(['git', '-c', f'safe.directory={source}', '-C', str(source), *args])
     commit = read_git('rev-parse', 'HEAD').decode().strip()
     if read_git('status', '--porcelain', '--untracked-files=no'):
         raise ValueError('Use a clean checkout of the reviewed commit')
