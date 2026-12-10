@@ -115,6 +115,7 @@ class Driver:
     else:
      template=self.config.get('dynamic_images',{}).get(v['broker'])
      require(template is not None and hasattr(self.host,'allocate_slot'))
+     require({'terminal/Config/servers.dat','terminal/MetaEditor64.exe'}.issubset(template['manifest']))
      inspect_image(Path(template['image']),template['manifest'])
      alias='ss-'+account[:18]
      previous=db.execute('SELECT config FROM runtime_slots WHERE id=?',(alias,)).fetchone()

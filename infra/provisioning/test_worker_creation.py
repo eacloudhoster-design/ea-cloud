@@ -24,6 +24,11 @@ class Tests(unittest.TestCase):
   slot={'id':'ss-fixture','broker':'justmarkets','servers':['FixtureDemo'],'uid':40001,'gid':40001,'port':10080,'display':200,'home':str(self.root/'newhome'),'image':str(self.image),'manifest':{str(p.relative_to(self.image)):m.sha(p) for p in self.image.rglob('*') if p.is_file()}}
   self.config={'enabled':True,'state_root':str(self.state),'stops':list(map(str,self.stops)),'slots':[slot]};self.host=Host();self.driver=m.Driver(self.config,self.host)
   self.request={'requestId':str(uuid.uuid4()),'ownerKind':'client','ownerId':7,'broker':'justmarkets','login':'123','server':'FixtureDemo','password':'PASSWORD_FIXTURE_ONLY','role':'client','accountMode':'demo','executionEnabled':False}
+ def test_unseeded_dynamic_image_is_rejected_before_host_allocation(self):
+  slot=self.config['slots'][0];self.config['slots']=[];self.config['dynamic_images']={'justmarkets':{'image':str(self.image),'manifest':slot['manifest']}}
+  self.host.allocate_slot=lambda *args:self.fail('An unseeded profile must never allocate an OS identity')
+  with self.assertRaises(RuntimeError):self.driver.create(self.request)
+  with self.driver.db() as db:self.assertEqual(db.execute('SELECT count(*) FROM allocations').fetchone()[0],0)
  def test_auto_mode_is_resolved_from_broker_proof_and_persisted(self):
   self.config['allow_live_readonly']=True;self.request['accountMode']='auto'
   self.driver.create(self.request)
