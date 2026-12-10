@@ -17,6 +17,15 @@ class Tests(unittest.TestCase):
   r=self.recovery.run(self.record['requestId']);self.assertEqual(r['orders_submitted'],0);self.assertFalse(r['executionEnabled']);self.assertTrue(list(self.home.glob('wine.incomplete-*/original')))
   d=json.loads((self.f.state/'ss-fixture-enrollment.json').read_text());self.assertEqual(d['owner'],['client',7]);self.assertEqual(self.calls[-1],'finalize-readonly-enrollment')
   with self.assertRaises(ValueError):self.recovery.run(self.record['requestId'])
+ def test_prepared_runtime_is_reused_without_replacing_prefix(self):
+  (self.home/'.runtime-prepared').write_text('prepared')
+  self.recovery.reviewed_prepared=True
+  result=self.recovery.run(self.record['requestId']);self.assertEqual(result['orders_submitted'],0)
+  self.assertTrue((self.home/'wine/original').is_file());self.assertFalse(list(self.home.glob('wine.incomplete-*')))
+ def test_auto_mode_uses_actual_broker_mode_and_persists_it(self):
+  self.record['accountMode']='auto';cfg=json.loads(self.f.host.encrypted['account.json']);cfg['account_mode']='auto';self.f.host.encrypted['account.json']=json.dumps(cfg)
+  self.assertEqual(self.recovery.run(self.record['requestId'])['state'],'connected')
+  self.assertEqual(json.loads(self.f.host.encrypted['account.json'])['account_mode'],'demo')
  def test_wrong_owner_never_restarts(self):
   self.record['ownerId']=99
   with self.assertRaises(ValueError):self.recovery.run(self.record['requestId'])

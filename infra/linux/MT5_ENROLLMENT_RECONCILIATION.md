@@ -27,3 +27,13 @@ Updated MT5 workers generate `{MentorBotName} | EA Cloud`, truncating only the b
 ## Verification scope
 
 Run the private provisioner HTTP tests, driver tests, SQL integration, broker routing simulation, Scanner comment and owner-isolation tests, and Start/Stop recovery tests before release. These fixtures exercise eligibility, identity fencing, account-specific routing and lifecycle actions without placing broker orders. Live authentication, production reconciliation and deployed execution are separate verification steps.
+
+## Broker directory and continuous verification repair (10 December)
+
+A fresh BLACKOUT EA master request reached the API, allocated an isolated terminal, and failed SDK initialization with -10005. The generic image contained no broker server directory. A credential-free official Exness installer supplied only public program/directory assets; the same still-valid owner request was explicitly reviewed, its prepared runtime retained, and actual SDK account/server/demo identity verified before linking. No orders were submitted. SWIFT's retained request was not changed.
+
+All five configured broker image profiles now contain pinned public `servers.dat` metadata and the vendor compiler needed by the generated cloud observer. The image publisher copies no accounts.dat, account credentials, strategy files, certificates, profiles, trade history or Wine prefixes. Deriv/XM/RCG public directory seeds came from existing configured broker directories; authentication to arbitrary accounts at those brokers remains unverified until their owners connect. Missing directory/compiler assets fail before allocation rather than creating an unusable terminal.
+
+The enrollment timer also rotates through linked, approved, selected masters whose proof is older than one hour. Only a fresh credential-bound SDK identity match refreshes verified_at; failed/disconnected/wrong-owner/wrong-mode proofs never extend it. This preserves the 24-hour source verification safeguard without requiring the mentor to keep a browser open or reconnect daily. A root-only cursor ensures fair verification; no licences, runtime Start/Stop requests or trading permissions are changed.
+
+Prepared-terminal repair requires the explicit `--review-prepared-runtime` flag on reconcile-bootstrap-enrollment.py and the original still-valid, latest owner request. Its default early-bootstrap safeguards remain intact. Auto mode resolves only from actual broker proof. Expired authorizations cannot be revived by this tool; use a fresh normal authenticated Connect request.

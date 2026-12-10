@@ -9,6 +9,9 @@ const id=input.id,owner=input.ownerId;
 const validOwner=()=>{if(!Number.isSafeInteger(owner)||owner<=0)throw Error('INVALID_HOST_COMMAND');};
 let result:any;
 switch(input.action){
+ case 'refresh-master-verification':{
+  const {refreshMasterVerification}=await import('./refresh-master-verification');result=await refreshMasterVerification(input.after);break;
+ }
  case 'inspect-readonly-enrollment':{
   const {inspectReadonlyEnrollment}=await import('./reconcile-readonly-enrollment');const r=await inspectReadonlyEnrollment(input.requestId);
   result={requestId:r.id,ownerKind:r.owner_kind,ownerId:r.owner_id,login:r.login,server:r.server,broker:r.broker,accountMode:r.account_mode,executionEnabled:false};break;

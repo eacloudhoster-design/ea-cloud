@@ -84,7 +84,7 @@ def main():
         units / (PRIVATE + '.d/zzzzzzzzzzzzzz-reconciliation.conf'):
             service_override(f'/usr/bin/node {release / FILES[1]}'),
         units / (CONSUMER + '.d/zzzzzzzzzzzzzz-reconciliation.conf'):
-            service_override(f'/opt/ea-cloud/infra/linux/.venv/bin/python {release / FILES[2]} --helper {release / HELPER}'),
+            service_override(f'/opt/ea-cloud/infra/linux/.venv/bin/python {release / FILES[2]} --helper {release / HELPER}') + 'TimeoutStartSec=540\n',
     }
     previous = {path: path.read_bytes() if path.exists() else None for path in overrides}
     backup = Path('/var/backups/ea-cloud') / release.name
