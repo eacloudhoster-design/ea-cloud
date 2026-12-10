@@ -13,6 +13,7 @@ FILES = (
     'infra/provisioning/dedicated-worker-driver.py',
     'infra/provisioning/private-service.cjs',
     'infra/provisioning/provisioning-intent-consumer.py',
+    'infra/provisioning/resource-admission.py',
     'migrations/20261207_provisioning_reconciliation_checks.sql',
 )
 HELPER = 'artifacts/api-server/dist/lib/bot-session-host.mjs'
@@ -47,6 +48,10 @@ def private_config(path):
     return path.read_bytes()
 
 
+def service_override(command):
+    return "[Service]\nExecStart=\nExecStart=" + command + "\n"
+
+
 def main():
     os.umask(0o077)
     if os.geteuid() != 0:
@@ -77,9 +82,9 @@ def main():
     units = Path('/etc/systemd/system')
     overrides = {
         units / (PRIVATE + '.d/zzzzzzzzzzzzzz-reconciliation.conf'):
-            f'[Service]\nExecStart=\nExecStart=/usr/bin/node {release / FILES[1]}\n',
+            service_override(f'/usr/bin/node {release / FILES[1]}'),
         units / (CONSUMER + '.d/zzzzzzzzzzzzzz-reconciliation.conf'):
-            f'[Service]\nExecStart=\nExecStart=/opt/ea-cloud/infra/linux/.venv/bin/python {release / FILES[2]} --helper {release / HELPER}\n',
+            service_override(f'/opt/ea-cloud/infra/linux/.venv/bin/python {release / FILES[2]} --helper {release / HELPER}'),
     }
     previous = {path: path.read_bytes() if path.exists() else None for path in overrides}
     backup = Path('/var/backups/ea-cloud') / release.name
@@ -101,7 +106,7 @@ try{await db.connect();await db.query(readFileSync(process.argv[2],'utf8'));
 const result=await db.query("SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='mt5_provisioning_audit'::regclass AND conname='mt5_provisioning_audit_event_check'");
 if(!result.rows[0]?.definition.includes('no_allocation_confirmed_retry_allowed'))throw Error();
 }catch{process.exitCode=1;}finally{await db.end();}"""
-    subprocess.run(['node','--input-type=module','-e',migrate,DATABASE_CONFIG,str(release/FILES[3])],
+    subprocess.run(['node','--input-type=module','-e',migrate,DATABASE_CONFIG,str(release/'migrations/20261207_provisioning_reconciliation_checks.sql')],
                    cwd=source, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                    env={k:v for k,v in os.environ.items() if k != 'NODE_TLS_REJECT_UNAUTHORIZED'})
 
