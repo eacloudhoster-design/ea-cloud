@@ -14,3 +14,10 @@ class AuditTests(unittest.TestCase):
  def test_other_account_terminal_dependency_is_never_accepted(self):
   props={'Requires':'ea-selfservice-display@ss-own.service ea-selfservice-terminal@ss-own.service ea-execution-gates.service ea-selfservice-terminal@ss-other.service'}
   self.assertIn('FOREIGN_ACCOUNT_DEPENDENCY:ea-selfservice-terminal@ss-other.service',m.dynamic_dependency_errors('ss-own',props))
+
+ def test_new_generated_accounts_do_not_require_a_manual_release_manifest_update(self):
+  old={'/opt/ea-cloud/releases/reviewed/entry.py':'one','/etc/systemd/system/ea-engine-worker@ss-old.service':'old'}
+  new={**old,'/etc/systemd/system/ea-engine-worker@ss-new.service':'new','/etc/systemd/system/ea-engine-worker@ss-new.service.d/20-dynamic-host.conf':'new'}
+  self.assertEqual(m.reviewed_component_hashes(old),m.reviewed_component_hashes(new))
+  new['/opt/ea-cloud/releases/reviewed/entry.py']='changed'
+  self.assertNotEqual(m.reviewed_component_hashes(old),m.reviewed_component_hashes(new))
