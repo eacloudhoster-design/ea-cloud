@@ -86,3 +86,28 @@ unreferenced old build maps, preserving referenced/recent releases, code and bac
 Disk and RAM remain tight. Physical holds must remain until capacity is available;
 there is no registered-user, subscription or account-count cap. Do not purchase
 infrastructure or discard customer terminals to clear a hold.
+
+## Fresh follower Start follow-up
+
+The client's genuine subsequent Start exposed a separate fresh-profile defect:
+Options initially opens on Server, and rapid Ctrl+Tab events did not select the
+Expert Advisors page in the new Exness terminal. Both attempts failed closed
+before SDK worker activation; neither was called Running. Existing account startup
+had reused a previously selected Expert Advisors page and did not expose this.
+
+The shared permission helper now waits for the exact bound terminal to receive
+foreground focus, opens Options with paced key events, and selects real tab-control
+pages using TCM_SETCURFOCUS until the expected Expert Advisors controls are present.
+It does not hardcode a broker or tab index. Original path/login/process uniqueness,
+signed owner grant, mode/tenant policy and unchanged DLL checks are preserved.
+Both current controller release roots received this shared helper; no SDK/copier
+restart occurred. Six navigation/readiness and two permission-authority tests pass.
+
+Native verification deliberately selected Server tab0 before invoking the stopped
+account's original-owner revoke operation. The helper found Expert Advisors,
+confirmed algorithmic/Python trading disabled and DLL permissions unchanged, and
+closed Options successfully. No financial order was sent. Evidence:
+`ENROLLMENT_PERMISSIONS_FRESH_OPTIONS_20261211.json`. The earlier blocked requests
+remain fenced: the client must submit a genuine fresh Start through the existing
+application to verify execution activation. No approval or browser session was
+fabricated to retry a blocked request.
