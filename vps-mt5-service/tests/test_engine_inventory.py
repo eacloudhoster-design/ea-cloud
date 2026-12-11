@@ -7,7 +7,8 @@ class InventoryTests(unittest.TestCase):
  def test_unavailable_service_and_held_submission_are_reported(self):
   r=self.base();r['services']['fixture']='failed';r['accounts'][0]['journal_holds']=1;self.assertEqual(len(module.assess(r)),2)
  def test_cleared_stops_without_grant_are_reported(self):
-  r=self.base();r['both_emergency_stops_active']=False;self.assertEqual(len(module.assess(r)),1)
+  r=self.base();r['both_emergency_stops_active']=False;self.assertEqual(module.assess(r),[])
+  r['engine_enrollments']=[dict(alias='fixture',state='owned_session',service_state='active',grant_verified=False,journal_holds=0)];self.assertEqual(len(module.assess(r)),1)
 
  def test_installed_publisher_with_unavailable_metadata_alarms(self):
   r=self.base();r['publisher']={'installed':True,'metadata_fresh':False};self.assertEqual(len(module.assess(r)),1)
@@ -37,6 +38,7 @@ class InventoryTests(unittest.TestCase):
   from unittest.mock import patch
   from private_ipc import sign
   with tempfile.TemporaryDirectory() as t:
+   if __import__('os').geteuid()!=0:self.skipTest('Root-owned signed grant attestation is verified in privileged tests')
    root=Path(t);key=b'k'*32;payload=dict(protocol='ea-mt5-session-v1',scope='connect-execute-demo',issued_ms=1000,expires_ms=2000)
    file=root/'mt5-session-authorization';file.write_bytes(sign(payload,key));file.chmod(0o600)
    (root/'mt5-session-verifier-key.cred').write_bytes(b'ENCRYPTED_FIXTURE');(root/'mt5-session-verifier-key.cred').chmod(0o600)

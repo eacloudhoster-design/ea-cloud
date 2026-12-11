@@ -153,14 +153,36 @@ def needs_standby_process(binding):
     return binding.get('standby') is True and binding.get('owner_kind') in ('client','mentor') and type(binding.get('owner_id')) is int and binding['owner_id']>0
 
 
-def configure_dynamic_units(alias,home):
-    if not re.fullmatch('ss-[a-z0-9]{1,20}',alias):raise ValueError('Invalid dynamic alias')
-    for mode in ('standby','worker'):
-        path=Path('/etc/systemd/system')/('ea-engine-'+mode+'@'+alias+'.service.d/20-dynamic-host.conf');path.parent.mkdir(exist_ok=True)
-        text='[Service]\nEnvironmentFile=\nEnvironmentFile=/var/lib/ea-cloud/private-provisioner/'+alias+'-runtime.env\nEnvironmentFile=/etc/ea-cloud/engine-accounts/'+alias+'/runtime.env\nReadWritePaths=\nReadWritePaths='+str(home)+' /tmp\n'
-        if mode=='worker':text+='[Unit]\nRequires=\nRequires=ea-selfservice-display@'+alias+'.service ea-selfservice-terminal@'+alias+'.service ea-execution-gates.service\nAfter=ea-selfservice-terminal@'+alias+'.service\nConflicts=ea-selfservice-readonly@'+alias+'.service\n'
-        atomic(path,text.encode(),0o644)
+def dynamic_worker_fragment(template):
+    # Requires/After dependencies cannot be removed with an empty drop-in.
+    # Render a complete instance fragment; template service drop-ins still apply.
+    replacements={'ea-account-display@%i.service':'ea-selfservice-display@%i.service','ea-account-terminal@%i.service':'ea-selfservice-terminal@%i.service','ea-account-readonly@%i.service':'ea-selfservice-readonly@%i.service'}
+    if not template.startswith('[Unit]') or '[Service]' not in template:raise ValueError('Reviewed worker template required')
+    for original,target in replacements.items():template=template.replace(original,target)
+    return '# Generated EA Cloud dynamic worker binding; shared template overrides apply.\n'+template
 
+def configure_dynamic_units(alias,home,unit_root=Path('/etc/systemd/system')):
+    if not re.fullmatch('ss-[a-z0-9]{1,20}',alias) or home!=Path('/var/lib/ea-cloud/selfservice-accounts')/alias:raise ValueError('Invalid dynamic account binding')
+    changed=False
+    def publish(path,text):
+        nonlocal changed
+        if os.path.lexists(path):
+            meta=path.lstat()
+            if not stat.S_ISREG(meta.st_mode) or meta.st_uid!=0 or meta.st_mode&0o022:raise ValueError('Protected generated unit required')
+            if path.read_text()==text:return
+        atomic(path,text.encode(),0o644);changed=True
+    template=unit_root/'ea-engine-worker@.service';meta=template.lstat()
+    if not stat.S_ISREG(meta.st_mode) or meta.st_uid!=0 or meta.st_mode&0o022:raise ValueError('Protected worker template required')
+    instance=unit_root/('ea-engine-worker@'+alias+'.service')
+    if os.path.lexists(instance):
+        meta=instance.lstat()
+        if not stat.S_ISREG(meta.st_mode) or meta.st_uid!=0 or meta.st_mode&0o022 or not instance.read_text().startswith('# Generated EA Cloud dynamic worker binding;'):raise ValueError('Existing custom worker fragment requires review')
+    publish(instance,dynamic_worker_fragment(template.read_text()))
+    for mode in ('standby','worker'):
+        path=unit_root/('ea-engine-'+mode+'@'+alias+'.service.d/20-dynamic-host.conf');path.parent.mkdir(exist_ok=True)
+        text='[Service]\nEnvironmentFile=\nEnvironmentFile=/var/lib/ea-cloud/private-provisioner/'+alias+'-runtime.env\nEnvironmentFile=/etc/ea-cloud/engine-accounts/'+alias+'/runtime.env\nReadWritePaths=\nReadWritePaths='+str(home)+' /tmp\n'
+        publish(path,text)
+    return changed
 
 def configure_source_permission(alias,account_root,systemd_root=Path('/etc/systemd/system')):
     # Called only after fresh original-owner binding. No execution approval is created.
@@ -233,9 +255,11 @@ def main():
                     if not enroll.db.execute('SELECT 1 FROM accounts WHERE identity=?',[identity]).fetchone():
                         alias,cfg,password,home=dynamic_source(record)
                         enroll.add_existing(alias,cfg,password,home=home)
-                        configure_dynamic_units(alias,home);dynamic_units_changed=True
                     enroll.bind_verified_owner(record)
                     row=enroll.db.execute('SELECT alias FROM accounts WHERE identity=?',[identity]).fetchone()
+                    if row and row['alias'].startswith('ss-'):
+                        home=Path(json.loads((enroll.root/row['alias']/'host.json').read_text())['home'])
+                        dynamic_units_changed=configure_dynamic_units(row['alias'],home) or dynamic_units_changed
                     if row and configure_source_permission(row['alias'],enroll.root):dynamic_units_changed=True;source_units_changed.append(row['alias'])
                 except Exception:
                     enrollment_held+=1

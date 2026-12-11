@@ -20,6 +20,7 @@ from private_ipc import Binding, StrictModel, canonical
 from sdk_ipc_candidate import CandidateEngine, check_simulation
 from simulation_sdk import SimulatedBroker
 from worker_state import StateLease
+from trade_comment import valid_trade_comment
 
 SYMBOLS = ('EURUSD', 'XAUUSD')  # Explicit fixtures, not broker symbol discovery/remapping.
 TABLES = {'sdk_adapter_state', 'sdk_adapter_operations', 'sdk_adapter_audit'}
@@ -305,7 +306,7 @@ class SyntheticSdkAdapter:
         if (type(request['magic']) is not int or not 0 < request['magic'] < 2**31
                 or type(request['deviation']) is not int or request['deviation'] != 20
                 or type(request['type_time']) is not int or request['type_time'] != 0
-                or type(request['comment']) is not str or not re.fullmatch(r'EC:[a-f0-9]{28}',request['comment'])):
+                or type(request['comment']) is not str or not (valid_trade_comment(request['comment']) or re.fullmatch(r'EC:[a-f0-9]{28}',request['comment']))):
             raise AdapterError('INVALID_ORDER_IDENTITY')
         if 'position' in request and (type(request['position']) is not int or request['position'] <= 0):
             raise AdapterError('INVALID_POSITION_ID')
@@ -350,7 +351,16 @@ class SyntheticSdkAdapter:
         try:
             self._gate()
             request=self._request(request,symbol)
-            operation=hashlib.sha256((self.binding.digest()+request['comment']).encode()).hexdigest()
+            # Named broker comments are display metadata, never an operation key.
+            # The observer commits a unique intent before entering this synthetic SDK.
+            identity=request['comment']
+            if valid_trade_comment(identity):
+                with closing(sqlite3.connect(self.root/'observer.sqlite3',timeout=.1)) as journal:
+                    rows=journal.execute("SELECT operation_id FROM order_mappings WHERE phase='dispatching' AND request=?",[json.dumps(request,sort_keys=True)]).fetchall()
+                if len(rows)!=1 or not re.fullmatch(r'[a-f0-9]{28}',rows[0][0] or ''):
+                    raise AdapterError('JOURNAL_OPERATION_REQUIRED')
+                identity=rows[0][0]
+            operation=hashlib.sha256((self.binding.digest()+identity).encode()).hexdigest()
             fingerprint=hashlib.sha256(canonical(request)).hexdigest()
             prior=self.db.execute('SELECT fingerprint,phase,receipt FROM sdk_adapter_operations WHERE operation=?',[operation]).fetchone()
             if prior:

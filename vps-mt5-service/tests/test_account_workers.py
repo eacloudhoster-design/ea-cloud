@@ -6,7 +6,7 @@ from account_workers import Account,AccountWorkers
 from observer_sync import ObserverSync
 
 def payload(login=1,server='SimulationOnly',revision=1,target=.1,**kw):
- return ObserverSync(login=login,password='never-persist-this',server=server,sourceKey='a'*64,revision=revision,symbol='EURUSD',target=target,sl=kw.get('sl',0),tp=0,maxVolume=1)
+ return ObserverSync(mentorBotName='Fixture Mentor',login=login,password='never-persist-this',server=server,sourceKey='a'*64,revision=revision,symbol='EURUSD',target=target,sl=kw.get('sl',0),tp=0,maxVolume=1)
 class AccountTests(unittest.TestCase):
  def setUp(self):self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)
  def tearDown(self):self.tmp.cleanup()

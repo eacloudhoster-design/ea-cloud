@@ -13,12 +13,17 @@ class HistoryTests(unittest.TestCase):
   self.config=dict(login=1,server='DemoFixture',terminal_path=r'C:\fixture\terminal64.exe')
   self.broker.account_info=lambda:NS(login=1,server='DemoFixture',trade_mode=0,margin_mode=2,equity=1000)
   self.broker.terminal_info=lambda:NS(connected=True,path=r'C:\fixture',data_path=r'C:\fixture')
-  self.payload=ObserverSync(login=1,password='private-fixture',server='DemoFixture',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=0,tp=0,maxVolume=1)
+  self.payload=ObserverSync(mentorBotName='Fixture Mentor',login=1,password='private-fixture',server='DemoFixture',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=0,tp=0,maxVolume=1)
   def lost_ack(request,symbol):
    self.request=copy.deepcopy(request);self.broker.send(request,symbol)
    for p in self.broker.positions:p.symbol=symbol;p.identifier=p.ticket
    return None
   self.assertTrue(synchronize(self.broker,self.payload,self.journal,lambda *a:None,lost_ack)['uncertain'])
+  self.mapping=load_mapping(self.journal,1)
+  # Preserve verification of historical nonce-tagged journal rows. New mentor
+  # comments deliberately cannot claim that unique legacy correlation.
+  self.request['comment']='EC:'+self.mapping['operation_id']
+  with sqlite3.connect(self.journal.path) as db:db.execute('UPDATE order_mappings SET request=? WHERE id=1',[json.dumps(self.request,sort_keys=True)])
   self.mapping=load_mapping(self.journal,1)
   r=self.request;position=self.broker.positions[0].ticket
   self.orders=[NS(ticket=500,state=4,type=r['type'],magic=r['magic'],position_id=position,volume_initial=.1,volume_current=0,symbol=r['symbol'],comment=r['comment'])]
@@ -104,3 +109,9 @@ class HistoryTests(unittest.TestCase):
   second=self.payload.model_copy(update={'sourceKey':'b'*64})
   self.assertTrue(synchronize(self.broker,second,self.journal,lambda *a:None,self.broker.send)['success'])
   other=load_mapping(self.journal,2);self.assertNotEqual(self.mapping['operation_id'],other['operation_id'])
+
+ def test_new_mentor_comment_without_unique_nonce_stays_held(self):
+  from trade_comment import trade_comment
+  named={**self.mapping,'request':json.dumps({**self.request,'comment':trade_comment('Fixture Mentor')})}
+  result=assess(named,{})
+  self.assertEqual(result['classification'],'inconclusive');self.assertTrue(result['hold_required']);self.assertFalse(result['automatic_retry_allowed'])

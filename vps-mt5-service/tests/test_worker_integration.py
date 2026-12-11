@@ -21,7 +21,7 @@ class WorkerIntegrationTests(unittest.TestCase):
      broker.order_send=send
      config=DemoAccount(broker=profile,login=1,server='Synthetic',terminal_path=r'C:\fixture\terminal64.exe',journal_path=str(Path(directory)/(profile+'.db')),enabled=True,execution_approved=True)
      headers={'Authorization':'Bearer '+'a'*64}
-     body=dict(login=1,password='never-store-this',server='Synthetic',sourceKey='a'*64,revision=1,symbol='EURUSD.test',target=.1,sl=0,tp=0,maxVolume=1)
+     body=dict(mentorBotName='Fixture Mentor',login=1,password='never-store-this',server='Synthetic',sourceKey='a'*64,revision=1,symbol='EURUSD.test',target=.1,sl=0,tp=0,maxVolume=1)
      with TestClient(create_demo_app(config,broker,'bound-secret','a'*64,stop_checker=lambda:False)) as client:
       response=client.post('/observer/sync-position',headers=headers,json=body);self.assertEqual(response.status_code,503);self.assertTrue(response.json()['retriable']);self.assertEqual(broker.sent,[])
       online[0]=True
@@ -60,6 +60,6 @@ class WorkerIntegrationTests(unittest.TestCase):
    def stop():checks.append(True);return len(checks)>1
    config=DemoAccount(broker='justmarkets',login=1,server='Synthetic',terminal_path=r'C:\fixture\terminal64.exe',journal_path=str(Path(directory)/'journal.db'),enabled=True,execution_approved=True)
    with TestClient(create_demo_app(config,broker,'fixture','a'*64,stop_checker=stop)) as client:
-    response=client.post('/observer/sync-position',headers={'Authorization':'Bearer '+'a'*64},json=dict(login=1,password='fixture',server='Synthetic',sourceKey='a'*64,revision=1,symbol='EURUSD.fixture',target=.01,sl=0,tp=0,maxVolume=1))
+    response=client.post('/observer/sync-position',headers={'Authorization':'Bearer '+'a'*64},json=dict(mentorBotName='Fixture Mentor',login=1,password='fixture',server='Synthetic',sourceKey='a'*64,revision=1,symbol='EURUSD.fixture',target=.01,sl=0,tp=0,maxVolume=1))
     self.assertFalse(response.json()['success']);self.assertTrue(response.json()['uncertain'])
    with sqlite3.connect(config.journal_path) as db:self.assertEqual(db.execute('SELECT phase FROM allocations').fetchone()[0],'dispatching')

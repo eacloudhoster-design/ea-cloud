@@ -26,7 +26,7 @@ def sample_binding():
 
 
 def sample_target(**changes):
-    return dict(dict(login=1, server='SimulationOnly', sourceKey='a' * 64, revision=1,
+    return dict(dict(mentorBotName='Fixture Mentor',login=1, server='SimulationOnly', sourceKey='a' * 64, revision=1,
                      symbol='EURUSD', target=.1, sl=0., tp=0., maxVolume=1.), **changes)
 
 
