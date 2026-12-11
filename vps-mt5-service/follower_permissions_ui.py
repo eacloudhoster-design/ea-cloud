@@ -13,6 +13,20 @@ def wait_for_bound_window(probe,sleep=time.sleep,attempts=180):
         sleep(.25)
     raise ValueError('Bound follower login window not ready before deadline')
 
+def select_options_page(probe,candidates,tab_controls,tab_count,focus_tab,sleep=time.sleep):
+    current=probe()
+    if current:return current
+    for dialog in candidates():
+        tabs=tab_controls(dialog)
+        if len(tabs)!=1:continue
+        count=tab_count(tabs[0])
+        if not isinstance(count,int) or not 1<=count<=64:raise ValueError('Bound Options tab inventory invalid')
+        for index in range(count):
+            focus_tab(tabs[0],index);sleep(.05)
+            current=probe()
+            if current:return current
+    return None
+
 def apply(value,source_origin=None):
     if source_origin is not None and value.get('protocol')!='ea-follower-permissions-v1':raise ValueError('Invalid source permission operation')
     import ctypes as C
@@ -61,22 +75,34 @@ def apply(value,source_origin=None):
             kids=windows(h)
             if any(text(x)=='Allow WebRequest for listed URL:' for x in kids):return h,kids
         return None
-    if not options():
-        u.SetForegroundWindow(main)
-        u.keybd_event(0x11,0,0,0);u.keybd_event(0x4f,0,0,0);u.keybd_event(0x4f,0,2,0);u.keybd_event(0x11,0,2,0)
-        for _ in range(40):
-            if options():break
-            # Fresh portable profiles may open Options on another tab. Cycle
-            # only this bound process's real Options dialog; never click a
-            # login dialog or infer the account from a screen coordinate.
-            for candidate in windows():
-                owner=W.DWORD();u.GetWindowThreadProcessId(candidate,C.byref(owner))
-                if owner.value==pid.value and cls(candidate)=='#32770' and text(candidate)=='Options' and any(cls(h)=='SysTabControl32' for h in windows(candidate)):
-                    u.SetForegroundWindow(candidate)
-                    u.keybd_event(0x11,0,0,0);u.keybd_event(0x09,0,0,0);u.keybd_event(0x09,0,2,0);u.keybd_event(0x11,0,2,0)
-                    break
-            time.sleep(.25)
-    opened=options()
+    def options_dialogs():
+        found=[]
+        for candidate in windows():
+            owner=W.DWORD();u.GetWindowThreadProcessId(candidate,C.byref(owner))
+            if owner.value==pid.value and cls(candidate)=='#32770' and text(candidate)=='Options':found.append(candidate)
+        return found
+    def select_page():
+        return select_options_page(options,options_dialogs,
+            lambda dialog:[h for h in windows(dialog) if cls(h)=='SysTabControl32'],
+            lambda tab:u.SendMessageW(tab,0x1304,0,0),
+            lambda tab,index:u.SendMessageW(tab,0x1330,index,0))
+    opened=select_page()
+    if not opened and not options_dialogs():
+        # Fresh profiles open on Server, and Wine foreground activation is async.
+        # Wait for this exact bound window before sending the Options shortcut.
+        u.GetForegroundWindow.restype=W.HWND
+        u.ShowWindow(main,9);u.SetForegroundWindow(main)
+        for _ in range(20):
+            if u.GetForegroundWindow()==main:break
+            time.sleep(.05)
+        if u.GetForegroundWindow()!=main:raise ValueError('Bound follower terminal focus unavailable')
+        u.keybd_event(0x11,0,0,0);time.sleep(.05)
+        u.keybd_event(0x4f,0,0,0);time.sleep(.05)
+        u.keybd_event(0x4f,0,2,0);u.keybd_event(0x11,0,2,0)
+    for _ in range(40):
+        if opened:break
+        opened=select_page()
+        if not opened:time.sleep(.25)
     if not opened:raise ValueError('Follower Expert Advisors options unavailable')
     dialog,kids=opened
     def button(label):
