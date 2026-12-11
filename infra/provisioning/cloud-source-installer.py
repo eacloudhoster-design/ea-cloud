@@ -56,11 +56,12 @@ def install(controller,job,owner):
   folder=home/'terminal/MQL5/Experts'/expert_dir
   descriptor=dict(protocol='ea-cloud-source-startup-v1',login=cfg.login,server=cfg.server,expert=expert_dir+'\\'+Path(mains[0]).stem,symbol=saved.get('symbol'))
   enrollment=module('source_enrollment',ROOT/'infra/provisioning/engine-enrollment.py')
-  saved.update(token=artifact['token'],robotId=artifact['robotId'],template_revision=artifact.get('templateRevision'),bot_name=artifact.get('botName'))
+  saved.update(token=artifact['token'],robotId=artifact['robotId'])
   enrollment.atomic(cache,saved) # Recoverable before any compiler/service action.
   startup_path=directory/'source-startup.json'
   startup=json.loads(private_file(startup_path)) if startup_path.is_file() else {}
-  if artifact.get('alreadyHealthy') is True and saved.get('digest')==digest and controller.active(host['terminal_unit']) and startup.get('symbol') and startup.get('expert')==descriptor['expert'] and (startup.get('login'),startup.get('server'))==(cfg.login,cfg.server):continue
+  if artifact.get('alreadyHealthy') is True and saved.get('digest')==digest and controller.active(host['terminal_unit']) and startup.get('symbol') and startup.get('expert')==descriptor['expert'] and (startup.get('login'),startup.get('server'))==(cfg.login,cfg.server):
+   saved.update(template_revision=artifact.get('templateRevision'),bot_name=artifact.get('botName'));enrollment.atomic(cache,saved);continue
   proof=module('source_cold_proof',ROOT/'infra/provisioning/production-execution-policy.py').cold_proof(alias,cfg)
   if proof.get('automated_trading_enabled') is not False:raise ValueError('READONLY_SOURCE_TERMINAL_REQUIRED')
   # Bind a cold/changed observer to actual broker identity before any installation.
@@ -80,7 +81,10 @@ def install(controller,job,owner):
   if not runtime.is_file():runtime=Path('/etc/ea-cloud/accounts')/alias/'runtime.env'
   values=dict(line.split('=',1) for line in runtime.read_text().splitlines() if '=' in line and not line.startswith('#'))
   env=['runuser','-u',user.pw_name,'--','env','HOME='+str(home),'WINEPREFIX='+str(home/'wine'),'DISPLAY='+values['DISPLAY'].strip('"\''),'XAUTHORITY='+str(home/'.Xauthority'),'WINEDEBUG=-all','/opt/wine-stable/bin/wine']
-  controller.run(env+[str(home/'terminal/metaeditor64.exe'),'/compile:'+win(source),'/log:'+win(log)],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,check=False)
+  # Match the original account's Wine namespace. The root consumer retains
+  # PrivateTmp; only this isolated compiler process sees the shared account server.
+  compile_unit='ea-source-compile-'+alias+'-'+__import__('secrets').token_hex(4)
+  controller.command(['systemd-run','--quiet','--wait','--collect','--unit='+compile_unit,'-p','PrivateTmp=no','-p','NoNewPrivileges=yes','-p','ProtectSystem=strict','-p','ProtectHome=yes','-p','ReadWritePaths='+str(home)+' /tmp',*env,str(home/'terminal/metaeditor64.exe'),'/compile:'+win(source),'/log:'+win(log)],timeout=75)
   deadline=time.monotonic()+30
   while not binary.is_file() and time.monotonic()<deadline:time.sleep(.25)
   if not binary.is_file() or not log.is_file():raise ValueError('CAPTURE_OBSERVER_COMPILE_FAILED')
@@ -97,10 +101,8 @@ def install(controller,job,owner):
   try:
    controller.command(['systemctl','restart',unit],timeout=75)
    if not artifact.get('alreadyHealthy'):
-    command=env+[str(home/'python/python.exe'),win(ROOT/'vps-mt5-service/source_permissions_ui.py')]
-    result=controller.run(command,input=json.dumps(dict(protocol='ea-follower-permissions-v1',terminal_path=cfg.terminal_path,login=cfg.login,origin='https://eacloudhoster.online')).encode(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=65)
-    status=json.loads(result.stdout)
-    if status.get('source_webrequest_configuration_submitted') is not True:raise ValueError('SOURCE_CAPTURE_URL_PERMISSION_REQUIRED')
+    authority=module('source_permission_authority',ROOT/'vps-mt5-service/source_permission_authority.py')
+    authority.configure_in_service(directory,home)
   except Exception:
    if previous_override is None:override.unlink(missing_ok=True)
    else:override.write_bytes(previous_override)
@@ -110,6 +112,6 @@ def install(controller,job,owner):
   finally:controller.command(['systemctl','start',host['readonly_unit']])
   # Final readiness is checked from the authenticated source heartbeat by the
   # host's activate-source action after the follower is actually ready.
-  saved.update(digest=digest,installed_at=time.time(),symbol=descriptor['symbol'],financial_orders=0)
+  saved.update(digest=digest,installed_at=time.time(),symbol=descriptor['symbol'],financial_orders=0,template_revision=artifact.get('templateRevision'),bot_name=artifact.get('botName'))
   enrollment.atomic(cache,saved)
  return {'sources_installed':len(owner['sources']),'financial_orders':0}

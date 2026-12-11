@@ -67,3 +67,17 @@ broker identity, positions/orders, source health and the recorded failure.
 
 No financial testing or customer/licence changes are required for these changes.
 The mandatory mentor-specific `MentorBotName | EA Cloud` formatter is unchanged.
+
+Recovery validation also identified the root consumer's `UMask=0077` stripping
+reader-group permission from newly published permit files. Publication now sets
+0640 explicitly after assigning the designated group; a restrictive-umask
+regression test covers renewal. No world-readable permit is introduced.
+
+Source compiler and URL permission operations must use the original account's
+Wine namespace through isolated `PrivateTmp=no` transient services. Running
+these inside the controller's private temporary namespace can spawn a separate
+Wine desktop, lose effective WebRequest permission and wait for a nonexistent
+bound window. The consumer sandbox remains intact. Source URL configuration
+requires an originally bound mentor, keeps algorithmic trading disabled and
+verifies unchanged trading permissions. Template revision is recorded only after
+successful installation/reuse, never before a failed compilation or UI step.
