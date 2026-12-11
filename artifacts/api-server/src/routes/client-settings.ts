@@ -1,5 +1,5 @@
 import { isSupportedMt5Broker, supportedMt5BrokerIds } from "../../../../lib/mt5-ui/supported-brokers.mjs";
-import {botSessionQueueEnabled,botSessionStatus,botSessionControls,queueBotSession,botSessionActivation,freshBotSession} from "../lib/bot-session-queue";
+import {botSessionQueueEnabled,botSessionStatus,botSessionControls,queueBotSession,botSessionActivation,freshBotSession,confirmedBotSession} from "../lib/bot-session-queue";
 import {botActivationBlock} from "../lib/bot-activation";
 import {ensureConnectionRequest,markProvisioningBound,queueProvisioning,matchingProvisioning} from "../lib/mt5-provisioning";
 import { randomUUID } from "node:crypto";
@@ -39,7 +39,7 @@ router.get("/app/trading-controls", requireClientAuth, async (req: any, res) => 
     // Status polling must not launch a second SDK/ownership activation sequence.
     const activation=queued?botSessionActivation(session):await botActivationBlock(req.clientId,settings,settings.copyingEnabled===true);
     res.setHeader("Cache-Control","no-store");
-    res.json({...safe,copyingRequested:session?.desired??settings.copyingEnabled,botRunning:settings.copyingEnabled===true&&activation===null&&(!botSessionQueueEnabled()||freshBotSession(session)),activation,...(session?{executionSession:session}:{})});
+    res.json({...safe,botStatusConfirmed:queued?confirmedBotSession(session,settings.copyingEnabled===true):activation===null,copyingRequested:session?.desired??settings.copyingEnabled,botRunning:settings.copyingEnabled===true&&activation===null&&(!botSessionQueueEnabled()||freshBotSession(session)),activation,...(session?{executionSession:session}:{})});
   } catch (err) {
     req.log.error({ err }, "GetTradingControls error");
     res.status(500).json({ error: "Internal server error" });
@@ -76,7 +76,7 @@ router.patch("/app/trading-controls", requireClientAuth, async (req: any, res) =
       }
       const session=await queueBotSession(req,copyingEnabled,updates,req.get('X-EA-Expected-Bot-Command'));
       req.log.info({event:'bot_control_intent',command:copyingEnabled?'start':'stop',commandId:session.commandId},'Authenticated bot intent persisted');
-      res.setHeader('Cache-Control','no-store');res.status(freshBotSession(session)?200:202).json({copyingEnabled:freshBotSession(session),copyingRequested:session.desired,botRunning:freshBotSession(session),activation:null,executionSession:session});return;
+      res.setHeader('Cache-Control','no-store');res.status(freshBotSession(session)?200:202).json({botStatusConfirmed:freshBotSession(session),copyingEnabled:freshBotSession(session),copyingRequested:session.desired,botRunning:freshBotSession(session),activation:null,executionSession:session});return;
     }
     let approvedRevision:string|undefined;
     if (copyingEnabled !== undefined) {

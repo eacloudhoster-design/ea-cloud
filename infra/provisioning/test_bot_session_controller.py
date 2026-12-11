@@ -290,3 +290,24 @@ class CapabilityReadinessTests(unittest.TestCase):
      with self.assertRaisesRegex(m.Held,'EXECUTION_RECOVERY_REQUIRED'):c.capability('fixture')
     else:self.assertFalse(c.capability('fixture'))
    self.assertEqual(len(requests),2);self.assertTrue(requests[1].endswith('/observer/account-status'))
+
+class IndependentReadinessTests(LifecycleTests):
+ def test_only_current_authorized_healthy_sessions_receive_heartbeats(self):
+  c=self.c;c.clock=lambda:200
+  rows=[dict(owner_id=7,command_id='active-command',aliases=['first'],expires_at=400,copying_enabled=True,proof=dict(mentor_id=8,owned=[dict(login='1',server='FixtureDemo')]))]
+  calls=[]
+  c.db=lambda action,**kw: rows if action=='active-owner-snapshots' else calls.append((action,kw))
+  c.active=lambda unit:True
+  c.capability=lambda alias:True
+  permit=dict(protocol='ea-copy-session-v1',confirmed=True,issued_at=100,expires_at=400,accounts=[dict(login=1,server='FixtureDemo',owner_id=7)])
+  def read(p):return json.dumps(permit).encode() if str(p)=='/etc/ea-cloud/copy-engine/authorization.json' else p.read_bytes()
+  with patch.dict(os.environ,EA_BOT_AUTHORIZATION_MODE='authenticated'),patch.object(m,'private_file',read),patch.object(m,'emergency_stop_active',lambda:False):
+   c.readiness_cycle();self.assertEqual(calls,[('heartbeat-batch',{'sessions':[dict(owner_id=7,command_id='active-command')]})])
+   for key,value in [('copying_enabled',False),('expires_at',199),('proof',dict(mentor_id=999,owned=[dict(login='1',server='FixtureDemo')]))]:
+    old=rows[0][key];rows[0][key]=value;calls.clear();c.readiness_cycle();self.assertEqual(calls,[]);rows[0][key]=old
+   c.capability=lambda alias:False;calls.clear();c.readiness_cycle();self.assertEqual(calls,[])
+ def test_stale_source_does_not_report_readiness(self):
+  c=self.c;c.clock=lambda:200
+  self.assertFalse(c.source_ready(dict(sourceObservers=[])))
+  self.assertFalse(c.source_ready(dict(sourceObservers=[dict(copy_enabled=True,history_healthy=True,last_heartbeat_at='1970-01-01T00:01:00+00:00')])))
+  self.assertTrue(c.source_ready(dict(sourceObservers=[dict(copy_enabled=True,history_healthy=True,last_heartbeat_at='1970-01-01T00:03:19+00:00')])))

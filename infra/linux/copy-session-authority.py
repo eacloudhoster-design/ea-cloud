@@ -31,6 +31,11 @@ def eligible_sessions(sessions,owners,registry,prove):
   except Exception:pass
  return ready
 
+def require_receiving_identities(sessions,required):
+ if any(not isinstance(value,str) or not __import__('re').fullmatch('[a-f0-9]{64}',value) for value in required):raise ValueError('INVALID_REQUIRED_RECEIVING_IDENTITY')
+ actual={hashlib.sha256(json.dumps([s['login'],s['server']],separators=(',',':')).encode()).hexdigest() for s in sessions}
+ if not set(required)<=actual:raise ValueError('REQUIRED_RECEIVING_ACCOUNT_UNAVAILABLE')
+
 def publish_live_permit(permit):
  import grp
  root=Path('/run/ea-cloud-execution-gate');meta=root.lstat()
@@ -70,7 +75,7 @@ def fresh_ownership_frame(value,now=None):
  return value['accounts']
 
 def issue():
- p=argparse.ArgumentParser();p.add_argument('--seconds',type=int,default=300);p.add_argument('--expires-at',type=float);p.add_argument('--ownership-stdin',action='store_true');p.add_argument('--confirm-user-controlled-execution',action='store_true');a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--seconds',type=int,default=300);p.add_argument('--expires-at',type=float);p.add_argument('--ownership-stdin',action='store_true');p.add_argument('--require-identity',action='append',default=[]);p.add_argument('--confirm-user-controlled-execution',action='store_true');a=p.parse_args()
  if os.geteuid()!=0 or not a.confirm_user_controlled_execution or not 1<=a.seconds<=3600:raise ValueError('Explicit bounded root operator authorization required')
  token=Path('/etc/ea-cloud/engine-router/router-token').read_text().strip()
  r=urllib.request.Request('http://127.0.0.1:8004/observer/receiving-sessions',headers={'Authorization':'Bearer '+token})
@@ -93,6 +98,7 @@ def issue():
   return cap.get('execution_enabled') is True and cap.get('simulation') is False
  requested=len(sessions);sessions=eligible_sessions(sessions,owners,registry,prove)
  if not sessions:raise ValueError('No originally owned receiving session has verified execution capability')
+ require_receiving_identities(sessions,a.require_identity)
  mirror=json.loads(Path('/run/ea-cloud-execution-gate/state.json').read_text());now=time.time()
  if mirror.get('stops_active') is not False or not 0<=now-mirror['observed_at']<=3 or now>=mirror['expires_at']:raise ValueError('Emergency gate remains closed')
  root=Path('/etc/ea-cloud/copy-engine');root.mkdir(mode=0o700,exist_ok=True)

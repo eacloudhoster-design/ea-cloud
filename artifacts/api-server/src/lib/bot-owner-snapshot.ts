@@ -5,8 +5,7 @@ import {automaticClientPolicy} from './copy-policy';
 import {cloudSourceTemplateRevision} from './cloud-source-package';
 import {formatTradeComment} from './trade-comment-format';
 /** A single MVCC snapshot replaces repeated network reads, not authorization checks. */
-export async function botOwnerSnapshot(id:string,owner:number,activeOnly=false){
- const {rows}=await pool.query(`WITH entitled AS (
+const OWNER_SNAPSHOT_SQL=`WITH entitled AS (
  SELECT l.* FROM licenses l JOIN app_access a ON a.id=$2 WHERE
  (nullif(trim(a.license_key),'') IS NOT NULL AND l.key=trim(a.license_key)) OR
  (nullif(trim(a.license_key),'') IS NULL AND a.mentor_id IS NOT NULL AND lower(trim(a.email))<>'' AND l.mentor_id=a.mentor_id AND lower(trim(l.client_email))=lower(trim(a.email))))
@@ -22,8 +21,12 @@ export async function botOwnerSnapshot(id:string,owner:number,activeOnly=false){
  coalesce((SELECT json_agg(x) FROM (SELECT DISTINCT ON(m.mentor_id) m.mentor_id,m.mt5_login,m.mt5_server,m.connected_at FROM mt5_connections m WHERE m.mentor_id IN(SELECT mentor_id FROM entitled) AND m.status='connected' ORDER BY m.mentor_id,m.connected_at DESC) x),'[]') AS legacy
  FROM app_access a JOIN ea_bot_commands c ON c.owner_id=a.id AND c.id=$1 AND c.action='start' AND c.owner_credential_hash IS NOT NULL
  JOIN ea_bot_runtime r ON r.owner_id=a.id AND r.command_id=c.id AND r.desired=true AND (NOT $3 OR r.state='active')
- LEFT JOIN client_settings s ON s.client_id=a.id WHERE a.id=$2`,[id,owner,activeOnly]);
- const v=rows[0],a=v?.client;
+ LEFT JOIN client_settings s ON s.client_id=a.id WHERE a.id=$2`;
+export async function botOwnerSnapshot(id:string,owner:number,activeOnly=false){
+ const {rows}=await pool.query(OWNER_SNAPSHOT_SQL,[id,owner,activeOnly]);return validateOwnerSnapshot(rows[0],owner);
+}
+function validateOwnerSnapshot(v:any,owner:number){
+ const a=v?.client;
  if(!a||v.command.owner_credential_hash!==createHash('sha256').update(a.password).digest('hex'))throw Error('OWNER_SESSION_UNAVAILABLE');
  const access=validateAppSessionAccess({status:a.status,email:a.email,mentorId:a.mentor_id,licenseKey:a.license_key},v.licences.map((l:any)=>({...l,mentorId:l.mentor_id,clientEmail:l.client_email,expiresAt:l.expires_at})));
  if('code' in access)throw Error('OWNER_ENTITLEMENT_UNAVAILABLE');
@@ -45,4 +48,18 @@ export async function botOwnerSnapshot(id:string,owner:number,activeOnly=false){
  const sources=v.sources.filter((i:any)=>i.owner_id===access.mentorId&&i.account_role==='mentor'&&i.state==='linked'&&i.verified_at&&master&&i.login===String(master.login)&&i.server===master.server).map((i:any)=>({login:i.login,server:i.server}));
  const sourceObservers=v.observers.filter((o:any)=>o.mentor_id===access.mentorId&&sources.some((s:any)=>s.login===o.source_account&&s.server===o.source_server));
  return {sourceObservers,sourceTemplateRevision:cloudSourceTemplateRevision(),sourceBotName:mentor.robot_name?.trim(),owner_id:owner,mentor_id:access.mentorId,owned:selectedOwned,policy,credentialHash:v.command.owner_credential_hash,settings:{maxLotSize:s.max_lot_size,maxOpenTrades:s.max_open_trades,maxDailyDrawdown:s.max_daily_drawdown,symbolFilters:s.symbol_filters},sources};
+}
+
+/** All currently active proofs in one MVCC statement; each tenant fails independently. */
+export async function activeOwnerSnapshots(){
+ const lateral=OWNER_SNAPSHOT_SQL.replaceAll('$1','outer_runtime.command_id').replaceAll('$2','outer_runtime.owner_id').replaceAll('$3','true');
+ const {rows}=await pool.query(`SELECT outer_runtime.owner_id AS requested_owner,outer_runtime.command_id AS requested_command,outer_runtime.aliases,
+ extract(epoch FROM outer_runtime.expires_at) AS expires_at,settings.copying_enabled,proof.*
+ FROM ea_bot_runtime outer_runtime LEFT JOIN client_settings settings ON settings.client_id=outer_runtime.owner_id
+ LEFT JOIN LATERAL (${lateral}) proof ON true WHERE outer_runtime.state='active' AND outer_runtime.desired=true`);
+ return rows.map(row=>{
+  const base={owner_id:row.requested_owner,command_id:row.requested_command,aliases:row.aliases,expires_at:row.expires_at,copying_enabled:row.copying_enabled};
+  try{return {...base,proof:validateOwnerSnapshot(row,row.requested_owner)};}
+  catch(error){const code=error instanceof Error?error.message:'';return {...base,error:['OWNER_SESSION_UNAVAILABLE','OWNER_ENTITLEMENT_UNAVAILABLE','MENTOR_NOT_APPROVED','MENTOR_ALLOCATION_REQUIRED','ACCOUNT_NOT_CONNECTED','MENTOR_BOT_NAME_REQUIRED'].includes(code)?code:'OWNER_PROOF_UNAVAILABLE'};}
+ });
 }

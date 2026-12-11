@@ -19,6 +19,8 @@ test('real client hook keeps pending Start non-running, accepts Stop during star
   await command(true);state={...state,copyingEnabled:true,copyingRequested:true,botRunning:true,executionSession:{state:'active'}};
   await act(async()=>{current.refreshBotStatus();await new Promise(r=>setTimeout(r,10));});assert.equal(current.botRunning,true);assert.ok(events.some(e=>e.type==='bot-saved'&&e.enabled));
   await act(async()=>tree.unmount());await mount();assert.equal(current.botRunning,true,'Backend active state survives the client remount');
+  state={...state,botRunning:false,botStatusConfirmed:false};await act(async()=>{current.refreshBotStatus();await new Promise(r=>setTimeout(r,10));});assert.equal(current.botStatusConfirmed,false,'Stale readiness cannot be displayed as a confirmed Stop');
+  state={...state,botRunning:true,botStatusConfirmed:true};await act(async()=>{current.refreshBotStatus();await new Promise(r=>setTimeout(r,10));});
   await command(false);state={...state,executionSession:{state:'stopped'}};await act(async()=>tree.unmount());await mount();assert.equal(current.botRunning,false);assert.equal(current.botRequested,false);
   const before=patches.length;loseReply=true;await command(true);assert.equal(patches.length,before+1,'Lost response triggers read-back, not another Start');assert.equal(current.botRequested,true);assert.equal(current.botRunning,false);
  }finally{if(tree)await act(async()=>tree.unmount());globalThis.window=old.window;globalThis.document=old.document;globalThis.fetch=old.fetch;globalThis.IS_REACT_ACT_ENVIRONMENT=old.act;await rm(dir,{recursive:true,force:true});}

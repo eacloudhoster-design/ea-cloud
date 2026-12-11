@@ -19,7 +19,7 @@ if(process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated'){
 const {pool}=await import('@workspace/db');
 import {createInterface} from 'node:readline';
 const {runBotHostCommand}=await import('./bot-session-host-ops');
-const allowed=new Set(['copy-owners','watch','poll','validate-active','heartbeat','latest','authorize','claim','finish','prepare-policy','renew','source-package','activate-source','scanner-poll','scanner-authorize','scanner-execute','scanner-block','scanner-cleanup']);
+const allowed=new Set(['active-owner-snapshots','heartbeat-batch','copy-owners','watch','poll','validate-active','heartbeat','latest','authorize','claim','finish','prepare-policy','renew','source-package','activate-source','scanner-poll','scanner-authorize','scanner-execute','scanner-block','scanner-cleanup']);
 try {
  for await(const line of createInterface({input:process.stdin,crlfDelay:Infinity})) {
   let output;
