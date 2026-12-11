@@ -115,6 +115,11 @@ class Controller:
    # A cached claimed job may have finished or been superseded while waiting.
    if job['state']=='claimed' and not any(j['id']==job['id'] for j in self.db('poll')):return
    if job['action']=='stop':return self._process(job)
+   if job['state']=='pending' and os.environ.get('EA_BOT_AUTHORIZATION_MODE')=='authenticated' and not self.aliases(job['owner_id']):
+    # A fresh connection can beat the periodic ownership publisher. Wake the
+    # existing verifier before claiming; it cannot grant execution or clear holds.
+    self.command(['systemctl','start','ea-engine-enrollment.service'],timeout=75)
+    if not self.aliases(job['owner_id']):return # Keep genuine intent queued.
    with ExitStack() as locks:
     try:
      for alias in sorted(self.aliases(job['owner_id'])):locks.enter_context(self.account_lifecycle(alias))

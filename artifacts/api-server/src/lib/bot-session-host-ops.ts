@@ -23,6 +23,9 @@ switch(input.action){
   const {reconcileUnallocatedProvisioning}=await import('./mt5-provisioning-consumer');const {createDedicatedWorkerPort}=await import('./mt5-provisioning-port');
   result={reconciled:await reconcileUnallocatedProvisioning(createDedicatedWorkerPort())};break;
  }
+ case 'defer-provisioning-capacity':{
+  const r=await pool.query("WITH cleared AS (UPDATE mt5_provisioning_requests SET error_code=NULL WHERE state='connected' AND error_code='PROVISIONING_CAPACITY_UNAVAILABLE' RETURNING id),changed AS (UPDATE mt5_provisioning_requests SET error_code='PROVISIONING_CAPACITY_UNAVAILABLE',updated_at=now() WHERE state='queued' AND expires_at>now() AND error_code IS DISTINCT FROM 'PROVISIONING_CAPACITY_UNAVAILABLE' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,'capacity_deferred_no_allocation' FROM changed RETURNING request_id");result={deferred:r.rows.length,executionEnabled:false};break;
+ }
  case 'provision-once':{
   const {expireQueuedProvisioning,processNextProvisioning,recoverAbandonedProvisioning}=await import('./mt5-provisioning-consumer');const {createDedicatedWorkerPort}=await import('./mt5-provisioning-port');
   const port=createDedicatedWorkerPort();await expireQueuedProvisioning();await recoverAbandonedProvisioning(port);result=await processNextProvisioning(port);break;
