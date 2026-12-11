@@ -23,6 +23,9 @@ def configure(directory,home):
  cfg=DemoAccount.model_validate_json(private_file(directory/'account.json'));owner=json.loads(private_file(directory/'owner-binding.json'));gateway=private_file(directory/'gateway-id').decode().strip()
  key=bytes.fromhex(subprocess.check_output(['systemd-creds','decrypt','--name=mt5-session-verifier-key',str(directory/'mt5-session-verifier-key.cred'),'-'],stderr=subprocess.DEVNULL).decode().strip())
  packet=permission_packet(cfg,owner,private_file(directory/'mt5-session-authorization'),key,gateway,json.loads(private_file(directory/'bot-execution-approval.json')))
+ return run_bound_ui(directory,home,cfg,packet)
+
+def run_bound_ui(directory,home,cfg,packet,entry_name='follower_permissions_ui.py',success_field='permissions_applied'):
  account=pwd.getpwuid(home.stat().st_uid)
  if home!=home.resolve() or account.pw_name!='ea-account-'+directory.name or cfg.terminal_path!='Z:'+str(home/'terminal/terminal64.exe').replace('/','\\'):raise ValueError('Bound follower prefix required')
  env={**os.environ,'HOME':str(home),'WINEPREFIX':str(home/'wine'),'WINEDEBUG':'-all'}
@@ -35,7 +38,7 @@ def configure(directory,home):
    if '=' in line:
     k,v=line.split('=',1)
     if k in ('DISPLAY','XAUTHORITY'):env[k]=v.strip('"\'')
- entry='Z:'+str(Path(__file__).with_name('follower_permissions_ui.py')).replace('/','\\')
+ entry='Z:'+str(Path(__file__).with_name(entry_name)).replace('/','\\')
  # Wine services may inherit output handles after the requested process exits.
  # Private files avoid waiting forever for descendant pipe EOF.
  import tempfile
@@ -44,7 +47,7 @@ def configure(directory,home):
   output.seek(0);reply=output.read(8192)
  try:result=json.loads(reply.strip().splitlines()[-1])
  except Exception:raise ValueError('Follower terminal permission UI unavailable') from None
- if r.returncode or not result.get('permissions_applied'):
+ if r.returncode or not result.get(success_field):
   path=Path('/var/lib/ea-cloud/validation/follower-permission-last-result.json');fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
   with os.fdopen(fd,'w') as stream:json.dump(result,stream)
   raise ValueError('Follower terminal permission configuration held')

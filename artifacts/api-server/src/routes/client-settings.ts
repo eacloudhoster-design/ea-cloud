@@ -35,7 +35,9 @@ router.get("/app/trading-controls", requireClientAuth, async (req: any, res) => 
     // Never expose the encrypted password in API responses.
     const { encryptedMt5Password: _omit, ...safe } = settings;
     const session=controls?.session??null;
-    const activation=botSessionActivation(session)??await botActivationBlock(req.clientId,settings,settings.copyingEnabled===true);
+    // Root runtime is an account-scoped, continuously verified readiness proof.
+    // Status polling must not launch a second SDK/ownership activation sequence.
+    const activation=queued?botSessionActivation(session):await botActivationBlock(req.clientId,settings,settings.copyingEnabled===true);
     res.setHeader("Cache-Control","no-store");
     res.json({...safe,copyingRequested:session?.desired??settings.copyingEnabled,botRunning:settings.copyingEnabled===true&&activation===null&&(!botSessionQueueEnabled()||freshBotSession(session)),activation,...(session?{executionSession:session}:{})});
   } catch (err) {
@@ -74,7 +76,7 @@ router.patch("/app/trading-controls", requireClientAuth, async (req: any, res) =
       }
       const session=await queueBotSession(req,copyingEnabled,updates,req.get('X-EA-Expected-Bot-Command'));
       req.log.info({event:'bot_control_intent',command:copyingEnabled?'start':'stop',commandId:session.commandId},'Authenticated bot intent persisted');
-      res.setHeader('Cache-Control','no-store');res.status(202).json({copyingEnabled:false,copyingRequested:session.desired,botRunning:false,activation:null,executionSession:session});return;
+      res.setHeader('Cache-Control','no-store');res.status(freshBotSession(session)?200:202).json({copyingEnabled:freshBotSession(session),copyingRequested:session.desired,botRunning:freshBotSession(session),activation:null,executionSession:session});return;
     }
     let approvedRevision:string|undefined;
     if (copyingEnabled !== undefined) {

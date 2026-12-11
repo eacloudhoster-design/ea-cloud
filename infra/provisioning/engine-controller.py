@@ -44,7 +44,8 @@ def main():
    if args.scope!='connect-read':
     # Reader shutdown can retire a shared Wine desktop. Recreate only this
     # bound terminal after quiescing readers, before grant-checked permissions.
-    subprocess.run(['systemctl','restart',host['terminal_unit']],check=True)
+    terminal=subprocess.run(['systemctl','is-active',host['terminal_unit']],capture_output=True,text=True,timeout=3)
+    if terminal.returncode!=0 or terminal.stdout.strip()!='active':subprocess.run(['systemctl','restart',host['terminal_unit']],check=True)
     from terminal_permission_authority import configure_in_service
     configure_in_service(directory,Path(host['home']))
    binding['standby']=False;binding['enrollment_state']='owned_session'

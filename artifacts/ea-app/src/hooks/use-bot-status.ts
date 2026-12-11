@@ -2,7 +2,7 @@ import {assistantEvent} from "@/lib/assistant-events";
 import {ApiRequestError,botActivationMessage,requestJson} from "@/lib/request";
 import {useEffect,useRef,useState} from "react";
 type View={running:boolean;requested:boolean;confirmed:boolean;error:string|null;transitioning?:boolean};
-type Session={token:string;version:number;snapshot:View|null;queue:Promise<void>;pending:number;abort:AbortController};
+type Session={token:string;version:number;snapshot:View|null;queue:Promise<void>;pending:number;reading?:boolean;abort:AbortController};
 const unknown:View={running:false,requested:false,confirmed:false,error:null};
 /** Commands are serialized; only read-back/acknowledged backend evidence changes status. */
 export function useBotStatus(token:string|null,enabled:boolean){
@@ -14,7 +14,8 @@ export function useBotStatus(token:string|null,enabled:boolean){
   return {requested:typeof data.copyingRequested==="boolean"?data.copyingRequested:data.copyingEnabled,transitioning:["start_requested","starting","stop_requested","stopping"].includes(data.executionSession?.state),running:data.botRunning===true,confirmed:data.copyingEnabled===false||typeof data.botRunning==="boolean",error:botActivationMessage(data.activation?.reason)};
  };
  const refresh=async(current:Session)=>{
-  if(current.pending||session.current!==current)return;
+  if(current.pending||current.reading||session.current!==current)return;
+  current.reading=true;
   const version=++current.version;
   try{const view=await read(current);if(session.current===current&&current.version===version&&!current.pending){
    const prior=current.snapshot;current.snapshot=view;setState({...view,token:current.token,pending:false});
@@ -24,6 +25,7 @@ export function useBotStatus(token:string|null,enabled:boolean){
    }
   }}
   catch{if(session.current===current&&current.version===version&&!current.pending)setState(old=>({...old,confirmed:false,error:"Bot status could not be refreshed. Retry status before sending another command."}));}
+  finally{current.reading=false;}
  };
  useEffect(()=>{
   if(!enabled||!token){session.current=null;return;}
@@ -31,7 +33,7 @@ export function useBotStatus(token:string|null,enabled:boolean){
   setState({...unknown,token,pending:false});void refresh(current);
   const visible=()=>{if(!document.hidden)void refresh(current);};
   let lastPeriodic=Date.now();
-  const timer=setInterval(()=>{if(current.snapshot?.transitioning||Date.now()-lastPeriodic>=30000){lastPeriodic=Date.now();visible();}},5000);window.addEventListener("focus",visible);document.addEventListener("visibilitychange",visible);
+  const timer=setInterval(()=>{if(current.snapshot?.transitioning||Date.now()-lastPeriodic>=30000){lastPeriodic=Date.now();visible();}},1000);window.addEventListener("focus",visible);document.addEventListener("visibilitychange",visible);
   return()=>{clearInterval(timer);window.removeEventListener("focus",visible);document.removeEventListener("visibilitychange",visible);current.abort.abort();if(session.current===current)session.current=null;};
  },[token,enabled]);
  const setBotRunning=(requested:boolean)=>{
@@ -63,5 +65,5 @@ export function useBotStatus(token:string|null,enabled:boolean){
   });
  };
  const current=enabled&&state.token===token;
- return {botRunning:!!(current&&state.confirmed&&!state.pending&&state.running),botRequested:current&&state.requested,botStatusConfirmed:!!(current&&state.confirmed),botPending:!!(current&&state.pending),botError:current?state.error:null,setBotRunning,refreshBotStatus:()=>{if(session.current)void refresh(session.current);}};
+ return {botRunning:!!(current&&state.confirmed&&state.running),botRequested:current&&state.requested,botStatusConfirmed:!!(current&&state.confirmed),botPending:!!(current&&(state.pending||state.transitioning)),botError:current?state.error:null,setBotRunning,refreshBotStatus:()=>{if(session.current)void refresh(session.current);}};
 }

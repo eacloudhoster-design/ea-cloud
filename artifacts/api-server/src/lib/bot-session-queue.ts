@@ -27,6 +27,15 @@ export async function queueBotSession(req:{headers:{cookie?:string};clientId:num
    const current=(await db.query('SELECT command_id FROM ea_bot_runtime WHERE owner_id=$1',[req.clientId])).rows[0];
    if(current?.command_id!==expectedCommandId.toLowerCase())throw Error('BOT_CONTROL_CHANGED');
   }
+  // A repeated Start cannot retire a healthy session. Validate the current
+  // browser credential before returning this account's fresh controller proof.
+  if(enabled&&Object.keys(updates).length===0&&process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated'){
+   const current=(await db.query("SELECT r.command_id,r.desired,r.state,r.expires_at,r.updated_at,a.password,b.credential_hash FROM ea_bot_runtime r JOIN ea_bot_commands c ON c.id=r.command_id AND c.owner_id=r.owner_id JOIN client_settings cs ON cs.client_id=r.owner_id AND cs.copying_enabled=true JOIN browser_sessions b ON b.token_hash=$1 AND b.account_id=r.owner_id AND b.kind='client' AND b.expires_at>now() AND b.absolute_expires_at>now() JOIN app_access a ON a.id=r.owner_id WHERE r.owner_id=$2 AND r.desired=true AND r.state='active' AND c.owner_credential_hash=b.credential_hash",[hash,req.clientId])).rows[0];
+   if(current){
+    const session={commandId:current.command_id,desired:current.desired,state:current.state,expiresAt:current.expires_at,updatedAt:current.updated_at};
+    if(createHash('sha256').update(current.password).digest('hex')===current.credential_hash&&freshBotSession(session)){await db.query('COMMIT');return session;}
+   }
+  }
   // A queued Start is not copying permission. Stop revokes preference immediately.
   const names:Record<string,string>={lotMode:'lot_mode',fixedLotSize:'fixed_lot_size',riskPercent:'risk_percent',lotMultiplier:'lot_multiplier',maxDailyDrawdown:'max_daily_drawdown',maxOpenTrades:'max_open_trades',maxLotSize:'max_lot_size',symbolFilters:'symbol_filters'};
   const entries=Object.entries(updates);if(entries.some(([k])=>!names[k]))throw Error('INVALID_BOT_SETTINGS');

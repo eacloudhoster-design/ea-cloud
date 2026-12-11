@@ -27,12 +27,12 @@ switch(input.action){
   const {expireQueuedProvisioning,processNextProvisioning,recoverAbandonedProvisioning}=await import('./mt5-provisioning-consumer');const {createDedicatedWorkerPort}=await import('./mt5-provisioning-port');
   const port=createDedicatedWorkerPort();await expireQueuedProvisioning();await recoverAbandonedProvisioning(port);result=await processNextProvisioning(port);break;
  }
- case 'poll':result=(await pool.query("SELECT c.id,c.owner_id,c.action,c.state FROM ea_bot_commands c JOIN ea_bot_runtime r ON r.command_id=c.id AND r.owner_id=c.owner_id WHERE c.state IN ('pending','claimed') ORDER BY CASE WHEN c.action='stop' THEN 0 ELSE 1 END,c.sequence LIMIT 64")).rows;break;
+ case 'poll':result=(await pool.query("SELECT c.id,c.owner_id,c.action,c.state,c.created_at FROM ea_bot_commands c JOIN ea_bot_runtime r ON r.command_id=c.id AND r.owner_id=c.owner_id WHERE c.state IN ('pending','claimed') ORDER BY CASE WHEN c.action='stop' THEN 0 ELSE 1 END,c.sequence LIMIT 64")).rows;break;
  case 'heartbeat':validOwner();await pool.query("UPDATE ea_bot_runtime SET updated_at=clock_timestamp() WHERE owner_id=$1 AND command_id=$2 AND state='active'",[owner,id]);result={updated:true};break;
  case 'watch':result=(await pool.query("SELECT r.owner_id,r.command_id,r.state,r.aliases,c.copying_enabled,extract(epoch FROM r.expires_at) expires_at FROM ea_bot_runtime r LEFT JOIN client_settings c ON c.client_id=r.owner_id WHERE r.state IN ('active','starting','stopping')")).rows;break;
  case 'claim':{
-  validOwner();const r=await pool.query("UPDATE ea_bot_commands c SET state='claimed',updated_at=clock_timestamp() FROM ea_bot_runtime r WHERE c.id=$1 AND c.owner_id=$2 AND c.state='pending' AND r.command_id=c.id RETURNING c.action",[id,owner]);
-  if(r.rows.length)await pool.query("UPDATE ea_bot_runtime SET state=$3,updated_at=clock_timestamp() WHERE owner_id=$1 AND command_id=$2",[owner,id,r.rows[0].action==='start'?'starting':'stopping']);result={claimed:r.rows.length===1};break;
+  validOwner();const r=await pool.query("WITH claimed AS (UPDATE ea_bot_commands c SET state='claimed',updated_at=clock_timestamp() FROM ea_bot_runtime r WHERE c.id=$1 AND c.owner_id=$2 AND c.state='pending' AND r.command_id=c.id AND r.owner_id=c.owner_id RETURNING c.action) UPDATE ea_bot_runtime r SET state=CASE WHEN claimed.action='start' THEN 'starting' ELSE 'stopping' END,updated_at=clock_timestamp() FROM claimed WHERE r.owner_id=$2 AND r.command_id=$1 RETURNING claimed.action",[id,owner]);
+  result={claimed:r.rows.length===1};break;
  }
  case 'latest':validOwner();result={latest:(await pool.query('SELECT 1 FROM ea_bot_runtime WHERE owner_id=$1 AND command_id=$2 AND desired=true',[owner,id])).rows.length===1};break;
  case 'prepare-policy':{
@@ -55,7 +55,8 @@ switch(input.action){
  }
  case 'validate-active':
  case 'authorize':{
-  validOwner();const r=process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated'?await pool.query("SELECT c.session_hash,c.created_at,c.owner_credential_hash AS credential_hash FROM ea_bot_commands c WHERE c.id=$1 AND c.owner_id=$2 AND c.action='start' AND c.owner_credential_hash IS NOT NULL AND EXISTS(SELECT 1 FROM ea_bot_runtime r WHERE r.command_id=c.id AND r.owner_id=c.owner_id AND r.desired=true AND (NOT $3 OR r.state='active'))",[id,owner,input.action==='validate-active']):await pool.query("SELECT c.session_hash,c.created_at,s.credential_hash FROM ea_bot_commands c JOIN browser_sessions s ON s.token_hash=c.session_hash AND s.account_id=c.owner_id AND s.kind='client' WHERE c.id=$1 AND c.owner_id=$2 AND c.action='start' AND s.expires_at>now() AND s.absolute_expires_at>now() AND ($3 OR $4 OR c.created_at>now()-interval '2 minutes') AND (NOT $3 OR EXISTS(SELECT 1 FROM ea_bot_runtime r WHERE r.command_id=c.id AND r.owner_id=c.owner_id AND r.state='active' AND r.desired=true))",[id,owner,input.action==='validate-active',process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated']);
+  validOwner();if(process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated'){const {botOwnerSnapshot}=await import('./bot-owner-snapshot');result=await botOwnerSnapshot(id,owner,input.action==='validate-active');break;}
+  const r=process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated'?await pool.query("SELECT c.session_hash,c.created_at,c.owner_credential_hash AS credential_hash FROM ea_bot_commands c WHERE c.id=$1 AND c.owner_id=$2 AND c.action='start' AND c.owner_credential_hash IS NOT NULL AND EXISTS(SELECT 1 FROM ea_bot_runtime r WHERE r.command_id=c.id AND r.owner_id=c.owner_id AND r.desired=true AND (NOT $3 OR r.state='active'))",[id,owner,input.action==='validate-active']):await pool.query("SELECT c.session_hash,c.created_at,s.credential_hash FROM ea_bot_commands c JOIN browser_sessions s ON s.token_hash=c.session_hash AND s.account_id=c.owner_id AND s.kind='client' WHERE c.id=$1 AND c.owner_id=$2 AND c.action='start' AND s.expires_at>now() AND s.absolute_expires_at>now() AND ($3 OR $4 OR c.created_at>now()-interval '2 minutes') AND (NOT $3 OR EXISTS(SELECT 1 FROM ea_bot_runtime r WHERE r.command_id=c.id AND r.owner_id=c.owner_id AND r.state='active' AND r.desired=true))",[id,owner,input.action==='validate-active',process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated']);
   const [client]=await db.select().from(appAccessTable).where(eq(appAccessTable.id,owner)).limit(1);
   if(!r.rows[0]||!client||r.rows[0].credential_hash!==createHash('sha256').update(client.password).digest('hex'))throw Error('OWNER_SESSION_UNAVAILABLE');
   const access=await resolveAppSessionAccess(client);if('code' in access)throw Error('OWNER_ENTITLEMENT_UNAVAILABLE');
@@ -80,6 +81,10 @@ switch(input.action){
  case 'activate-source':{
   if(process.env.EA_BOT_AUTHORIZATION_MODE!=='authenticated')throw Error('PRODUCTION_AUTHORIZATION_REQUIRED');
   const proof=await runBotHostCommand({action:'authorize',id,ownerId:owner});
+  const healthy=proof.sourceObservers?.filter((r:any)=>!r.revoked_at&&r.mode==='existing-observer'&&r.copy_enabled===true&&r.history_healthy===true&&r.last_heartbeat_at&&Date.now()-new Date(r.last_heartbeat_at).getTime()>=-5000&&Date.now()-new Date(r.last_heartbeat_at).getTime()<30000);
+  // Already enabled in this fresh entitlement/source snapshot: no second
+  // transaction is needed to re-enable an unchanged observer.
+  if(healthy?.length===1&&proof.sourceObservers?.filter((r:any)=>!r.revoked_at&&r.mode==='existing-observer').length===1){result={sourceEnabled:true,reused:true};break;}
   const {robotBuildsTable}=await import('@workspace/db');const {enableObserver,lockMentor}=await import('./ea-builder/routing');
   result=await db.transaction(async tx=>{await lockMentor(tx,proof.mentor_id);
    const robots=await tx.select().from(robotBuildsTable).where(eq(robotBuildsTable.mentorId,proof.mentor_id)).for('update');

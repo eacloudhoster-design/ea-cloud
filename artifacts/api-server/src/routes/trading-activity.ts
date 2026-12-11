@@ -1,3 +1,5 @@
+import {accountDisplayKey,rememberAccountDisplay,lastAccountDisplay} from '../lib/account-display';
+import {botSessionControls} from '../lib/bot-session-queue';
 import {readBoundAccount} from '../lib/mt5-account-status';
 import {decryptMT5Password} from '../lib/mt5-crypto';
 import {activityRuntimeReady} from '../lib/activity-runtime';
@@ -37,24 +39,23 @@ async function observed(id:number,snapshot:ActivitySnapshot){
  if(fingerprints.get(id)!==fingerprint){const saved=await recordTradingActivity(id,'system',snapshot.connected?'info':'warning',snapshot.unavailable|| (snapshot.connected?'MT5 connection confirmed; engine status refreshed':'MT5 disconnected'),{symbols:snapshot.symbols,engine:snapshot.engine,robotEnabled:snapshot.robotEnabled});if(saved)fingerprints.set(id,fingerprint);if(fingerprints.size>1000)fingerprints.delete(fingerprints.keys().next().value!);}
  return snapshot;
 }
-const cache=new Map<number,{at:number;promise:Promise<ActivitySnapshot>}>();
 router.get('/app/activity/snapshot',async(req:any,res)=>{
- const id=req.activityClientId,now=Date.now();let entry=cache.get(id);
- if(!entry||now-entry.at>15_000){
+ const id=req.activityClientId;
  const promise=(async():Promise<ActivitySnapshot>=>{
-  const [settings]=await db.select().from(clientSettingsTable).where(eq(clientSettingsTable.clientId,id)).limit(1);
-  const runtime=process.env.EA_SIGNAL_WORKER_MODE==='external'?(await pool.query('SELECT desired,state,expires_at,updated_at FROM ea_bot_runtime WHERE owner_id=$1',[id])).rows[0]:undefined;
+  const {settings,session}=await botSessionControls(id);
+  const runtime=session?{desired:session.desired,state:session.state,expires_at:session.expiresAt,updated_at:session.updatedAt}:undefined;
   const base={observedAt:Date.now(),engine:process.env.EA_SIGNAL_WORKER_MODE==='external'?activityRuntimeReady(runtime):signalWorkerHealthy(),robotEnabled:settings?.copyingEnabled===true,connected:false,tradeAllowed:false,account:null,symbols:[]};
   if(!settings?.mt5Connected)return observed(id,{...base,unavailable:'Connect your MT5 account to view live account values.'});
+  const displayKey=accountDisplayKey(id,settings.mt5Login??'',settings.mt5Server??'',settings.encryptedMt5Password??'');
   try{
    if(!settings.mt5Login||!settings.mt5Server||!settings.encryptedMt5Password)throw Error('ACCOUNT_NOT_CONFIGURED');
    const live=await readBoundAccount(settings.mt5Login,settings.mt5Server,decryptMT5Password(settings.encryptedMt5Password),{kind:'client',id});
    const snapshot={...base,connected:live.connected,tradeAllowed:live.execution_enabled,account:live.currency&&live.balance!==null&&live.equity!==null&&live.profit!==null?{balance:live.balance,equity:live.equity,profit:live.profit,currency:live.currency}:null,observedAt:Date.now()};
+   if(snapshot.account)rememberAccountDisplay(displayKey,snapshot.account);
    return observed(id,snapshot);
-  }catch{return observed(id,{...base,unavailable:'Live MT5 account verification unavailable.'});}
- })();entry={at:now,promise};cache.set(id,entry);if(cache.size>1000)cache.delete(cache.keys().next().value!);
- }
- try{res.json(await entry.promise);}catch{cache.delete(id);res.status(503).json({error:'Account status is unavailable.'});}
+  }catch{const last=lastAccountDisplay(displayKey);return observed(id,{...base,...(last?{account:last.account}:{}),unavailable:'Live MT5 account verification unavailable.'+(last?' Last verified account values: '+new Date(last.at).toISOString()+'.':'')});}
+ })();
+ try{res.json(await promise);}catch{res.status(503).json({error:'Account status is unavailable.'});}
 });
 router.post('/app/activity/scanner-review',async(req:any,res)=>{
  const body=z.object({scanId:z.string().uuid()}).strict().safeParse(req.body);if(!body.success){res.status(400).json({error:'Valid scan required.'});return;}
