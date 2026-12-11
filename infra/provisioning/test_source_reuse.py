@@ -51,3 +51,10 @@ class FreshOwnershipFrameTests(unittest.TestCase):
   value=dict(protocol='ea-fresh-copy-owners-v1',observed_at=200,accounts=[row]);self.assertEqual(a.fresh_ownership_frame(value,201),[row])
   for bad in [value|dict(observed_at=190),value|dict(observed_at=220),value|dict(accounts=[row,row]),value|dict(accounts=[row|dict(owner_kind='mentor')]),value|dict(accounts=[row|dict(login=True)])]:
    with self.assertRaises(ValueError):a.fresh_ownership_frame(bad,201)
+
+ def test_an_available_peer_cannot_make_a_missing_target_appear_ready(self):
+  spec=importlib.util.spec_from_file_location('copy_required_target',ROOT/'infra/linux/copy-session-authority.py');a=importlib.util.module_from_spec(spec);spec.loader.exec_module(a)
+  sessions=[dict(login=1,server='Fixture')];identity=hashlib.sha256(json.dumps([1,'Fixture'],separators=(',',':')).encode()).hexdigest()
+  a.require_receiving_identities(sessions,[identity])
+  wrong=hashlib.sha256(json.dumps([2,'Fixture'],separators=(',',':')).encode()).hexdigest()
+  with self.assertRaisesRegex(ValueError,'REQUIRED_RECEIVING_ACCOUNT_UNAVAILABLE'):a.require_receiving_identities(sessions,[wrong])

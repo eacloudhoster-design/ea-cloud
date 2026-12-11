@@ -11,7 +11,7 @@ export function useBotStatus(token:string|null,enabled:boolean){
  const read=async(current:Session,value?:boolean):Promise<View>=>{
   const data=await requestJson("/api/app/trading-controls",{method:value===undefined?"GET":"PATCH",headers:{Authorization:`Bearer ${current.token}`,...(value===undefined?{}:{"Content-Type":"application/json"})},...(value===undefined?{}:{body:JSON.stringify({copyingEnabled:value})}),signal:current.abort.signal},20000);
   if(typeof data?.copyingEnabled!=="boolean" || (data.botRunning===true&&data.copyingEnabled!==true))throw Error("Unconfirmed backend state");
-  return {requested:typeof data.copyingRequested==="boolean"?data.copyingRequested:data.copyingEnabled,transitioning:["start_requested","starting","stop_requested","stopping"].includes(data.executionSession?.state),running:data.botRunning===true,confirmed:data.copyingEnabled===false||typeof data.botRunning==="boolean",error:botActivationMessage(data.activation?.reason)};
+  return {requested:typeof data.copyingRequested==="boolean"?data.copyingRequested:data.copyingEnabled,transitioning:["start_requested","starting","stop_requested","stopping"].includes(data.executionSession?.state),running:data.botRunning===true,confirmed:typeof data.botStatusConfirmed==="boolean"?data.botStatusConfirmed:data.copyingEnabled===false||typeof data.botRunning==="boolean",error:botActivationMessage(data.activation?.reason)};
  };
  const refresh=async(current:Session)=>{
   if(current.pending||current.reading||session.current!==current)return;

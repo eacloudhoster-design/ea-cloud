@@ -154,3 +154,59 @@ listed overrides, reloads systemd and restarts gateway/relay/private status and
 already-active read-only services. Worker template changes apply on the next
 safe lifecycle; do not restart active financial workers just for display fields.
 No customer record, licence, journal, account prefix or credential is reset.
+
+Final isolation checks retain **all** originally owned, licensed active SDK
+accounts, not only the account currently shown by the client settings card.
+A missing required target cannot borrow another healthy client's permit to
+appear Running: the issuer must include every account this Start actually
+approved. New regression cases cover multiple accounts under one owner and a
+healthy peer with an unavailable requested target.
+
+The existing account card retains only last verified financial readings during
+a same-session, same-account refresh failure. Its connection label becomes
+unconfirmed; connection/execution permission is never inherited from the old
+snapshot. Another account/server/session cannot inherit those values. No layout,
+forms, themes or trading controls are added.
+
+The independent `ea-bot-readiness-controller` now validates active sessions with
+one fresh multi-owner SQL snapshot, parallel native capability checks and
+command-fenced heartbeat batches. It cannot grant execution, provision accounts,
+start/stop workers or clear holds. A long activation cannot starve another
+client's readiness. The lifecycle controller still owns signed renewal and
+recovery, and renews earlier when independent checking is enabled. Stop has its
+separate consumer and every batch rejects stopped/superseded/expired sessions.
+Stale readiness is explicitly unconfirmed rather than a fabricated Stopped state.
+
+Install from a reviewed, built checkout with a new release directory:
+
+```bash
+sudo python3 infra/linux/deploy-independent-readiness.py \
+  --base /opt/ea-cloud/releases/universal-start-reuse-v2-20261211 \
+  --release /opt/ea-cloud/releases/universal-readiness-NEW
+sudo systemctl status ea-bot-readiness-controller ea-bot-session-controller
+sudo journalctl -u ea-bot-readiness-controller --since '-10 minutes' --no-pager
+```
+
+Deployment records original overrides under root-only validation files and checks
+that SDK/copier PIDs are unchanged. On failure it restores those overrides and
+removes the new checker. For manual rollback: stop the session-controller timer,
+stop the lifecycle/Stop/scanner controllers, restore each exact `old` override
+from the deployment JSON, disable/remove only the new checker unit, daemon-reload,
+then restart the three controllers and timer. Never restore account state,
+credentials, leases or execution journals from a code rollback.
+
+Actual production nonfinancial isolation check: the main lifecycle controller was
+paused for **26.689 seconds**. Four authenticated official-site samples all
+reported Running and their readiness timestamps advanced continuously. Native
+worker and copier PIDs were unchanged; both demo accounts remained broker-confirmed
+flat. Evidence: `START_REUSE_INDEPENDENT_READINESS_20261211.json` in the private
+validation directory. A cold first deployment exceeded the initial eight-second
+health wait and rolled back; the unchanged SQL subsequently passed against actual
+PostgreSQL. Deployment now allows cold startup before requiring fresh proof.
+
+Final regression: 63 controller tests passed, plus the four focused Node suites
+covering actual route/browser auth fixtures, twelve isolated mentors, command
+fencing, account-display isolation and client pending/Stop/remount behavior. These
+are automated fixtures/simulations, not additional broker trade acceptance.
+Both TypeScript projects and the API build passed. Existing broker trade evidence
+is preserved; no financial orders were sent for this change.

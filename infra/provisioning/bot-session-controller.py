@@ -208,7 +208,7 @@ class Controller:
     if not self.latest(job):raise Held('SESSION_SUPERSEDED')
     try:
      if os.environ.get('EA_COPY_LIVE_PERMIT')!='1' and not all(self.capability(a[0]) for a in approved):raise Held('WORKER_SESSION_UNAVAILABLE')
-     self.copy_permit([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(max(1,int(expiry-self.clock()))),'--expires-at',str(expiry),'--confirm-user-controlled-execution'],timeout=30);break
+     self.copy_permit([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(max(1,int(expiry-self.clock()))),'--expires-at',str(expiry),'--confirm-user-controlled-execution']+[part for _,cfg,_,_,_ in approved for part in ['--require-identity',hashlib.sha256(json.dumps([cfg.login,cfg.server],separators=(',',':')).encode()).hexdigest()]],timeout=30);break
     except (subprocess.SubprocessError,Held,OSError):
      if self.clock()>=end or self.clock()>=expiry:raise Held('WORKER_SESSION_UNAVAILABLE')
      time.sleep(1)
@@ -323,14 +323,49 @@ class Controller:
   # Independent warm Stop consumer: never watches, provisions or starts workers.
   for job in self.db('poll'):
    if job['action']=='stop':self.process(job)
+ def source_ready(self,owner):
+  if 'sourceObservers' not in owner:return True # Legacy bridge compatibility only.
+  return any(row.get('revoked_at') is None and row.get('copy_enabled') is True and row.get('history_healthy') is True and row.get('last_heartbeat_at') and -5<=self.clock()-__import__('datetime').datetime.fromisoformat(row['last_heartbeat_at'].replace('Z','+00:00')).timestamp()<30 for row in owner['sourceObservers'])
+ def readiness_cycle(self):
+  # Readiness only: cannot provision, start/stop workers, issue grants or clear holds.
+  if os.environ.get('EA_BOT_AUTHORIZATION_MODE')!='authenticated' or emergency_stop_active() or not self.active('ea-copy-engine'):return
+  permit=json.loads(private_file(Path('/etc/ea-cloud/copy-engine/authorization.json')))
+  now=self.clock()
+  if permit.get('protocol')!='ea-copy-session-v1' or permit.get('confirmed') is not True or not permit.get('issued_at',now+1)<=now<permit.get('expires_at',0):return
+  rows=self.db('active-owner-snapshots');ready=[]
+  def prove(row):
+   try:
+    owner=row.get('proof');aliases=row.get('aliases')
+    if row.get('copying_enabled') is not True or not owner or not isinstance(aliases,list) or not aliases or any(not isinstance(a,str) or not re.fullmatch('[a-z][a-z0-9-]{0,47}',a) for a in aliases) or row.get('expires_at') is None or self.clock()>=float(row['expires_at']) or not self.source_ready(owner):return None
+    for alias in aliases:
+     cfg=DemoAccount.model_validate_json(private_file(self.root/alias/'account.json'));approval=json.loads(private_file(self.approval(self.root/alias)))
+     if approval['message'].get('mentor_id')!=owner['mentor_id'] or cfg.role!='client' or not any((int(a['login']),a['server'])==(cfg.login,cfg.server) for a in owner['owned']) or not any((a.get('login'),a.get('server'),a.get('owner_id'))==(cfg.login,cfg.server,row['owner_id']) for a in permit.get('accounts',[])) or not self.active('ea-engine-worker@'+alias) or not self.capability(alias):return None
+    return dict(owner_id=row['owner_id'],command_id=row['command_id'])
+   except Exception:return None # No stale proof is promoted; main lifecycle handles recovery.
+  from concurrent.futures import ThreadPoolExecutor
+  with ThreadPoolExecutor(max_workers=max(1,(os.cpu_count() or 1)*2)) as executor:
+   ready=[result for result in executor.map(prove,rows) if result is not None]
+  batch=[];size=64
+  for session in ready:
+   item_size=len(json.dumps(session,separators=(',',':')).encode())+1
+   if batch and size+item_size>7000:self.db('heartbeat-batch',sessions=batch);batch=[];size=64
+   batch.append(session);size+=item_size
+  if batch:self.db('heartbeat-batch',sessions=batch)
+  try:
+   target=self.diagnostics/'bot-readiness-last-cycle.json';fd=os.open(target,os.O_CREAT|os.O_TRUNC|os.O_WRONLY|os.O_NOFOLLOW,0o600)
+   with os.fdopen(fd,'w') as stream:json.dump(dict(observed_at=self.clock(),checked=len(rows),ready=len(ready),financial_orders=0),stream)
+  except OSError:pass
  def cycle(self):
   jobs=self.db('poll')
   # A watch/readiness failure must never precede an already queued owner Stop.
   for job in jobs:
    if job['action']=='stop':self.process(job)
   self.watch()
+  starts=0
   for job in jobs:
-   if job['action']!='stop':self.process(job)
+   if job['action']!='stop':
+    if starts:self.watch() # Renew existing leases between independent activations.
+    self.process(job);starts+=1
  def watch(self):
   for row in self.db('watch'):
    if row['state']!='active':continue
@@ -342,7 +377,7 @@ class Controller:
    expired=row['expires_at'] is None or self.clock()>=float(row['expires_at'])
    cutoff=float(os.environ.get('EA_BOT_AUTHORIZATION_DEADLINE','inf'))
    renewable=self.clock()<cutoff and (row['expires_at'] is None or float(row['expires_at'])<cutoff-1)
-   if os.environ.get('EA_BOT_AUTHORIZATION_MODE')=='authenticated' and renewable and not emergency_stop_active() and (row['expires_at'] is None or float(row['expires_at'])-self.clock()<120 or any(not self.active('ea-engine-worker@'+a) for a in aliases)):
+   if os.environ.get('EA_BOT_AUTHORIZATION_MODE')=='authenticated' and renewable and not emergency_stop_active() and (row['expires_at'] is None or float(row['expires_at'])-self.clock()<(600 if os.environ.get('EA_BOT_READINESS_EXTERNAL')=='1' else 120) or any(not self.active('ea-engine-worker@'+a) for a in aliases)):
     try:
      proof=self.db('validate-active',id=row['command_id'],ownerId=row['owner_id'])
      if not expired and all(self.active('ea-engine-worker@'+a) for a in aliases):
@@ -370,7 +405,11 @@ class Controller:
     self.stop_accounts(aliases);self.quiesce_if_empty();self.finish(dict(id=row['command_id'],owner_id=row['owner_id']),'expired' if expired else 'held',aliases,None if expired else 'EXECUTION_RECOVERY_REQUIRED')
    else:
     try:
+     external=os.environ.get('EA_BOT_READINESS_EXTERNAL')=='1' and self.active('ea-bot-readiness-controller')
+     fresh=row.get('updated_at') is not None and -5<=self.clock()-float(row['updated_at'])<4
+     if external and fresh and self.active('ea-copy-engine'):continue
      proof=self.db('validate-active',id=row['command_id'],ownerId=row['owner_id'])
+     if not self.source_ready(proof):continue
      for alias in aliases:
       cfg=DemoAccount.model_validate_json(private_file(self.root/alias/'account.json'))
       approval=json.loads(private_file(self.approval(self.root/alias)))
@@ -391,12 +430,13 @@ class Controller:
      except OSError:pass
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('--helper',type=Path,required=True);p.add_argument('--stop-only',action='store_true');p.add_argument('--scanner-only',action='store_true');p.add_argument('--serve',action='store_true');a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--helper',type=Path,required=True);p.add_argument('--stop-only',action='store_true');p.add_argument('--scanner-only',action='store_true');p.add_argument('--serve',action='store_true');p.add_argument('--readiness-only',action='store_true');a=p.parse_args()
  if os.geteuid()!=0 or not str(a.helper).startswith('/opt/ea-cloud/releases/') or not a.helper.is_file():raise Held('PRIVATE_BOT_HOST_REQUIRED')
- lock=Path('/run/ea-scanner-session-controller.lock' if a.scanner_only else '/run/ea-bot-stop-controller.lock' if a.stop_only else '/run/ea-bot-session-controller.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ lock=Path('/run/ea-bot-readiness-controller.lock' if a.readiness_only else '/run/ea-scanner-session-controller.lock' if a.scanner_only else '/run/ea-bot-stop-controller.lock' if a.stop_only else '/run/ea-bot-session-controller.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
  c=Controller(a.helper)
  while True:
-  if a.scanner_only:
+  if a.readiness_only:c.readiness_cycle()
+  elif a.scanner_only:
    import importlib.util
    spec=importlib.util.spec_from_file_location('scanner_controller',Path(__file__).with_name('scanner-session-controller.py'));scanner=importlib.util.module_from_spec(spec);spec.loader.exec_module(scanner);scanner.cycle(c)
   elif a.stop_only:c.stop_cycle()

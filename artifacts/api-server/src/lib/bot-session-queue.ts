@@ -59,3 +59,10 @@ export function botSessionActivation(session:any){
  return {reason:reason[session.errorCode]??'WORKER_EXECUTION_DISABLED',error:session.state==='expired'?'The authorized demo session has expired.':'The execution controller could not authorize this session.',action:'Review the owner-approved session, account policy and safety state before starting again.'};
 }
 export function freshBotSession(session:any){return session?.state==='active'&&Number.isFinite(Date.parse(session.expiresAt))&&Date.parse(session.expiresAt)>Date.now()&&Number.isFinite(Date.parse(session.updatedAt))&&Date.now()-Date.parse(session.updatedAt)>=-5000&&Date.now()-Date.parse(session.updatedAt)<15000;}
+
+/** Unknown/stale readiness is not an authenticated Stop. */
+export function confirmedBotSession(session:any,copyingEnabled:boolean){
+ if(!session)return copyingEnabled!==true;
+ if(session.state==='active')return copyingEnabled===true&&freshBotSession(session);
+ return ['stopped','blocked','held','expired'].includes(session.state)&&copyingEnabled!==true;
+}

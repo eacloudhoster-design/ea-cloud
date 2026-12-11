@@ -28,8 +28,20 @@ switch(input.action){
   const port=createDedicatedWorkerPort();await expireQueuedProvisioning();await recoverAbandonedProvisioning(port);result=await processNextProvisioning(port);break;
  }
  case 'poll':result=(await pool.query("SELECT c.id,c.owner_id,c.action,c.state,c.created_at FROM ea_bot_commands c JOIN ea_bot_runtime r ON r.command_id=c.id AND r.owner_id=c.owner_id WHERE c.state IN ('pending','claimed') ORDER BY CASE WHEN c.action='stop' THEN 0 ELSE 1 END,c.sequence LIMIT 64")).rows;break;
+ case 'active-owner-snapshots':{
+  if(process.env.EA_BOT_AUTHORIZATION_MODE!=='authenticated')throw Error('PRODUCTION_AUTHORIZATION_REQUIRED');
+  const {activeOwnerSnapshots}=await import('./bot-owner-snapshot');result=await activeOwnerSnapshots();break;
+ }
+ case 'heartbeat-batch':{
+  if(process.env.EA_BOT_AUTHORIZATION_MODE!=='authenticated'||!Array.isArray(input.sessions)||input.sessions.some((s:any)=>!Number.isSafeInteger(s.owner_id)||s.owner_id<1||typeof s.command_id!=='string'))throw Error('INVALID_HEARTBEAT_BATCH');
+  const r=await pool.query(`UPDATE ea_bot_runtime r SET updated_at=clock_timestamp()
+  FROM jsonb_to_recordset($1::jsonb) AS proof(owner_id integer,command_id text),client_settings settings
+  WHERE r.owner_id=proof.owner_id AND r.command_id::text=proof.command_id AND r.state='active' AND r.desired=true
+  AND settings.client_id=r.owner_id AND settings.copying_enabled=true AND r.expires_at>clock_timestamp() RETURNING r.owner_id`,[JSON.stringify(input.sessions)]);
+  result={updated:r.rows.length};break;
+ }
  case 'heartbeat':validOwner();await pool.query("UPDATE ea_bot_runtime SET updated_at=clock_timestamp() WHERE owner_id=$1 AND command_id=$2 AND state='active'",[owner,id]);result={updated:true};break;
- case 'watch':result=(await pool.query("SELECT r.owner_id,r.command_id,r.state,r.aliases,c.copying_enabled,extract(epoch FROM r.expires_at) expires_at FROM ea_bot_runtime r LEFT JOIN client_settings c ON c.client_id=r.owner_id WHERE r.state IN ('active','starting','stopping')")).rows;break;
+ case 'watch':result=(await pool.query("SELECT r.owner_id,r.command_id,r.state,r.aliases,c.copying_enabled,extract(epoch FROM r.updated_at) updated_at,extract(epoch FROM r.expires_at) expires_at FROM ea_bot_runtime r LEFT JOIN client_settings c ON c.client_id=r.owner_id WHERE r.state IN ('active','starting','stopping')")).rows;break;
  case 'claim':{
   validOwner();const r=await pool.query("WITH claimed AS (UPDATE ea_bot_commands c SET state='claimed',updated_at=clock_timestamp() FROM ea_bot_runtime r WHERE c.id=$1 AND c.owner_id=$2 AND c.state='pending' AND r.command_id=c.id AND r.owner_id=c.owner_id RETURNING c.action) UPDATE ea_bot_runtime r SET state=CASE WHEN claimed.action='start' THEN 'starting' ELSE 'stopping' END,updated_at=clock_timestamp() FROM claimed WHERE r.owner_id=$2 AND r.command_id=$1 RETURNING claimed.action",[id,owner]);
   result={claimed:r.rows.length===1};break;
@@ -115,7 +127,7 @@ switch(input.action){
   const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['ea-bot-owner:'+owner]);
    const applied=await c.query(`WITH applied AS (
     UPDATE ea_bot_runtime SET state=$3,desired=($3='active'),error_code=$4,aliases=$5::jsonb,expires_at=to_timestamp($6),updated_at=clock_timestamp()
-    WHERE owner_id=$1 AND command_id=$2 RETURNING owner_id
+    WHERE owner_id=$1 AND command_id=$2 AND ($3<>'active' OR desired=true) RETURNING owner_id
    ), settings AS (
     UPDATE client_settings SET copying_enabled=($3='active'),updated_at=clock_timestamp() WHERE client_id IN(SELECT owner_id FROM applied) RETURNING client_id
    ), command AS (
