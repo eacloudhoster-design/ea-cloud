@@ -99,6 +99,13 @@ def inventory():
   except Exception:pass
 
  return {'observed_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'read_only':True,'engine_enrollments':enrollment,'accounts':accounts,'services':services,'publisher':publisher,'both_emergency_stops_active':all((root/'acceptance'/n).is_file() for n in ['XAUUSD.STOP','XAUUSD.CLEANUP_STOP']),'active_execution_grant':engine_grant_active,'production_api_env_available':(root/'api.env').is_file(),'process_database_url_bound':bool(os.environ.get('DATABASE_URL')),'process_encryption_secret_bound':bool(os.environ.get('SESSION_SECRET')),'external_alert_destination_config_available':(root/'alerts.env').is_file() or (root/'email-alerts.env').is_file(),'offsite_destination_config_available':(root/'offsite.env').is_file(),'broker_execution_or_production_readiness_claimed':False}
+def provisioning_capacity(resource,config):
+ images={v['image'] for v in config.get('dynamic_images',{}).values()}
+ if not images:raise ValueError('Pinned broker images required')
+ minimum=min(sum(p.stat().st_size for p in Path(image).rglob('*') if p.is_file()) for image in images)
+ growth=max(2*1024**3,int(config.get('wine_bootstrap_growth_bytes',2*1024**3)))
+ return resource.snapshot('/var/lib/ea-cloud',minimum,config,growth_bytes=growth)
+
 if __name__=='__main__':
  if os.geteuid()!=0:raise SystemExit('Root required for private metadata inspection')
  import argparse
@@ -110,7 +117,8 @@ if __name__=='__main__':
   if not resource_path.is_file():resource_path=Path(__file__).parent.parent/'provisioning/resource-admission.py'
   spec=importlib.util.spec_from_file_location('ea_resource_monitor',resource_path)
   resource=importlib.util.module_from_spec(spec);spec.loader.exec_module(resource)
-  report['resource_capacity']=resource.snapshot('/var/lib/ea-cloud')
+  config=json.loads(Path('/etc/ea-cloud/private-provisioner/worker-driver.json').read_text())
+  report['resource_capacity']=provisioning_capacity(resource,config)
  except Exception:
   report['resource_capacity']={'admit_new_account':False,'reasons':['RESOURCE_MEASUREMENT_UNAVAILABLE']}
  report['alerts']=assess(report)

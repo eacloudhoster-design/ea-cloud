@@ -25,7 +25,7 @@ def binding(**changes):
 
 
 def target(revision=1):
-    return dict(login=1, server='SimulationOnly', sourceKey='a'*64, revision=revision,
+    return dict(mentorBotName='Fixture Mentor',login=1, server='SimulationOnly', sourceKey='a'*64, revision=revision,
                 symbol='EURUSD', target=.1, sl=0., tp=0., maxVolume=1.)
 
 

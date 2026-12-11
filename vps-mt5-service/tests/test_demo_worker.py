@@ -89,7 +89,7 @@ class DemoGateTests(unittest.TestCase):
   from demo_worker import AccountRiskPolicy
   from unittest.mock import patch
   self.ready_sdk();self.config.risk_policy=AccountRiskPolicy(tenant_id='client:7',allowed_sources={'a'*64:['EURUSDm']},symbol_map={'EURUSD':'EURUSDm'},max_volume=1,max_exposure_lots=2,max_open_trades=10,max_daily_drawdown=5)
-  payload=dict(login=1,server='DemoFixture',password='test-only-broker-secret',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=1,tp=2,maxVolume=1,maxOpenTrades=10,maxDailyDrawdown=5)
+  payload=dict(mentorBotName='Fixture Mentor',login=1,server='DemoFixture',password='test-only-broker-secret',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=1,tp=2,maxVolume=1,maxOpenTrades=10,maxDailyDrawdown=5)
   with patch('demo_worker.synchronize',side_effect=lambda sdk,p,*args:{'success':True,'data':{'symbol':p.symbol}}) as sync:
    r=self.client.post('/observer/sync-position',headers=self.headers,json=payload);self.assertTrue(r.json()['success']);self.assertEqual(r.json()['data']['symbol'],'EURUSDm')
    r=self.client.post('/observer/sync-position',headers=self.headers,json={**payload,'sourceKey':'b'*64});self.assertEqual(r.status_code,403);self.assertEqual(sync.call_count,1)
@@ -105,7 +105,7 @@ class DemoGateTests(unittest.TestCase):
 
  def test_atomic_sync_checks_credentials_and_all_gates_before_sync(self):
   from unittest.mock import patch
-  self.ready_sdk();payload=dict(login=1,server='DemoFixture',password='test-only-broker-secret',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=0,tp=0,maxVolume=1)
+  self.ready_sdk();payload=dict(mentorBotName='Fixture Mentor',login=1,server='DemoFixture',password='test-only-broker-secret',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=0,tp=0,maxVolume=1)
   initialized=[];self.mt5.initialize=lambda *a,**k:initialized.append(1) or True
   def run(sdk,p,journal,connect,send):
    self.assertIsNone(connect(p.login,'unused',p.server));return {'success':True}
@@ -120,12 +120,12 @@ class DemoGateTests(unittest.TestCase):
   from unittest.mock import patch
   self.ready_sdk();self.client.get('/observer/capabilities',headers=self.headers)
   with sqlite3.connect(self.config.journal_path) as db:db.execute("INSERT INTO allocations(scope,account,source,magic,symbol,revision,phase) VALUES('fixture','fixture','fixture',1,'FIXTURE',1,'dispatching')")
-  payload=dict(login=1,server='DemoFixture',password='test-only-broker-secret',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=0,tp=0,maxVolume=1)
+  payload=dict(mentorBotName='Fixture Mentor',login=1,server='DemoFixture',password='test-only-broker-secret',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=0,tp=0,maxVolume=1)
   with patch('demo_worker.synchronize') as sync:
    r=self.client.post('/observer/sync-position-verified',headers=self.headers,json=payload);self.assertEqual(r.status_code,503);self.assertFalse(r.json()['submission_started']);sync.assert_not_called()
 
  def test_atomic_pending_uses_same_fresh_credential_and_gate_contract(self):
   from unittest.mock import patch
-  self.ready_sdk();payload=dict(login=1,server='DemoFixture',password='test-only-broker-secret',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=0,tp=0,maxVolume=1,orderType=2,price=1,state='active')
+  self.ready_sdk();payload=dict(mentorBotName='Fixture Mentor',login=1,server='DemoFixture',password='test-only-broker-secret',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=0,tp=0,maxVolume=1,orderType=2,price=1,state='active')
   with patch('demo_worker.synchronize_pending',return_value={'success':True}) as sync:
    r=self.client.post('/observer/sync-pending-verified',headers=self.headers,json=payload);self.assertEqual(r.status_code,200);self.assertTrue(r.json()['atomic_capabilities']['pendingOrders']);self.assertEqual(sync.call_count,1)

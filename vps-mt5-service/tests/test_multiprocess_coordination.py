@@ -149,7 +149,7 @@ class ProcessCoordinationTests(unittest.TestCase):
             p.start();self.processes.append(p);peer=Peer(p,control);self.assertNotEqual(peer.receive()['pid'],os.getpid());self.peers.append(peer)
         self.assertEqual(len({self.server.pid,*(peer.process.pid for peer in self.peers),os.getpid()}),4)
         self.refresh_mirrors()
-    def target(self):return dict(login=1,server='SimulationOnly',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=0.,tp=0.,maxVolume=1.)
+    def target(self):return dict(mentorBotName='Fixture Mentor',login=1,server='SimulationOnly',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=0.,tp=0.,maxVolume=1.)
     def event(self,action,**kw):
         self.sequence+=1
         data=dict(login=1,server='SimulationOnly',action=action,sequence=self.sequence,event_id=secrets.token_hex(16),order_id='a'*28)

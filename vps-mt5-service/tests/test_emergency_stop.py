@@ -230,7 +230,7 @@ class EmergencyStopTests(unittest.TestCase):
                                          path=r'C:\fixture', data_path=r'C:\fixture')
         broker.order_send = lambda _: self.fail('No SDK submission is permitted')
         config = self.config()
-        body = dict(login=1, password='fixture', server='Synthetic', sourceKey='a' * 64,
+        body = dict(mentorBotName='Fixture Mentor',login=1, password='fixture', server='Synthetic', sourceKey='a' * 64,
                     revision=1, symbol='EURUSD.fixture', target=.01, sl=0, tp=0, maxVolume=1)
         with TestClient(create_demo_app(config, broker, 'fixture', 'a' * 64)) as client:
             response = client.post('/observer/sync-position', headers=self.headers(), json=body)

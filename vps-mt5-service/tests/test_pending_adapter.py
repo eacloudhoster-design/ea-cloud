@@ -12,7 +12,7 @@ class AdapterTests(unittest.TestCase):
   self.h.sdk.orders_get=self.b.orders_get;self.h.sdk.history_orders_get=self.b.history_orders_get
   self.h.sdk.order_send=lambda r:self.b.send(r,r['symbol']);self.d=self.h.driver();self.h.own(self.d)
  def call(self,**changes):
-  data=dict(login=123,server='FixtureDemo',password='ignored',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=1,tp=2,maxVolume=1,maxExposureLots=2,maxOpenTrades=10,orderType=2,price=1.1);data.update(changes);p=PendingSync(**data)
+  data=dict(mentorBotName='Fixture Mentor',login=123,server='FixtureDemo',password='ignored',sourceKey='a'*64,revision=1,symbol='EURUSD',target=.1,sl=1,tp=2,maxVolume=1,maxExposureLots=2,maxOpenTrades=10,orderType=2,price=1.1);data.update(changes);p=PendingSync(**data)
   def send(r,s):
    with self.d.execution_scope(lambda:not self.h.stop):return self.d.send(r,s)
   return synchronize_pending(self.d,p,SyncJournal(self.h.cfg.journal_path),lambda *a:self.h.connect(self.d) and None,send)

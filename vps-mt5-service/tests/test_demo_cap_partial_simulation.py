@@ -7,7 +7,7 @@ from test_observer_sync import Broker
 from observer_sync import ObserverSync,SyncJournal,synchronize
 class DemoCapSimulation(unittest.TestCase):
  def run_target(self,broker,journal,target,revision,login=101):
-  request=ObserverSync(login=login,password='SIMULATION-ONLY',server='SIMULATED',sourceKey='a'*64,revision=revision,symbol='SIMULATED_GOLD',target=target,sl=0,tp=0,maxVolume=.01,maxExposureLots=.02,maxOpenTrades=2,maxDailyDrawdown=1)
+  request=ObserverSync(mentorBotName='Fixture Mentor',login=login,password='SIMULATION-ONLY',server='SIMULATED',sourceKey='a'*64,revision=revision,symbol='SIMULATED_GOLD',target=target,sl=0,tp=0,maxVolume=.01,maxExposureLots=.02,maxOpenTrades=2,maxDailyDrawdown=1)
   return synchronize(broker,request,journal,lambda *a:None,broker.send)
  def test_partial_then_full_close_and_replay_keep_001_cap(self):
   with tempfile.TemporaryDirectory() as d:
