@@ -73,13 +73,20 @@ def collect(expected_commit=None):
    if actual!=driver['sha256']:errors.append('PINNED_DRIVER_HASH_MISMATCH:'+key)
  return {'observed_at':time.time(),'configuration_verified':not errors,'execution_readiness_claimed':False,'errors':errors,'components':components,'dynamic_workers':dynamic,'supported_brokers':sorted(configured),'file_sha256':files,'hosted_releases':release,'financial_orders':0}
 
+def reviewed_component_hashes(files):
+ # New self-service accounts legitimately add generated instance files. Their
+ # effective ownership dependencies are checked above, independent of releases.
+ # Pin every other selected component file; do not turn enrollment into a
+ # manual manifest update for each new customer.
+ return {path:digest for path,digest in files.items() if not re.fullmatch(r'/etc/systemd/system/ea-engine-worker@ss-[a-z0-9]{1,20}\.service(?:\.d/20-dynamic-host\.conf)?',path)}
+
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--expected-commit');p.add_argument('--output',type=Path);p.add_argument('--manifest',type=Path);p.add_argument('--write-manifest',action='store_true');a=p.parse_args()
  if os.geteuid()!=0:raise SystemExit('ROOT_READ_ONLY_AUDIT_REQUIRED')
  result=collect(a.expected_commit)
  if a.manifest and not a.write_manifest:
   expected=json.loads(a.manifest.read_text())['file_sha256']
-  if expected!=result['file_sha256']:result['errors'].append('REVIEWED_RELEASE_MANIFEST_DRIFT');result['configuration_verified']=False
+  if reviewed_component_hashes(expected)!=reviewed_component_hashes(result['file_sha256']):result['errors'].append('REVIEWED_RELEASE_MANIFEST_DRIFT');result['configuration_verified']=False
  payload=json.dumps(result,indent=2)
  if a.output:a.output.write_text(payload);a.output.chmod(0o600)
  if a.write_manifest:
