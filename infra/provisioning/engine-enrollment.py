@@ -149,6 +149,10 @@ def dynamic_source(record,config_path=Path('/etc/ea-cloud/private-provisioner/wo
     if home!=Path('/var/lib/ea-cloud/selfservice-accounts')/alias:raise ValueError('Unexpected provisioned home')
     return alias,cfg,password,home
 
+def needs_standby_process(binding):
+    return binding.get('standby') is True and binding.get('owner_kind') in ('client','mentor') and type(binding.get('owner_id')) is int and binding['owner_id']>0
+
+
 def configure_dynamic_units(alias,home):
     if not re.fullmatch('ss-[a-z0-9]{1,20}',alias):raise ValueError('Invalid dynamic alias')
     for mode in ('standby','worker'):
@@ -251,7 +255,7 @@ def main():
         publish_runtime()
         if args.consume_owned_inventory:
             for b in bindings:
-                if b.get('standby') is True:subprocess.run(['systemctl','enable','--now','ea-engine-standby@'+b['alias']+'.service'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                if needs_standby_process(b):subprocess.run(['systemctl','enable','--now','ea-engine-standby@'+b['alias']+'.service'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         print(json.dumps({'accounts':len(bindings),'owned':sum('owner_kind' in b for b in bindings),'execution_enabled':False,'gateway_reloaded':changed,**({'proof_unavailable':len(snapshot['unavailable']),'enrollment_held':enrollment_held,'next_verification_cursor':snapshot['next_cursor']} if args.consume_owned_inventory else {})}))
     finally:enroll.close()
 if __name__=='__main__':

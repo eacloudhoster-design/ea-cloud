@@ -311,3 +311,15 @@ class IndependentReadinessTests(LifecycleTests):
   self.assertFalse(c.source_ready(dict(sourceObservers=[])))
   self.assertFalse(c.source_ready(dict(sourceObservers=[dict(copy_enabled=True,history_healthy=True,last_heartbeat_at='1970-01-01T00:01:00+00:00')])))
   self.assertTrue(c.source_ready(dict(sourceObservers=[dict(copy_enabled=True,history_healthy=True,last_heartbeat_at='1970-01-01T00:03:19+00:00')])))
+
+class FreshEnrollmentStartTests(LifecycleTests):
+ def test_new_client_start_wakes_original_owner_publisher_before_claim(self):
+  self.owned_aliases=[];called=[]
+  def command(args,**kwargs):
+   called.append(args);self.owned_aliases=['first']
+  self.c.command=command;self.c._process=lambda job:called.append('claim-after-binding')
+  with patch.dict(os.environ,EA_BOT_AUTHORIZATION_MODE='authenticated'):self.c.process(self.job)
+  self.assertEqual(called,[['systemctl','start','ea-engine-enrollment.service'],'claim-after-binding'])
+ def test_unverified_owner_keeps_start_unclaimed(self):
+  self.owned_aliases=[];self.c.command=lambda *a,**k:None;self.c._process=lambda job:self.fail('Cannot claim unverified owner')
+  with patch.dict(os.environ,EA_BOT_AUTHORIZATION_MODE='authenticated'):self.c.process(self.job)

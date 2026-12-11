@@ -56,3 +56,9 @@ class EnrollmentTests(unittest.TestCase):
   def failed_stop(alias):order.append('stop');raise TimeoutError('SECRET_NOT_LOGGED')
   self.assertEqual(m.reconcile_revocations(self.e,{},failed_stop,publish),['first']);self.assertEqual(order,['deny','stop'])
   stops=[];m.reconcile_revocations(self.e,{},stops.append,publish);self.assertEqual(stops,['first'])
+
+class DormantTemplateTests(unittest.TestCase):
+ def test_only_owned_standby_accounts_need_resident_processes(self):
+  self.assertFalse(m.needs_standby_process(dict(standby=True)))
+  self.assertFalse(m.needs_standby_process(dict(standby=False,owner_kind='client',owner_id=1)))
+  for kind in ['client','mentor']:self.assertTrue(m.needs_standby_process(dict(standby=True,owner_kind=kind,owner_id=1)))

@@ -22,7 +22,7 @@ export async function processNextProvisioning(port:DedicatedWorkerPort){
   // Only queued intents are claimable. Crashed provisioning intents are NEVER retried.
   const result=await db.query("SELECT * FROM mt5_provisioning_requests WHERE state='queued' AND expires_at>now() ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1");row=result.rows[0];
   if(!row){await db.query("COMMIT");return {processed:false};}
-  await db.query("UPDATE mt5_provisioning_requests SET state='provisioning',updated_at=now() WHERE id=$1",[row.id]);
+  await db.query("UPDATE mt5_provisioning_requests SET state='provisioning',error_code=NULL,updated_at=now() WHERE id=$1",[row.id]);
   await db.query("INSERT INTO mt5_provisioning_audit(request_id,event) VALUES($1,'provisioning')",[row.id]);
   await db.query("COMMIT");
  }catch(e){await db.query("ROLLBACK");throw e;}finally{db.release();}
@@ -66,7 +66,7 @@ export async function processNextProvisioning(port:DedicatedWorkerPort){
   ]);
   // Only fresh read-only proof + authorized profile binding can finish client onboarding.
   const state="connected";
-  await pool.query("WITH changed AS (UPDATE mt5_provisioning_requests SET state=$2,encrypted_password=NULL,updated_at=now() WHERE id=$1 AND state='provisioning' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,$2 FROM changed",[row.id,state]);
+  await pool.query("WITH changed AS (UPDATE mt5_provisioning_requests SET state=$2,error_code=NULL,encrypted_password=NULL,updated_at=now() WHERE id=$1 AND state='provisioning' RETURNING id) INSERT INTO mt5_provisioning_audit(request_id,event) SELECT id,$2 FROM changed",[row.id,state]);
   return {processed:true,state,executionEnabled:false};
  }catch(error){
   controller.abort();
