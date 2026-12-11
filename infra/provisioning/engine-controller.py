@@ -11,8 +11,19 @@ spec=importlib.util.spec_from_file_location('enrollment',Path(__file__).with_nam
 def owned_assignment(records,config,owner_kind,owner_id):
  return any((r['login'],r['server'],r['owner_kind'],r['owner_id'],r['role'])==(config.login,config.server,owner_kind,owner_id,config.role) and r.get('broker') in (None,config.broker) and r.get('mode') in (None,config.account_mode) for r in records)
 
+def forwarded_ownership(value,owner_kind,owner_id,now=None):
+ now=time.time() if now is None else now
+ observed=value.get('observed_at')
+ if value.get('protocol')!='ea-fresh-start-owner-v1' or value.get('owner_kind')!=owner_kind or value.get('owner_id')!=owner_id or type(observed) not in (int,float) or not now-5<=observed<=now+1 or not isinstance(value.get('owned'),list):raise ValueError('FRESH_ORIGINAL_START_OWNER_REQUIRED')
+ records=[]
+ for account in value['owned']:
+  login=account.get('login');server=account.get('server')
+  if type(login) is not int or login<=0 or not isinstance(server,str) or not server:raise ValueError('ORIGINAL_START_ACCOUNT_REQUIRED')
+  records.append(dict(login=login,server=server,owner_kind=owner_kind,owner_id=owner_id,role=owner_kind))
+ return records
+
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['start','stop']);p.add_argument('--alias',required=True);p.add_argument('--scope',choices=['connect-read','connect-execute-demo','connect-execute-live'],default='connect-read');p.add_argument('--seconds',type=int,default=300);p.add_argument('--demo-daily-drawdown-waiver',action='store_true');p.add_argument('--confirm-user-controlled-execution',action='store_true');args=p.parse_args()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['start','stop']);p.add_argument('--alias',required=True);p.add_argument('--owner-proof-stdin',action='store_true');p.add_argument('--scope',choices=['connect-read','connect-execute-demo','connect-execute-live'],default='connect-read');p.add_argument('--seconds',type=int,default=300);p.add_argument('--demo-daily-drawdown-waiver',action='store_true');p.add_argument('--confirm-user-controlled-execution',action='store_true');args=p.parse_args()
  if not 1<=args.seconds<=3600:raise ValueError('Session lifetime must be bounded')
  if os.geteuid()!=0 or not re.fullmatch('[a-z][a-z0-9-]{0,47}',args.alias):raise ValueError('Managed root identity required')
  e=m.Enrollments(lock_timeout=55)
@@ -27,8 +38,13 @@ def main():
    if args.scope!='connect-read' and not args.confirm_user_controlled_execution:raise ValueError('Explicit user-controlled execution authorization required')
    active=subprocess.run(['systemctl','is-active','ea-engine-worker@'+args.alias+'.service'],capture_output=True,text=True,timeout=3)
    if active.returncode not in (3,4) or active.stdout.strip() not in ('inactive','failed','unknown'):raise ValueError('Stop the prior SDK session before issuing another grant')
-   proof=subprocess.run(['/usr/bin/node',str(Path(__file__).with_name('export-engine-bindings.cjs')),'--owned-identity',hashlib.sha256(json.dumps([config.login,config.server],separators=(',',':')).encode()).hexdigest()],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=120)
-   records=json.loads(proof.stdout)
+   if args.owner_proof_stdin:
+    raw=sys.stdin.buffer.read(1048577)
+    if len(raw)>1048576:raise ValueError('PRIVATE_START_OWNER_FRAME_TOO_LARGE')
+    records=forwarded_ownership(json.loads(raw),row['owner_kind'],row['owner_id'])
+   else:
+    proof=subprocess.run(['/usr/bin/node',str(Path(__file__).with_name('export-engine-bindings.cjs')),'--owned-identity',hashlib.sha256(json.dumps([config.login,config.server],separators=(',',':')).encode()).hexdigest()],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=120)
+    records=json.loads(proof.stdout)
    if not owned_assignment(records,config,row['owner_kind'],row['owner_id']):raise ValueError('Fresh owner authorization unavailable')
    if args.scope!='connect-read':
     if config.role!='client' or args.scope!='connect-execute-'+config.account_mode:raise ValueError('Execution scope must match receiving account mode')
@@ -61,7 +77,33 @@ def main():
    m.atomic(registry,data);m.publish_runtime()
    # Reload the already reviewed read-only terminal login configuration after
    # an execution handover; an owner may have enabled AutoTrading in that session.
-   if had_execution:subprocess.run(['systemctl','restart',host['terminal_unit']],check=True)
+   if had_execution:
+    # A healthy terminal can revoke both algorithmic and external-Python
+    # permissions without destroying its broker session. Failure retains the
+    # reviewed cold read-only restart path; never acknowledge a UI guess.
+    revoked=False
+    try:
+     from terminal_permission_authority import configure_in_service
+     configure_in_service(directory,Path(host['home']),revoke_only=True)
+     subprocess.run(['systemctl','start',host['readonly_unit']],check=True)
+     spec=importlib.util.spec_from_file_location('stop_readonly_proof',Path(__file__).with_name('production-execution-policy.py'));policy=importlib.util.module_from_spec(spec);spec.loader.exec_module(policy)
+     # Type=simple reports process creation before the local read-only HTTP
+     # listener binds. Retry that readiness gap; never accept an unverified flag.
+     import urllib.error
+     until=time.monotonic()+12
+     while True:
+      try:
+       proof=policy.cold_proof(args.alias,config);revoked=proof.get('automated_trading_enabled') is False;break
+      except (urllib.error.URLError,TimeoutError):
+       if time.monotonic()>=until:raise
+       time.sleep(.15)
+    except Exception as error:
+     revoked=False
+     try:
+      target=directory/'stop-readonly-fallback.json';fd=os.open(target,os.O_CREAT|os.O_TRUNC|os.O_WRONLY|os.O_NOFOLLOW,0o600)
+      with os.fdopen(fd,'w') as output:json.dump(dict(observed_at=time.time(),alias=args.alias,error_type=type(error).__name__,http_status=getattr(error,'code',None)),output)
+     except OSError:pass # Stop must not depend on diagnostic disk availability.
+    if not revoked:subprocess.run(['systemctl','restart',host['terminal_unit']],check=True)
    subprocess.run(['systemctl','start',host['readonly_unit'],'ea-engine-standby@'+args.alias+'.service'],check=True)
   with e.db:e.db.execute('INSERT INTO audit(identity,event,observed_at) VALUES(?,?,?)',[row['identity'],'operator_session_'+args.action,time.time()])
   print(json.dumps({'action':args.action,'alias':args.alias,'orders_submitted':0,'stops_modified':False,'journal_reset':False}))

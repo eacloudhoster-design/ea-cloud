@@ -47,14 +47,30 @@ def retire_when_idle():
   fcntl.flock(fd,fcntl.LOCK_EX)
   registry=json.loads(private_file(Path('/etc/ea-cloud/engine-router/registry.json')))
   if any(r.get('role')=='client' and r.get('standby') is False and r.get('enrollment_state')=='owned_session' for r in registry['accounts']):return False
-  publish_live_permit(dict(protocol='ea-copy-session-idle-v1',confirmed=True,issued_at=time.time(),accounts=[]))
+  idle=dict(protocol='ea-copy-session-idle-v1',confirmed=True,issued_at=time.time(),accounts=[])
   permit=Path('/etc/ea-cloud/copy-engine/authorization.json')
   if permit.exists():permit.rename(permit.with_name('retired-'+str(time.time_ns())+'.json'))
+  # Empty permits grant nothing. Retain an explicit idle startup credential so
+  # a supervised consumer restart can keep its database connections warm.
+  tmp=permit.with_name('.idle-'+secrets.token_hex(8));out=os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW,0o600)
+  with os.fdopen(out,'w') as f:json.dump(idle,f);f.flush();os.fsync(f.fileno())
+  os.replace(tmp,permit);publish_live_permit(idle)
   return True
  finally:os.close(fd)
 
+def fresh_ownership_frame(value,now=None):
+ now=time.time() if now is None else now
+ observed=value.get('observed_at')
+ if value.get('protocol')!='ea-fresh-copy-owners-v1' or type(observed) not in (int,float) or not now-5<=observed<=now+1 or not isinstance(value.get('accounts'),list):raise ValueError('FRESH_ORIGINAL_OWNERSHIP_REQUIRED')
+ seen=set()
+ for row in value['accounts']:
+  key=(row.get('login'),row.get('server'))
+  if type(key[0]) is not int or key[0]<1 or not isinstance(key[1],str) or not key[1] or row.get('owner_kind')!='client' or row.get('role')!='client' or type(row.get('owner_id')) is not int or row['owner_id']<1 or key in seen:raise ValueError('ORIGINAL_OWNERSHIP_AMBIGUOUS')
+  seen.add(key)
+ return value['accounts']
+
 def issue():
- p=argparse.ArgumentParser();p.add_argument('--seconds',type=int,default=300);p.add_argument('--expires-at',type=float);p.add_argument('--confirm-user-controlled-execution',action='store_true');a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--seconds',type=int,default=300);p.add_argument('--expires-at',type=float);p.add_argument('--ownership-stdin',action='store_true');p.add_argument('--confirm-user-controlled-execution',action='store_true');a=p.parse_args()
  if os.geteuid()!=0 or not a.confirm_user_controlled_execution or not 1<=a.seconds<=3600:raise ValueError('Explicit bounded root operator authorization required')
  token=Path('/etc/ea-cloud/engine-router/router-token').read_text().strip()
  r=urllib.request.Request('http://127.0.0.1:8004/observer/receiving-sessions',headers={'Authorization':'Bearer '+token})
@@ -63,7 +79,12 @@ def issue():
  registry=json.loads(Path('/etc/ea-cloud/engine-router/registry.json').read_text())['accounts']
  export=Path(__file__).resolve().parents[1]/'provisioning/export-engine-bindings.cjs'
  identities=[hashlib.sha256(json.dumps([s['login'],s['server']],separators=(',',':')).encode()).hexdigest() for s in sessions]
- proof=subprocess.run(['node',str(export),'--owned-identities'],input=json.dumps(identities).encode(),capture_output=True,check=True,timeout=120);owners=json.loads(proof.stdout)
+ if a.ownership_stdin:
+  raw=sys.stdin.buffer.read(1048577)
+  if len(raw)>1048576:raise ValueError('PRIVATE_OWNERSHIP_FRAME_TOO_LARGE')
+  owners=fresh_ownership_frame(json.loads(raw))
+ else:
+  proof=subprocess.run(['node',str(export),'--owned-identities'],input=json.dumps(identities).encode(),capture_output=True,check=True,timeout=120);owners=json.loads(proof.stdout)
  def prove(session,binding):
   credential=Path('/etc/ea-cloud/engine-accounts')/binding['alias']/'broker-password.cred'
   password=subprocess.check_output(['systemd-creds','decrypt','--name=broker-password',str(credential),'-'],stderr=subprocess.DEVNULL).decode().rstrip('\r\n')
@@ -93,5 +114,10 @@ def main():
  fd=os.open('/run/ea-copy-permit-issuer.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
  try:
   fcntl.flock(fd,fcntl.LOCK_EX);issue()
+ except Exception as error:
+  value=dict(observed_at=time.time(),error_type=type(error).__name__,reason=str(error) if type(error) is ValueError else None,http_status=getattr(error,'code',None))
+  target=Path('/var/lib/ea-cloud/validation/copy-permit-last-error.json');out=os.open(target,os.O_CREAT|os.O_TRUNC|os.O_WRONLY|os.O_NOFOLLOW,0o600)
+  with os.fdopen(out,'w') as stream:json.dump(value,stream)
+  raise
  finally:os.close(fd)
 if __name__=='__main__':main()

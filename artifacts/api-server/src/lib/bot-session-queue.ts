@@ -16,6 +16,7 @@ export async function botSessionControls(clientId:number){
 }
 export async function queueBotSession(req:{headers:{cookie?:string};clientId:number},enabled:boolean,updates:Record<string,unknown>={},expectedCommandId?:string){
  const token=readSessionCookie(req,'client');if(!token)throw Error('BOT_SESSION_REQUIRED');
+ if(process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated'){const {authenticatedBotIntent}=await import('./bot-intent-transaction');return authenticatedBotIntent(req.clientId,token,enabled,updates,expectedCommandId);}
  const id=randomUUID(),hash=createHash('sha256').update(token).digest('hex');
  return withPoolClient(pool,async db=>{try{
   await db.query('BEGIN');

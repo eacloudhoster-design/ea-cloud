@@ -43,3 +43,11 @@ class PermitFileModeTests(unittest.TestCase):
    finally:os.umask(old)
    mode=(directory/'receiving-permit.json').stat()
    self.assertEqual(stat.S_IMODE(mode.st_mode),0o640);self.assertEqual(mode.st_uid,0)
+
+class FreshOwnershipFrameTests(unittest.TestCase):
+ def test_fresh_root_copy_facts_cannot_be_stale_future_ambiguous_or_wrong_role(self):
+  spec=importlib.util.spec_from_file_location('copy_fresh_frame',ROOT/'infra/linux/copy-session-authority.py');a=importlib.util.module_from_spec(spec);spec.loader.exec_module(a)
+  row=dict(login=1,server='Fixture',owner_kind='client',role='client',owner_id=2)
+  value=dict(protocol='ea-fresh-copy-owners-v1',observed_at=200,accounts=[row]);self.assertEqual(a.fresh_ownership_frame(value,201),[row])
+  for bad in [value|dict(observed_at=190),value|dict(observed_at=220),value|dict(accounts=[row,row]),value|dict(accounts=[row|dict(owner_kind='mentor')]),value|dict(accounts=[row|dict(login=True)])]:
+   with self.assertRaises(ValueError):a.fresh_ownership_frame(bad,201)

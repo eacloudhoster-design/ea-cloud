@@ -2,7 +2,7 @@ import {assistantEvent} from "@/lib/assistant-events";
 import {ApiRequestError,botActivationMessage,requestJson} from "@/lib/request";
 import {useEffect,useRef,useState} from "react";
 type View={running:boolean;requested:boolean;confirmed:boolean;error:string|null;transitioning?:boolean};
-type Session={token:string;version:number;snapshot:View|null;queue:Promise<void>;pending:number;reading?:boolean;abort:AbortController};
+type Session={token:string;version:number;snapshot:View|null;queue:Promise<void>;pending:number;intent?:boolean;reading?:boolean;abort:AbortController};
 const unknown:View={running:false,requested:false,confirmed:false,error:null};
 /** Commands are serialized; only read-back/acknowledged backend evidence changes status. */
 export function useBotStatus(token:string|null,enabled:boolean){
@@ -38,10 +38,13 @@ export function useBotStatus(token:string|null,enabled:boolean){
  },[token,enabled]);
  const setBotRunning=(requested:boolean)=>{
   const current=session.current;if(!current||current.token!==token||!enabled)return;
+  if(current.pending&&current.intent===requested)return;
+  if(!current.pending&&current.snapshot?.transitioning&&current.snapshot.requested===requested)return;
+  current.intent=requested;
   const version=++current.version;current.pending++;
   assistantEvent({type:"bot-request",enabled:requested});
   if(requested)window.dispatchEvent(new Event("ea:open-trading-activity"));
-  setState(old=>({...old,pending:true,error:null}));
+  setState(old=>({...old,pending:true,requested,transitioning:true,error:null}));
   current.queue=current.queue.then(async()=>{
    if(session.current!==current)return;
    try{
@@ -61,7 +64,7 @@ export function useBotStatus(token:string|null,enabled:boolean){
     try{view=await read(current);current.snapshot=view;}catch{view={...(current.snapshot??unknown),running:false,confirmed:false};}
     const message=rejection===null ? (view.confirmed?"The command response was unavailable. Current status was refreshed from the backend; no command was retried.":"The command outcome is unconfirmed. Refresh status before retrying."):rejection;
     if(session.current===current&&version===current.version){setState({...view,token:current.token,pending:false,error:message});assistantEvent({type:"bot-failed",enabled:requested,message});}
-   }finally{current.pending--;}
+   }finally{current.pending--;if(!current.pending)current.intent=undefined;}
   });
  };
  const current=enabled&&state.token===token;

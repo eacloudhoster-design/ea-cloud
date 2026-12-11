@@ -65,7 +65,12 @@ class Controller:
   generic=directory/'bot-execution-approval.json'
   return generic if generic.exists() else directory/'bot-demo-approval.json'
  def latest(self,job):return self.db('latest',id=job['id'],ownerId=job['owner_id'])['latest']
- def command(self,args,timeout=120):return self.timed('host:'+Path(args[0]).name+(':'+str(args[1])+':'+str(args[2]) if args[0]=='systemctl' and len(args)>2 else ':'+Path(args[1]).name if len(args)>1 else ''),lambda:self.run(args,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=timeout))
+ def command(self,args,timeout=120,**kwargs):return self.timed('host:'+Path(args[0]).name+(':'+str(args[1])+':'+str(args[2]) if args[0]=='systemctl' and len(args)>2 else ':'+Path(args[1]).name if len(args)>1 else ''),lambda:self.run(args,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=timeout,**kwargs))
+ def copy_permit(self,args,timeout=120):
+  if os.environ.get('EA_COPY_LIVE_PERMIT')=='1' and os.environ.get('EA_BOT_AUTHORIZATION_MODE')=='authenticated':
+   proof=self.db('copy-owners')
+   return self.command(args+['--ownership-stdin'],timeout=timeout,input=json.dumps(proof,separators=(',',':')).encode())
+  return self.command(args,timeout=timeout)
  def active(self,unit):return self.run(['systemctl','is-active','--quiet',unit],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5).returncode==0
  def aliases(self,owner):
   import sqlite3
@@ -173,16 +178,37 @@ class Controller:
     if fresh['mentor_id']!=owner['mentor_id']:raise Held('DEMO_APPROVAL_REQUIRED')
     if active:continue
     started.append(alias)
-    self.command([sys.executable,str(ROOT/'infra/provisioning/engine-controller.py'),'start','--alias',alias,'--scope','connect-execute-'+cfg.account_mode,'--seconds',str(seconds),'--confirm-user-controlled-execution']+(['--demo-daily-drawdown-waiver'] if waiver else []))
+    args=[sys.executable,str(ROOT/'infra/provisioning/engine-controller.py'),'start','--alias',alias,'--scope','connect-execute-'+cfg.account_mode,'--seconds',str(seconds),'--confirm-user-controlled-execution']+(['--demo-daily-drawdown-waiver'] if waiver else [])
+    if os.environ.get('EA_COPY_LIVE_PERMIT')=='1' and os.environ.get('EA_BOT_AUTHORIZATION_MODE')=='authenticated':
+     # Forward this just-read root snapshot, not cached authority. The CLI still
+     # validates original enrollment, scope, signed grants and bound permissions.
+     packet=dict(protocol='ea-fresh-start-owner-v1',observed_at=self.clock(),owner_kind='client',owner_id=fresh['owner_id'],owned=[dict(login=int(a['login']),server=a['server']) for a in fresh['owned']])
+     self.command(args+['--owner-proof-stdin'],input=json.dumps(packet,separators=(',',':')).encode())
+    else:self.command(args)
     # Official worker SDK/capability proof; the issuer performs no order request.
    if not self.latest(job):raise Held('SESSION_SUPERSEDED')
+   # Warm a newly started SDK before paying for the global ownership export.
+   # Otherwise its first capability read may only initialize IPC, causing a
+   # whole permit issuance/DB connection to fail and be repeated unnecessarily.
+   if os.environ.get('EA_COPY_LIVE_PERMIT')=='1' and started:
+    ready_until=self.clock()+20;next_intent_check=self.clock()
+    def wait_sdk():
+     nonlocal next_intent_check
+     while not all(self.capability(alias) for alias in started):
+      now=self.clock()
+      if now>=ready_until:raise Held('WORKER_SESSION_UNAVAILABLE')
+      if now>=next_intent_check:
+       if not self.latest(job):raise Held('SESSION_SUPERSEDED')
+       next_intent_check=now+1
+      time.sleep(.15)
+    self.timed('sdk_readiness',wait_sdk)
    # The per-account fresh proof above already fences this intent.
    end=self.clock()+45
    while True:
     if not self.latest(job):raise Held('SESSION_SUPERSEDED')
     try:
      if os.environ.get('EA_COPY_LIVE_PERMIT')!='1' and not all(self.capability(a[0]) for a in approved):raise Held('WORKER_SESSION_UNAVAILABLE')
-     self.command([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(max(1,int(expiry-self.clock()))),'--expires-at',str(expiry),'--confirm-user-controlled-execution'],timeout=30);break
+     self.copy_permit([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(max(1,int(expiry-self.clock()))),'--expires-at',str(expiry),'--confirm-user-controlled-execution'],timeout=30);break
     except (subprocess.SubprocessError,Held,OSError):
      if self.clock()>=end or self.clock()>=expiry:raise Held('WORKER_SESSION_UNAVAILABLE')
      time.sleep(1)
@@ -204,7 +230,7 @@ class Controller:
    self.stop_accounts(aliases)
    if previous_expiry and previous_expiry>self.clock()+1:
     try:
-     self.command([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(int(previous_expiry-self.clock())),'--expires-at',str(previous_expiry),'--confirm-user-controlled-execution'],timeout=120)
+     self.copy_permit([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(int(previous_expiry-self.clock())),'--expires-at',str(previous_expiry),'--confirm-user-controlled-execution'],timeout=120)
      self.command(['systemctl','start','ea-copy-engine'])
     except subprocess.SubprocessError:pass # No eligible peer or a hold: do not renew/retry orders.
    code=str(exc) if isinstance(exc,Held) else 'WORKER_SESSION_UNAVAILABLE'
@@ -257,7 +283,7 @@ class Controller:
   self.finish(dict(id=row['command_id'],owner_id=row['owner_id']),'active',row['aliases'],expires=min(expiry))
  def refresh_renewed_consumer(self,row,expiry):
   try:
-   self.command([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(max(1,int(min(expiry)-self.clock()))),'--confirm-user-controlled-execution'],timeout=120)
+   self.copy_permit([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(max(1,int(min(expiry)-self.clock()))),'--confirm-user-controlled-execution'],timeout=120)
    self.command(['systemctl','start' if os.environ.get('EA_COPY_LIVE_PERMIT')=='1' else 'restart','ea-copy-engine'])
   except (subprocess.SubprocessError,OSError):raise Held('WORKER_SESSION_UNAVAILABLE') from None
   if not self.latest(dict(id=row['command_id'],owner_id=row['owner_id'])):raise Held('SESSION_SUPERSEDED')
@@ -270,7 +296,7 @@ class Controller:
   deadline=min(float(row['expires_at']),float(os.environ.get('EA_BOT_AUTHORIZATION_DEADLINE','inf')))
   seconds=min(3600,int(deadline-self.clock()))
   if seconds<1:raise Held('EXECUTION_RECOVERY_REQUIRED')
-  self.command([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(seconds),'--expires-at',str(deadline),'--confirm-user-controlled-execution'],timeout=120)
+  self.copy_permit([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(seconds),'--expires-at',str(deadline),'--confirm-user-controlled-execution'],timeout=120)
   return True
  def recover_consumer(self,row,aliases):
   # Reuse ONLY existing unexpired grants and permit; never provision, enable

@@ -43,6 +43,7 @@ export async function copierFixture(options={}){
   for(const index of t.indexes){const cfg=index.config;if(cfg.unique)await engine.exec(`CREATE UNIQUE INDEX "${cfg.name}" ON "${t.name}" (${cfg.columns.map(c=>'"'+c.name+'"').join(',')})`);}
  }
  await engine.exec("CREATE TABLE mt5_account_inventory(id text,login text,server text,broker text,account_mode text,encrypted_password text,owner_kind text,owner_id integer,state text,account_role text,verified_at timestamptz,PRIMARY KEY(login,server))");
+ await engine.exec("CREATE TABLE mt5_account_inventory_audit(id serial,account_id text,event text,observed_at timestamptz)");
  const query=async(config,params)=>{
   await acquireQuery();databaseRequests++;
   try{

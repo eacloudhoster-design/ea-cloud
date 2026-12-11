@@ -31,3 +31,9 @@ class RelayTests(unittest.TestCase):
  def test_distinct_accounts_endpoints_and_tokens_required(self):
   for b in [self.b,Binding('justmarkets',2,'FixtureDemo','mentor',self.b.url,'fixture','c'*64),Binding('justmarkets',2,'FixtureDemo','mentor','http://127.0.0.1:8201','fixture','a'*64)]:
    with self.assertRaises(ValueError):create_app([self.b,b],'b'*64)
+
+ def test_financial_values_are_projected_without_execution_permission(self):
+  self.snapshot['account'].update(profit=-12.34,leverage=500)
+  response=self.query();self.assertEqual(response.status_code,200);value=response.json()
+  self.assertEqual(value['balance'],1000);self.assertEqual(value['equity'],1000);self.assertEqual(value['profit'],-12.34);self.assertEqual(value['leverage'],500)
+  self.assertFalse(value['execution_enabled']);self.assertNotIn('password',value)
