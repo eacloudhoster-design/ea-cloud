@@ -53,6 +53,10 @@ switch(input.action){
   }
   result={owner_id:client.id,mentor_id:access.mentorId,policyApplied:input.apply===true};break;
  }
+ case 'copy-owners':{
+  if(process.env.EA_BOT_AUTHORIZATION_MODE!=='authenticated')throw Error('PRODUCTION_AUTHORIZATION_REQUIRED');
+  const {copyOwnerSnapshot}=await import('./copy-owner-snapshot');result=await copyOwnerSnapshot();break;
+ }
  case 'validate-active':
  case 'authorize':{
   validOwner();if(process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated'){const {botOwnerSnapshot}=await import('./bot-owner-snapshot');result=await botOwnerSnapshot(id,owner,input.action==='validate-active');break;}
@@ -109,9 +113,16 @@ switch(input.action){
  case 'finish':{
   validOwner();if(!['active','stopped','blocked','held','expired'].includes(input.state)||!Array.isArray(input.aliases)||input.aliases.some((a:any)=>typeof a!=='string'||!/^[a-z][a-z0-9-]{0,47}$/.test(a))||!['OWNER_SESSION_UNAVAILABLE','OWNER_ENTITLEMENT_UNAVAILABLE','MENTOR_ALLOCATION_REQUIRED','ACCOUNT_NOT_CONNECTED','DEMO_APPROVAL_REQUIRED','EMERGENCY_STOP_ACTIVE','WORKER_SESSION_UNAVAILABLE','SESSION_SUPERSEDED','EXECUTION_RECOVERY_REQUIRED',null].includes(input.errorCode??null))throw Error('INVALID_HOST_RESULT');
   const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['ea-bot-owner:'+owner]);
-   const rows=await c.query('SELECT command_id FROM ea_bot_runtime WHERE owner_id=$1 FOR UPDATE',[owner]);
-   if(rows.rows[0]?.command_id!==id){await c.query("UPDATE ea_bot_commands SET state='superseded',updated_at=clock_timestamp() WHERE id=$1",[id]);result={applied:false};}
-   else{await c.query('UPDATE client_settings SET copying_enabled=$2,updated_at=clock_timestamp() WHERE client_id=$1',[owner,input.state==='active']);await c.query('UPDATE ea_bot_commands SET state=$2,error_code=$3,updated_at=clock_timestamp() WHERE id=$1',[id,input.state,input.errorCode??null]);await c.query('UPDATE ea_bot_runtime SET state=$3,desired=($3=\'active\'),error_code=$4,aliases=$5::jsonb,expires_at=to_timestamp($6),updated_at=clock_timestamp() WHERE owner_id=$1 AND command_id=$2',[owner,id,input.state,input.errorCode??null,JSON.stringify(input.aliases),input.expiresAt??null]);result={applied:true};}
+   const applied=await c.query(`WITH applied AS (
+    UPDATE ea_bot_runtime SET state=$3,desired=($3='active'),error_code=$4,aliases=$5::jsonb,expires_at=to_timestamp($6),updated_at=clock_timestamp()
+    WHERE owner_id=$1 AND command_id=$2 RETURNING owner_id
+   ), settings AS (
+    UPDATE client_settings SET copying_enabled=($3='active'),updated_at=clock_timestamp() WHERE client_id IN(SELECT owner_id FROM applied) RETURNING client_id
+   ), command AS (
+    UPDATE ea_bot_commands SET state=CASE WHEN EXISTS(SELECT 1 FROM applied) THEN $3 ELSE 'superseded' END,
+    error_code=CASE WHEN EXISTS(SELECT 1 FROM applied) THEN $4 ELSE error_code END,updated_at=clock_timestamp() WHERE id=$2 RETURNING id
+   ) SELECT EXISTS(SELECT 1 FROM applied) AS applied`,[owner,id,input.state,input.errorCode??null,JSON.stringify(input.aliases),input.expiresAt??null]);
+   result={applied:applied.rows[0]?.applied===true};
    await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}break;
  }
  default:throw Error('INVALID_HOST_COMMAND');

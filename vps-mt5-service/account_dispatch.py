@@ -117,7 +117,7 @@ def create_dispatch_app(bindings,token,forward=None,registry_loader=None):
         valid_controls=all(type(data.get(k)) is bool for k in ('execution_enabled','emergency_stop_active')) and data.get('journal_bound') is True and all(type(data.get(k)) is int and data[k]>=0 for k in ('journal_holds','open_positions','pending_orders'))
         if not valid_controls or (data['execution_enabled'] and (data['emergency_stop_active'] or data['journal_holds']>0 or binding['role']!='client')):
             return JSONResponse({'success':False,'connected':False,'message':'Account safety snapshot is unavailable or contradictory'},status_code=503)
-        allowed=('success','connected','simulation','account_mode','broker','login','server','role','currency','balance','equity','open_positions','pending_orders','execution_enabled','emergency_stop_active','journal_bound','journal_holds','observerInterfaceVersion','persistentJournal','absoluteTargets','pendingOrders')
+        allowed=('success','connected','simulation','account_mode','broker','login','server','role','currency','balance','equity','profit','leverage','open_positions','pending_orders','execution_enabled','emergency_stop_active','journal_bound','journal_holds','observerInterfaceVersion','persistentJournal','absoluteTargets','pendingOrders')
         return {**{key:data[key] for key in allowed if key in data},**({k:binding[k] for k in ('owner_kind','owner_id')} if 'owner_kind' in binding else {})}
     @app.post('/observer/account-capabilities')
     def scoped_capabilities(payload:AccountCheck):

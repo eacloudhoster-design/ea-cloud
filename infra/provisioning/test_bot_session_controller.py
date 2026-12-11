@@ -48,7 +48,7 @@ class LifecycleTests(ApprovalTests):
    def quiesce_if_empty(self):
     if not outer.workers:outer.copy=False
    def stop_accounts(self,aliases):outer.actions.append(('stop',tuple(aliases)));outer.workers.difference_update(aliases)
-   def command(self,args,timeout=120):
+   def command(self,args,timeout=120,**kwargs):
     outer.actions.append(tuple(args))
     if 'engine-controller.py' in ' '.join(args) and 'start' in args:outer.workers.add(args[args.index('--alias')+1])
     if args[:3]==['systemctl','start','ea-copy-engine']:outer.copy=True

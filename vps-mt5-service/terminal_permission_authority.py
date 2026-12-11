@@ -54,12 +54,22 @@ def run_bound_ui(directory,home,cfg,packet,entry_name='follower_permissions_ui.p
  return result
 
 
-def configure_in_service(directory,home):
+def revoke(directory,home):
+ if os.geteuid()!=0:raise ValueError('ROOT_STOP_PERMISSION_AUTHORITY_REQUIRED')
+ cfg=DemoAccount.model_validate_json(private_file(directory/'account.json'));owner=json.loads(private_file(directory/'owner-binding.json'))
+ if cfg.role!='client' or cfg.enabled or cfg.execution_approved or owner.get('owner_kind')!='client' or owner.get('role')!='client' or (owner.get('login'),owner.get('server'),owner.get('broker'))!=(cfg.login,cfg.server,cfg.broker):raise ValueError('STOPPED_ORIGINAL_CLIENT_REQUIRED')
+ if subprocess.run(['systemctl','is-active','--quiet','ea-engine-worker@'+directory.name+'.service'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=3).returncode==0:raise ValueError('STOP_SDK_BEFORE_PERMISSION_REVOCATION')
+ packet=dict(protocol='ea-follower-permissions-revoke-v1',terminal_path=cfg.terminal_path,login=cfg.login)
+ return run_bound_ui(directory,home,cfg,packet,success_field='permissions_revoked')
+
+
+def configure_in_service(directory,home,*,revoke_only=False):
  # The command consumer has PrivateTmp; Wine must use its existing account server.
  # Keep that consumer sandbox intact and isolate this bounded, grant-checked UI step.
  import secrets,sys
  unit='ea-follower-permissions-'+directory.name+'-'+secrets.token_hex(4)
  command=['systemd-run','--quiet','--wait','--pipe','--collect','--unit='+unit,'-p','NoNewPrivileges=yes','-p','ProtectSystem=strict','-p','ProtectHome=yes','-p','ReadWritePaths='+str(home)+' /tmp /var/lib/ea-cloud/validation','-p','PrivateTmp=no',sys.executable,str(Path(__file__).resolve()),'--directory',str(directory),'--home',str(home)]
+ if revoke_only:command.append('--revoke')
  result=subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=80)
  if result.returncode:
   # Persist bounded helper diagnostics privately; never include credentials.
@@ -70,6 +80,6 @@ def configure_in_service(directory,home):
 
 if __name__=='__main__':
  import argparse
- p=argparse.ArgumentParser();p.add_argument('--directory',type=Path,required=True);p.add_argument('--home',type=Path,required=True);a=p.parse_args()
- try:print(json.dumps(configure(a.directory,a.home)))
+ p=argparse.ArgumentParser();p.add_argument('--directory',type=Path,required=True);p.add_argument('--home',type=Path,required=True);p.add_argument('--revoke',action='store_true');a=p.parse_args()
+ try:print(json.dumps(revoke(a.directory,a.home) if a.revoke else configure(a.directory,a.home)))
  except Exception as error:print(json.dumps({'permissions_applied':False,'error':str(error) if type(error) is ValueError else (type(error).__name__+':'+str(getattr(error,'errno','')))}));raise SystemExit(1)

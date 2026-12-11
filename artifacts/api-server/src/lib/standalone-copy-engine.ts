@@ -29,7 +29,9 @@ process.env.OBSERVER_MT5_ACCOUNT_ASSIGNMENTS_FILE='/run/ea-engine-assignments/as
 process.env.EA_SIGNAL_WORKER_MODE='local';
 process.env.COPY_ENGINE_RECEIVING_PERMIT_ACCOUNTS=JSON.stringify(permit.accounts);process.env.COPY_ENGINE_MULTI_ACCOUNT='1';delete process.env.EA_RELEASE_MODE;process.env.EA_MT5_MANAGEMENT_ONLY='0';
 const {receivingSessions}=await import('./observer-vps');
-const active=await receivingSessions();
+// An idle permit has no recipients or dispatch authority. Do not couple
+// database prewarming to an MT5 gateway that may still be binding its listener.
+const active=permit.idle?[]:await receivingSessions();
 if(!permit.idle&&(!active.length||active.some(v=>!permit.accounts.some((a:any)=>a.login===v.login&&a.server===v.server&&a.owner_id===v.owner_id))))throw Error('RECEIVING_SESSION_OUTSIDE_OPERATOR_PERMIT');
 gate();
 const {reconcileOnStartup,startWorker,stopWorker,drainWorker,wakeWorker}=await import('./signal-worker');

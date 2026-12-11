@@ -2,7 +2,7 @@
 import json,sys,time,re
 
 def validate(value):
-    if set(value)!={'protocol','terminal_path','login'} or value['protocol']!='ea-follower-permissions-v1' or type(value['login']) is not int or value['login']<1:raise ValueError('Invalid follower binding')
+    if set(value)!={'protocol','terminal_path','login'} or value['protocol'] not in ('ea-follower-permissions-v1','ea-follower-permissions-revoke-v1') or type(value['login']) is not int or value['login']<1:raise ValueError('Invalid follower binding')
     if not isinstance(value['terminal_path'],str) or not value['terminal_path'].lower().endswith('\\terminal64.exe'):raise ValueError('Invalid terminal path')
     return value
 
@@ -14,6 +14,7 @@ def wait_for_bound_window(probe,sleep=time.sleep,attempts=180):
     raise ValueError('Bound follower login window not ready before deadline')
 
 def apply(value,source_origin=None):
+    if source_origin is not None and value.get('protocol')!='ea-follower-permissions-v1':raise ValueError('Invalid source permission operation')
     import ctypes as C
     from ctypes import wintypes as W
     value=validate(value);u=C.WinDLL('user32',use_last_error=True);k=C.WinDLL('kernel32',use_last_error=True)
@@ -90,12 +91,14 @@ def apply(value,source_origin=None):
 
     algo=button('Allow algorithmic trading');python=button('Disable algorithmic trading via external Python API');dll=button('Allow DLL imports (potentially dangerous, enable only for trusted applications)')
     dll_before=u.SendMessageW(dll,0xf0,0,0)
+    enabled=value['protocol']=='ea-follower-permissions-v1'
+    algo_state,python_state=(1,0) if enabled else (0,1)
     try:
-        if u.SendMessageW(algo,0xf0,0,0)!=1:u.SendMessageW(algo,0xf5,0,0)
-        if u.SendMessageW(python,0xf0,0,0)!=0:u.SendMessageW(python,0xf5,0,0)
-        if u.SendMessageW(algo,0xf0,0,0)!=1 or u.SendMessageW(python,0xf0,0,0)!=0 or u.SendMessageW(dll,0xf0,0,0)!=dll_before:raise ValueError('Follower permissions not applied')
+        if u.SendMessageW(algo,0xf0,0,0)!=algo_state:u.SendMessageW(algo,0xf5,0,0)
+        if u.SendMessageW(python,0xf0,0,0)!=python_state:u.SendMessageW(python,0xf5,0,0)
+        if u.SendMessageW(algo,0xf0,0,0)!=algo_state or u.SendMessageW(python,0xf0,0,0)!=python_state or u.SendMessageW(dll,0xf0,0,0)!=dll_before:raise ValueError('Follower permissions not applied')
         u.SendMessageW(button('OK'),0xf5,0,0)
-        return {'permissions_applied':True,'algorithmic_trading':True,'external_python_trading':True,'dll_permission_unchanged':True,'financial_orders':0}
+        return {'permissions_applied':enabled,'permissions_revoked':not enabled,'algorithmic_trading':enabled,'external_python_trading':enabled,'dll_permission_unchanged':True,'financial_orders':0}
     finally:
         k.CloseHandle.argtypes=[W.HANDLE];k.CloseHandle(process)
 
