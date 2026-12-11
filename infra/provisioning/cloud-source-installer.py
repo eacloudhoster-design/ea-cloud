@@ -33,6 +33,12 @@ def install(controller,job,owner):
     if match:tokens.add(match.group(1))
    if len(tokens)>1:raise ValueError('SOURCE_CAPTURE_CREDENTIAL_AMBIGUOUS')
    token=next(iter(tokens),None)
+  # The signed account-scoped source's fresh heartbeat + exact installed
+  # revision allow reuse without another package transaction or SDK initialize.
+  startup_file=directory/'source-startup.json'
+  startup=json.loads(private_file(startup_file)) if startup_file.is_file() else {}
+  healthy=next((o for o in owner.get('sourceObservers',[]) if o.get('source_account')==str(cfg.login) and o.get('source_server')==cfg.server and o.get('revoked_at') is None and o.get('history_healthy') is True and o.get('token_hash')==hashlib.sha256((token or '').encode()).hexdigest() and o.get('last_heartbeat_at') and -5<=time.time()-__import__('datetime').datetime.fromisoformat(o['last_heartbeat_at'].replace('Z','+00:00')).timestamp()<30),None)
+  if healthy and token and saved.get('template_revision')==owner.get('sourceTemplateRevision') and saved.get('bot_name')==owner.get('sourceBotName') and startup.get('login')==cfg.login and startup.get('server')==cfg.server and startup.get('expert') and startup.get('symbol') and controller.active(host['terminal_unit']):continue
   artifact=controller.db('source-package',id=job['id'],ownerId=job['owner_id'],sourceLogin=str(cfg.login),sourceServer=cfg.server,**({'existingToken':token} if token else {}))
   raw=base64.b64decode(artifact['packageBase64'],validate=True)
   if len(raw)>1048576:raise ValueError('SOURCE_PACKAGE_TOO_LARGE')
@@ -50,15 +56,14 @@ def install(controller,job,owner):
   folder=home/'terminal/MQL5/Experts'/expert_dir
   descriptor=dict(protocol='ea-cloud-source-startup-v1',login=cfg.login,server=cfg.server,expert=expert_dir+'\\'+Path(mains[0]).stem,symbol=saved.get('symbol'))
   enrollment=module('source_enrollment',ROOT/'infra/provisioning/engine-enrollment.py')
-  saved.update(token=artifact['token'],robotId=artifact['robotId'])
+  saved.update(token=artifact['token'],robotId=artifact['robotId'],template_revision=artifact.get('templateRevision'),bot_name=artifact.get('botName'))
   enrollment.atomic(cache,saved) # Recoverable before any compiler/service action.
-  proof=module('source_cold_proof',ROOT/'infra/provisioning/production-execution-policy.py').cold_proof(alias,cfg)
-  if proof.get('automated_trading_enabled') is not False:raise ValueError('READONLY_SOURCE_TERMINAL_REQUIRED')
   startup_path=directory/'source-startup.json'
   startup=json.loads(private_file(startup_path)) if startup_path.is_file() else {}
-  if saved.get('digest')==digest and controller.active(host['terminal_unit']) and startup.get('symbol') and startup.get('expert')==descriptor['expert']:continue
-  # An existing token proves identity, not that a chart survives terminal restart.
-  # Bind the capture-only expert to an actual broker-verified chart symbol.
+  if artifact.get('alreadyHealthy') is True and saved.get('digest')==digest and controller.active(host['terminal_unit']) and startup.get('symbol') and startup.get('expert')==descriptor['expert'] and (startup.get('login'),startup.get('server'))==(cfg.login,cfg.server):continue
+  proof=module('source_cold_proof',ROOT/'infra/provisioning/production-execution-policy.py').cold_proof(alias,cfg)
+  if proof.get('automated_trading_enabled') is not False:raise ValueError('READONLY_SOURCE_TERMINAL_REQUIRED')
+  # Bind a cold/changed observer to actual broker identity before any installation.
   descriptor['symbol']=proof.get('contract',{}).get('symbol')
   if not descriptor['symbol']:raise ValueError('VERIFIED_SOURCE_CHART_REQUIRED')
   folder.mkdir(mode=0o700,parents=True,exist_ok=True)

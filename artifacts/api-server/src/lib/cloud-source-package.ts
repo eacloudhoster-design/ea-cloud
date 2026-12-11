@@ -1,3 +1,4 @@
+import {unzipSync} from 'fflate';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {db,robotBuildsTable,easTable} from '@workspace/db';
 import {and,eq} from 'drizzle-orm';
@@ -5,6 +6,10 @@ import {licensedMentorBot} from './trade-comment';
 import {toolkitPackage} from './ea-builder/package';
 import {lockMentor} from './ea-builder/routing';
 
+let revision:string|undefined;
+export function cloudSourceTemplateRevision(){
+ if(!revision){const p=toolkitPackage({id:'00000000-0000-4000-8000-000000000000',token:'eacr_'+'0'.repeat(64),origin:'https://eacloudhoster.online',name:'TemplateRevision',manager:'EA Cloud',existingObserver:true,sourceMagic:'0'});const files=unzipSync(p.bytes);revision=createHash('sha256').update(Object.entries(files).filter(([n])=>/\.(mq5|mqh)$/.test(n)).sort(([a],[b])=>a.localeCompare(b)).map(([n,b])=>n+createHash('sha256').update(b).digest('hex')).join('')).digest('hex');}return revision;
+}
 /** Private root installer only. Caller proves the original licensed Start first.
  * The token is capture-only and returned solely over the private host pipe.
  */
@@ -33,5 +38,5 @@ export async function cloudSourcePackage(owner:any,input:{sourceLogin:string;sou
   return created;
  });
  const artifact=toolkitPackage({id:robot.id,token,origin:'https://eacloudhoster.online',name:robot.displayName,manager:robot.managerName,existingObserver:true,sourceMagic:robot.sourceMagic});
- return {robotId:robot.id,token,alreadyHealthy:robot.historyHealthy&&!!robot.lastHeartbeatAt&&Date.now()-new Date(robot.lastHeartbeatAt).getTime()<30000,packageBase64:artifact.bytes.toString('base64'),accountWide:true,financialOrders:0};
+ return {templateRevision:cloudSourceTemplateRevision(),botName:mentor.botName,robotId:robot.id,token,alreadyHealthy:robot.historyHealthy&&!!robot.lastHeartbeatAt&&Date.now()-new Date(robot.lastHeartbeatAt).getTime()<30000,packageBase64:artifact.bytes.toString('base64'),accountWide:true,financialOrders:0};
 }

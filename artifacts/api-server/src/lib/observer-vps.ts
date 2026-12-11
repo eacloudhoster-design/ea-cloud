@@ -1,3 +1,4 @@
+import {readLiveReceivingPermit} from './live-copy-permit';
 import {executionStage} from './execution-trace';
 import { isSupportedMt5Broker } from "../../../../lib/mt5-ui/supported-brokers.mjs";
 import {readFileSync,lstatSync} from "node:fs";
@@ -191,7 +192,7 @@ export async function receivingSessions():Promise<Array<{login:number;server:str
  if(!r.ok)throw Error('Receiving session registry unavailable');const body:any=await r.json();
  if(body.version!==1||!Array.isArray(body.sessions))throw Error('Invalid receiving session registry');
  const seen=new Set<string>();for(const v of body.sessions){const key=JSON.stringify([v.login,v.server]);if(!Number.isSafeInteger(v.login)||v.login<1||typeof v.server!=='string'||!v.server||v.owner_kind!=='client'||!Number.isSafeInteger(v.owner_id)||v.owner_id<1||!['demo','live'].includes(v.mode)||!c.assignments.some((a:any)=>a.login===v.login&&a.server===v.server&&a.broker===v.broker)||seen.has(key))throw Error('Unassigned receiving session');seen.add(key);}
- const permitText=process.env.COPY_ENGINE_RECEIVING_PERMIT_ACCOUNTS;
+ const permitText=process.env.COPY_ENGINE_LIVE_PERMIT_FILE?JSON.stringify(readLiveReceivingPermit(process.env.COPY_ENGINE_LIVE_PERMIT_FILE).accounts):process.env.COPY_ENGINE_RECEIVING_PERMIT_ACCOUNTS;
  if(!permitText)return body.sessions;
  const permit=JSON.parse(permitText);if(!Array.isArray(permit)||!permit.length||permit.some(a=>!Number.isSafeInteger(a.login)||typeof a.server!=='string'||!Number.isSafeInteger(a.owner_id)))throw Error('Invalid execution permit accounts');
  return body.sessions.filter((v:any)=>permit.some(a=>a.login===v.login&&a.server===v.server&&a.owner_id===v.owner_id));

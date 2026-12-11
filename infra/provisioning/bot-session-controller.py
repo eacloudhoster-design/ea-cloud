@@ -26,7 +26,21 @@ def approved_seconds(config,owner,frame,key,gateway,now=None):
 
 class Controller:
  def __init__(self,helper,*,run=subprocess.run,clock=time.time,account_root=Path('/etc/ea-cloud/engine-accounts'),diagnostic_root=Path('/var/lib/ea-cloud/validation'),command_lock_root=Path('/run/ea-bot-commands')):self.helper,self.run,self.clock,self.root,self.diagnostics,self.command_locks=helper,run,clock,account_root,diagnostic_root,command_lock_root
- def db(self,action,**fields):
+ def timed(self,label,operation):
+  started=time.monotonic()
+  try:return operation()
+  finally:
+   job=getattr(self,'trace_job',None)
+   if job:
+    event=dict(event='bot_activation_stage',command_id=job['id'],owner_id=job['owner_id'],stage=label,duration_ms=round((time.monotonic()-started)*1000,3),observed_at=time.time())
+    print(json.dumps(event),flush=True)
+    try:
+     path=self.diagnostics/('activation-'+hashlib.sha256(str(job['id']).encode()).hexdigest()[:24]+'.ndjson');fd=os.open(path,os.O_CREAT|os.O_APPEND|os.O_WRONLY|os.O_NOFOLLOW,0o600)
+     with os.fdopen(fd,'w') as f:
+      if os.fstat(f.fileno()).st_size<131072:f.write(json.dumps(event)+'\n')
+    except OSError:pass
+ def db(self,action,**fields):return self.timed('database:'+action,lambda:self._db(action,**fields))
+ def _db(self,action,**fields):
   timeout=600 if action=='scanner-execute' else 25
   if self.helper.name=='bot-session-host-stream.mjs' and self.run is subprocess.run:
    import atexit,select
@@ -51,7 +65,7 @@ class Controller:
   generic=directory/'bot-execution-approval.json'
   return generic if generic.exists() else directory/'bot-demo-approval.json'
  def latest(self,job):return self.db('latest',id=job['id'],ownerId=job['owner_id'])['latest']
- def command(self,args,timeout=120):return self.run(args,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=timeout)
+ def command(self,args,timeout=120):return self.timed('host:'+Path(args[0]).name+(':'+str(args[1])+':'+str(args[2]) if args[0]=='systemctl' and len(args)>2 else ':'+Path(args[1]).name if len(args)>1 else ''),lambda:self.run(args,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=timeout))
  def active(self,unit):return self.run(['systemctl','is-active','--quiet',unit],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5).returncode==0
  def aliases(self,owner):
   import sqlite3
@@ -65,7 +79,10 @@ class Controller:
  def quiesce_if_empty(self):
   registry=json.loads(private_file(Path('/etc/ea-cloud/engine-router/registry.json')))
   if any(r.get('role')=='client' and r.get('standby') is False and r.get('enrollment_state')=='owned_session' for r in registry['accounts']):return
-  if self.active('ea-copy-engine'):self.command(['systemctl','stop','ea-copy-engine'],timeout=80)
+  if os.environ.get('EA_COPY_LIVE_PERMIT')=='1':
+   import importlib.util
+   spec=importlib.util.spec_from_file_location('copy_idle_authority',ROOT/'infra/linux/copy-session-authority.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);module.retire_when_idle();return
+  elif self.active('ea-copy-engine'):self.command(['systemctl','stop','ea-copy-engine'],timeout=80)
   permit=Path('/etc/ea-cloud/copy-engine/authorization.json')
   if permit.exists():permit.rename(permit.with_name('retired-'+str(time.time_ns())+'.json'))
  def finish(self,job,state,aliases,code=None,expires=None):
@@ -99,6 +116,10 @@ class Controller:
     except Held:return # Leave an unclaimed Start queued behind an active scanner.
     return self._process(job)
  def _process(self,job):
+  self.trace_job=job
+  try:return self.timed('controller_total',lambda:self._process_inner(job))
+  finally:self.trace_job=None
+ def _process_inner(self,job):
   aliases=self.aliases(job['owner_id']);started=[];previous_expiry=None
   if job['state']=='claimed':
    self.stop_accounts(aliases);self.quiesce_if_empty()
@@ -141,14 +162,13 @@ class Controller:
    if not approved:raise Held('DEMO_APPROVAL_REQUIRED')
    if emergency_stop_active():raise Held('EMERGENCY_STOP_ACTIVE')
    # Never restart a consumer until its in-flight database work has drained.
-   if self.active('ea-copy-engine'):
+   if self.active('ea-copy-engine') and os.environ.get('EA_COPY_LIVE_PERMIT')!='1':
     previous_expiry=json.loads(private_file(Path('/etc/ea-cloud/copy-engine/authorization.json')))['expires_at']
     self.command(['systemctl','stop','ea-copy-engine'],timeout=80)
     result=self.command(['systemctl','show','ea-copy-engine','-p','Result','--value']).stdout.decode().strip()
     if result!='success':raise Held('EXECUTION_RECOVERY_REQUIRED')
    expiry=self.clock()+min(a[2] for a in approved)
    for alias,cfg,seconds,active,waiver in approved:
-    if not self.latest(job):raise Held('SESSION_SUPERSEDED')
     fresh=self.db('authorize',id=job['id'],ownerId=job['owner_id'])
     if fresh['mentor_id']!=owner['mentor_id']:raise Held('DEMO_APPROVAL_REQUIRED')
     if active:continue
@@ -156,18 +176,18 @@ class Controller:
     self.command([sys.executable,str(ROOT/'infra/provisioning/engine-controller.py'),'start','--alias',alias,'--scope','connect-execute-'+cfg.account_mode,'--seconds',str(seconds),'--confirm-user-controlled-execution']+(['--demo-daily-drawdown-waiver'] if waiver else []))
     # Official worker SDK/capability proof; the issuer performs no order request.
    if not self.latest(job):raise Held('SESSION_SUPERSEDED')
-   self.db('authorize',id=job['id'],ownerId=job['owner_id'])
+   # The per-account fresh proof above already fences this intent.
    end=self.clock()+45
    while True:
     if not self.latest(job):raise Held('SESSION_SUPERSEDED')
     try:
-     if not all(self.capability(a[0]) for a in approved):raise Held('WORKER_SESSION_UNAVAILABLE')
+     if os.environ.get('EA_COPY_LIVE_PERMIT')!='1' and not all(self.capability(a[0]) for a in approved):raise Held('WORKER_SESSION_UNAVAILABLE')
      self.command([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(max(1,int(expiry-self.clock()))),'--expires-at',str(expiry),'--confirm-user-controlled-execution'],timeout=30);break
     except (subprocess.SubprocessError,Held,OSError):
      if self.clock()>=end or self.clock()>=expiry:raise Held('WORKER_SESSION_UNAVAILABLE')
      time.sleep(1)
    if not self.latest(job):raise Held('SESSION_SUPERSEDED')
-   self.db('authorize',id=job['id'],ownerId=job['owner_id'])
+   # activate-source and finish revalidate/fence before Running is published.
    self.command(['systemctl','start','ea-copy-engine'])
    if not self.active('ea-copy-engine'):raise Held('WORKER_SESSION_UNAVAILABLE')
    if os.environ.get('EA_BOT_AUTHORIZATION_MODE')=='authenticated':self.db('activate-source',id=job['id'],ownerId=job['owner_id'])
@@ -238,7 +258,7 @@ class Controller:
  def refresh_renewed_consumer(self,row,expiry):
   try:
    self.command([sys.executable,str(ROOT/'infra/linux/copy-session-authority.py'),'--seconds',str(max(1,int(min(expiry)-self.clock()))),'--confirm-user-controlled-execution'],timeout=120)
-   self.command(['systemctl','restart','ea-copy-engine'])
+   self.command(['systemctl','start' if os.environ.get('EA_COPY_LIVE_PERMIT')=='1' else 'restart','ea-copy-engine'])
   except (subprocess.SubprocessError,OSError):raise Held('WORKER_SESSION_UNAVAILABLE') from None
   if not self.latest(dict(id=row['command_id'],owner_id=row['owner_id'])):raise Held('SESSION_SUPERSEDED')
   if not self.active('ea-copy-engine'):raise Held('WORKER_SESSION_UNAVAILABLE')

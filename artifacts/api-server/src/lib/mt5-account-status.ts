@@ -1,3 +1,4 @@
+import {createHmac,randomBytes} from 'node:crypto';
 import { MT5_VPS_BASE, mt5Headers, mt5ConfigurationIssues } from "./mt5-endpoint";
 export interface BoundAccountStatus {
   success: true; connected: true; simulation: false; account_mode: "demo" | "live";
@@ -23,7 +24,15 @@ export function accountBindingFailure(error:unknown){
   return {code,configurationIssues:code==="MT5_GATEWAY_NOT_CONFIGURED"?mt5ConfigurationIssues():undefined,status:error instanceof AccountBindingError?error.status:422,error:bindingErrors[code]||"The provisioned demo account could not be verified. Check the assigned worker and authorization."};
 }
 /** Credential proof and exact binding, never a generic HTTP-200 connectivity claim. */
-export async function readBoundAccount(login: string | number, server: string, password: string, expectedOwner?:{kind:"client"|"mentor";id:number}): Promise<BoundAccountStatus> {
+const pendingReads=new Map<string,Promise<BoundAccountStatus>>();
+const readKey=randomBytes(32);
+export async function readBoundAccount(login:string|number,server:string,password:string,expectedOwner?:{kind:"client"|"mentor";id:number}):Promise<BoundAccountStatus>{
+ const key=createHmac('sha256',readKey).update(JSON.stringify([String(login),server,password,expectedOwner?.kind,expectedOwner?.id])).digest('hex');
+ const pending=pendingReads.get(key);if(pending)return pending;
+ const promise=readBoundAccountNow(login,server,password,expectedOwner);pendingReads.set(key,promise);
+ try{return await promise;}finally{if(pendingReads.get(key)===promise)pendingReads.delete(key);}
+}
+async function readBoundAccountNow(login: string | number, server: string, password: string, expectedOwner?:{kind:"client"|"mentor";id:number}): Promise<BoundAccountStatus> {
   if (!/^\d+$/.test(String(login)) || Number(login)<=0 || !Number.isSafeInteger(Number(login)) || !server || typeof password !== "string" || !password)
     throw Error("Invalid account binding");
   let headers:Record<string,string>;

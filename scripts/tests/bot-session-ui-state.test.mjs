@@ -12,7 +12,7 @@ test('real client hook keeps pending Start non-running, accepts Stop during star
   const {useBotStatus}=await import(pathToFileURL(join(dir,'hook.mjs')));function Harness(){current=useBotStatus('synthetic-identity-hint',true);return React.createElement('div',null,String(current.botRunning));}
   const mount=async()=>{await act(async()=>{tree=create(React.createElement(Harness));await new Promise(r=>setTimeout(r,5));});};const command=async(v)=>{await act(async()=>{current.setBotRunning(v);await new Promise(r=>setTimeout(r,10));});};
   await mount();assert.equal(current.botRunning,false);
-  await command(true);assert.equal(current.botRequested,true);assert.equal(current.botRunning,false);assert.equal(current.botPending,false);assert.ok(!events.some(e=>e.type==='bot-saved'&&e.enabled),'Queued intent cannot announce activation');
+  await command(true);assert.equal(current.botRequested,true);assert.equal(current.botRunning,false);assert.equal(current.botPending,true);assert.ok(!events.some(e=>e.type==='bot-saved'&&e.enabled),'Queued intent cannot announce activation');
   await command(false);assert.deepEqual(patches,[true,false]);assert.equal(current.botRequested,false);assert.equal(current.botRunning,false);
   state={...state,executionSession:{state:'stopped'}};await act(async()=>tree.unmount());await mount();assert.equal(current.botRunning,false);
   await command(true);state={...state,copyingEnabled:true,copyingRequested:true,botRunning:true,executionSession:{state:'active'}};

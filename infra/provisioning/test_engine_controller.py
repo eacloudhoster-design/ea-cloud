@@ -14,10 +14,10 @@ class ControllerTests(unittest.TestCase):
   cfg=json.loads((self.root/'first/account.json').read_text());cfg['risk_policy']=dict(tenant_id='client:7',allowed_sources={'a'*64:['EURUSD']},max_volume=1,max_exposure_lots=2,max_open_trades=5,max_daily_drawdown=5);c.m.atomic(self.root/'first/account.json',cfg)
   self.registry=self.base/'registry.json';self.registry.write_text(json.dumps({'accounts':e.bindings(lambda a:json.loads((self.root/a/'account.json').read_text()))}));e.close()
   self.journal=home/'engine-state.sqlite3';self.journal.write_bytes(b'IRREPLACEABLE_TEST_JOURNAL');self.commands=[]
- def run_controller(self,action,scope='connect-execute-demo'):
+ def run_controller(self,action,scope='connect-execute-demo',healthy=False):
   def run(args,**kw):
    self.commands.append(args)
-   return NS(returncode=3,stdout='inactive\n') if args[:2]==['systemctl','is-active'] else NS(returncode=0,stdout=json.dumps([self.proof]).encode())
+   return NS(returncode=0 if healthy and 'ea-account-terminal@first.service' in args else 3,stdout='active\n' if healthy and 'ea-account-terminal@first.service' in args else 'inactive\n') if args[:2]==['systemctl','is-active'] else NS(returncode=0,stdout=json.dumps([self.proof]).encode())
   with patch.object(c.m,'Enrollments',self.factory),patch.object(c,'REGISTRY',self.registry),patch.object(c,'private_file',lambda p:p.read_bytes()),patch.object(c,'emergency_stop_active',lambda:False),patch.object(c.m,'publish_runtime',lambda:None),patch('terminal_permission_authority.configure_in_service',lambda directory,home:self.commands.append(['permissions-after-owner-proof',str(directory)])),patch.object(c.subprocess,'run',run),patch.object(sys,'argv',['controller',action,'--alias','first','--scope',scope,'--confirm-user-controlled-execution']):c.main()
  def test_stop_restores_readonly_and_standby_preserves_journal_and_allows_new_session(self):
   self.run_controller('start');
@@ -36,3 +36,9 @@ class ControllerTests(unittest.TestCase):
  def test_wrong_mode_scope_cannot_enable_account(self):
   with self.assertRaises(ValueError):self.run_controller('start','connect-execute-live')
   self.assertFalse(json.loads((self.root/'first/account.json').read_text())['enabled'])
+
+ def test_healthy_terminal_is_reused_after_reader_quiescence(self):
+  self.run_controller('start',healthy=True)
+  self.assertFalse(any(a[:2]==['systemctl','restart'] for a in self.commands))
+  self.assertTrue(any(a[0]=='permissions-after-owner-proof' for a in self.commands))
+  self.assertTrue(any(a[:2]==['systemctl','start'] and 'ea-engine-worker@first.service' in a for a in self.commands))

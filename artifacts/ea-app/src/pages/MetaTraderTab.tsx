@@ -49,8 +49,7 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
   // Read-only restoration: a saved account is never treated as verified live auth.
   useEffect(() => {
     let cancelled = false;
-    setSaved(null);
-    setEngine(null);
+    if(engineSession!==clientToken){setSaved(null);setEngine(null);}
     setSavedError(false);
     setAssignment(null);
     const statusController=new AbortController();

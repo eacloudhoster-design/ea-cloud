@@ -60,6 +60,11 @@ class LifecycleTests(ApprovalTests):
   self.assertEqual(self.journal.read_bytes(),b'IRREPLACEABLE_JOURNAL')
  def test_start_orders_worker_permit_then_consumer_before_active_ack(self):
   self.execute();self.assertEqual(self.finished[-1]['state'],'active');self.assertTrue(self.copy);self.assertIn('first',self.workers);self.assertTrue(any('connect-execute-demo' in a for a in self.actions));self.assertFalse(any('order_send' in str(a) for a in self.actions))
+ def test_live_permit_start_preserves_shared_consumer_and_other_workers(self):
+  self.copy=True;self.workers.add('unrelated-peer')
+  with patch.dict(os.environ,EA_COPY_LIVE_PERMIT='1'):self.execute()
+  self.assertEqual(self.finished[-1]['state'],'active');self.assertIn('unrelated-peer',self.workers)
+  self.assertFalse(any(a[:3] in [('systemctl','stop','ea-copy-engine'),('systemctl','restart','ea-copy-engine')] for a in self.actions))
  def test_stop_does_not_require_a_new_approval_or_broker_connection(self):
   self.job['action']='stop';(self.root/'first/bot-demo-approval.json').unlink();self.workers.add('first');self.execute();self.assertEqual(self.finished[-1]['state'],'stopped');self.assertFalse(self.workers)
  def test_claimed_request_after_crash_holds_without_replaying_start(self):
