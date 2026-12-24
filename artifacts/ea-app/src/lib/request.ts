@@ -159,6 +159,10 @@ export async function requestJson(
             /* Status remains authoritative. */
           }
           const state = response.status;
+          if (state === 403 && payload?.code === "APP_ACCESS_DEACTIVATED") {
+            window.dispatchEvent(new Event("ea:access-deactivated"));
+            throw new ApiRequestError(payload.error, payload.code, "authorization", false, state);
+          }
           const reason=typeof payload?.reason==="string"&&botActivationMessage(payload.reason)?payload.reason:undefined;
           const definition: [FailureCategory,string]|undefined = reason ? ["authorization",botActivationMessage(reason)!] : typeof payload?.code === "string" ? known[payload.code] : undefined;
           const requestId =

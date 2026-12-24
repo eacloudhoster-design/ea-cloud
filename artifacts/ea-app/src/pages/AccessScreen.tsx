@@ -130,6 +130,10 @@ export default function AccessScreen({ onAuthenticated }: AccessScreenProps) {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.code === "APP_ACCESS_DEACTIVATED") {
+          window.dispatchEvent(new Event("ea:access-deactivated"));
+          return;
+        }
         setError(data.error || "Account not found");
         return;
       }

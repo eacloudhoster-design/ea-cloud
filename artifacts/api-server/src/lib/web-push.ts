@@ -316,7 +316,7 @@ export async function deliverPushEvents(log: any = defaultLog) {
         .from(appAccessTable)
         .where(eq(appAccessTable.id, event.clientId))
         .limit(1);
-      if ("code" in (await resolveAppSessionAccess(client))) {
+      if (!client?.appAccessEnabled || "code" in (await resolveAppSessionAccess(client))) {
         await update("suppressed");
         return;
       }

@@ -37,7 +37,7 @@ export async function sessionFixture() {
   ]) {
     const config = getTableConfig(table);
     await engine.exec(
-      `CREATE TABLE "${config.name}" (${config.columns.map((c) => `"${c.name}" ${c.getSQLType()}${c.primary ? " PRIMARY KEY" : ""}`).join(",")})`,
+      `CREATE TABLE "${config.name}" (${config.columns.filter(c => c.name !== "app_access_enabled").map((c) => `"${c.name}" ${c.getSQLType()}${c.primary ? " PRIMARY KEY" : ""}`).join(",")})`,
     );
   }
   const migration = readFileSync(
@@ -79,9 +79,13 @@ export async function sessionFixture() {
   await engine.exec(
     "INSERT INTO licenses(id,key,mentor_id,status,client_email) VALUES(1,'ACTIVE',1,'active','client@example.invalid')",
   );
+  // Upgrade existing approved and pending applications, including a migration retry.
+  const accessMigration = readFileSync("migrations/20261223_app_access_control.sql", "utf8");
+  await engine.exec(accessMigration);
+  await engine.exec(accessMigration);
   await build({
     stdin: {
-      contents: `export * from './artifacts/api-server/src/lib/browser-session';export {default as authRouter} from './artifacts/api-server/src/routes/auth';export {default as clientRouter} from './artifacts/api-server/src/routes/client-app';export {requireAuth,requireRole} from './artifacts/api-server/src/middlewares/auth';export {requireAppSession} from './artifacts/api-server/src/middlewares/app-session';export {createWsServer} from './artifacts/api-server/src/ws';`,
+      contents: `export * from './artifacts/api-server/src/lib/browser-session';export {default as authRouter} from './artifacts/api-server/src/routes/auth';export {default as accessRouter} from './artifacts/api-server/src/routes/app-access';export {default as clientRouter} from './artifacts/api-server/src/routes/client-app';export {requireAuth,requireRole} from './artifacts/api-server/src/middlewares/auth';export {requireAppSession} from './artifacts/api-server/src/middlewares/app-session';export {createWsServer,broadcastToClient} from './artifacts/api-server/src/ws';`,
       resolveDir: process.cwd(),
     },
     bundle: true,
@@ -138,7 +142,7 @@ export async function sessionFixture() {
     next();
   });
   app.use("/api", api.browserSessionMiddleware);
-  app.use("/api", api.authRouter, api.clientRouter);
+  app.use("/api", api.authRouter, api.clientRouter, api.accessRouter);
   app.get(
     "/api/test/admin",
     api.requireAuth,

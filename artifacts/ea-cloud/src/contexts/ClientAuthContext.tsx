@@ -6,6 +6,7 @@ import {
   useRef,
   ReactNode,
 } from "react";
+import AppAccessDeactivated from "../../../ea-app/src/pages/AppAccessDeactivated";
 import { useLocation } from "wouter";
 
 export interface AppClient {
@@ -49,6 +50,9 @@ export async function appFetch(path: string, options: RequestInit = {}) {
     },
   });
   const data = await res.json();
+  if (res.status === 403 && data?.code === "APP_ACCESS_DEACTIVATED") {
+    window.dispatchEvent(new Event("ea:access-deactivated"));
+  }
   if (!res.ok) throw { status: res.status, data };
   return data;
 }
@@ -60,7 +64,13 @@ export function ClientAuthProvider({ children }: { children: ReactNode }) {
   const [unavailable, setUnavailable] = useState(false);
   const generation = useRef(0);
   const retry = useRef<() => void>(() => {});
-  const [, setLocation] = useLocation();
+  const [path, setLocation] = useLocation();
+  const [restricted, setRestricted] = useState(false);
+  useEffect(() => {
+    const restrict = () => setRestricted(true);
+    window.addEventListener("ea:access-deactivated", restrict);
+    return () => window.removeEventListener("ea:access-deactivated", restrict);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -84,6 +94,7 @@ export function ClientAuthProvider({ children }: { children: ReactNode }) {
       try {
         const c = await appFetch("/app/me");
         if (alive && current === generation.current) {
+          setRestricted(false);
           setClient(c);
           setToken(c.token);
           setLoading(false);
@@ -133,6 +144,28 @@ export function ClientAuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // The dashboard also uses the existing app socket for immediate revocation.
+  useEffect(() => {
+    if (path !== "/app/dashboard" || !client?.licenseKey || restricted) return;
+    let disposed = false;
+    let socket: WebSocket | undefined;
+    let reconnect: number | undefined;
+    const connect = () => {
+      socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`);
+      socket.onclose = event => {
+        if (disposed) return;
+        if (event.code === 4003) setRestricted(true);
+        else reconnect = window.setTimeout(connect, 10000);
+      };
+    };
+    connect();
+    return () => {
+      disposed = true;
+      window.clearTimeout(reconnect);
+      socket?.close();
+    };
+  }, [path, client?.id, client?.licenseKey, restricted]);
+
   const login = (t: string, c: AppClient) => {
     generation.current++;
     setLoading(false);
@@ -158,11 +191,16 @@ export function ClientAuthProvider({ children }: { children: ReactNode }) {
         c.close();
       }
       window.dispatchEvent(new Event("ea:auth-changed"));
+      setRestricted(false);
       setLocation("/app", { replace: true });
     } catch {
       window.alert("Unable to sign out securely. Please retry.");
     }
   };
+
+  if (restricted && /^\/app(?:\/|$)/.test(path)) {
+    return <AppAccessDeactivated onLogout={logout} />;
+  }
 
   const updateClient = (c: AppClient) => setClient(c);
 

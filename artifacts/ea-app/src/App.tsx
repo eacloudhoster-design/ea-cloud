@@ -22,6 +22,7 @@ const LiveShot = lazy(() => import("@/pages/LiveShot"));
 import SettingsTab from "@/pages/SettingsTab";
 import BottomNav from "@/components/BottomNav";
 import ChartScannerModal from "@/components/ChartScannerModal";
+import AppAccessDeactivated from "@/pages/AppAccessDeactivated";
 import AccessScreen from "@/pages/AccessScreen";
 import PendingScreen from "@/pages/PendingScreen";
 import ActivateScreen from "@/pages/ActivateScreen";
@@ -33,7 +34,7 @@ import StartupConnectionStatus from "@/components/StartupConnectionStatus";
 import type { RecoveryProgress } from "@/lib/connection-recovery";
 import { eaLogo, robotBg } from "@/lib/branding";
 
-type AuthStage = "loading" | "error" | "access" | "pending" | "rejected" | "activate" | "app";
+type AuthStage = "deactivated" | "loading" | "error" | "access" | "pending" | "rejected" | "activate" | "app";
 
 export default function App() {
   useIosStandaloneZoom();
@@ -174,7 +175,7 @@ function EACloudApp({ onReady, onConnectionProgress, startupComplete }: { onRead
       if(typeof BroadcastChannel !== "undefined"){const c=new BroadcastChannel("ea-cloud-auth");c.postMessage("logout");c.close();}
     } catch { window.alert("Unable to sign out securely. Please retry."); }
   };
-  const clearAuth = () => {
+  const clearAuth = (stage: "access" | "deactivated" = "access") => {
     session.cancel();
     branding.cancel();
     try { localStorage.removeItem("appClientToken"); } catch {}
@@ -183,14 +184,14 @@ function EACloudApp({ onReady, onConnectionProgress, startupComplete }: { onRead
     setBgImageUrl(null);
     setMentorId(null);
     setMentorShape(undefined);
-    setAuthStage("access");
+    setAuthStage(stage);
   };
 
   useEffect(() => {
     const restore = (event?: Event) => {
       if (document.hidden || navigator.onLine === false) { session.pause(); branding.pause(); return; }
       if (event?.type === "pageshow" && !(event as PageTransitionEvent).persisted) return;
-      if (["app","loading","error"].includes(authStage)) {
+      if (["app","activate","loading","error"].includes(authStage)) {
         if (authStage === "app" && !brandingReady) { if (branding.progress.state === "paused") setLoadError(""); branding.resume(); branding.recheck(); return; }
         if (authStage === "error" && session.progress.state === "paused") { setLoadError(""); setAuthStage("loading"); }
         if (event && authStage === "app" && brandingReady) refreshBrandingAfterSession.current = true;
@@ -204,13 +205,16 @@ function EACloudApp({ onReady, onConnectionProgress, startupComplete }: { onRead
     const leave = () => { session.pause(); branding.pause(); };
     window.addEventListener("pagehide",leave);
     window.addEventListener("offline",leave);
+    const restricted = () => clearAuth("deactivated");
+    window.addEventListener("ea:access-deactivated", restricted);
     window.addEventListener("ea:session-invalidated",invalid);
     for (const name of ["online","focus","pageshow"]) window.addEventListener(name,restore);
     document.addEventListener("visibilitychange",restore);
-    const timer = window.setInterval(() => { if (authStage === "app") restore(); },20000);
+    const timer = window.setInterval(() => { if (authStage === "app" || authStage === "activate") restore(); },20000);
     return () => {
       window.removeEventListener("pagehide",leave);
       window.removeEventListener("offline",leave);
+      window.removeEventListener("ea:access-deactivated", restricted);
       window.removeEventListener("ea:session-invalidated",invalid);
       for (const name of ["online","focus","pageshow"]) window.removeEventListener(name,restore);
       document.removeEventListener("visibilitychange",restore);
@@ -294,6 +298,8 @@ function EACloudApp({ onReady, onConnectionProgress, startupComplete }: { onRead
       </div>
     );
   }
+
+  if (authStage === "deactivated") return <AppAccessDeactivated onLogout={signOut} />;
 
   // Auth screens — full screen, no bottom nav
   if (authStage === "access") {

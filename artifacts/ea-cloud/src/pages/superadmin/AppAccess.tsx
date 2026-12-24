@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { usePortalRedirect, useAuth } from "@/contexts/AuthContext";
-import { useGetAppAccessRequests, useApproveAppAccess, useRejectAppAccess, getGetAppAccessRequestsQueryKey } from "@workspace/api-client-react";
+import { useSetClientAppAccess, useGetAppAccessRequests, useApproveAppAccess, useRejectAppAccess, getGetAppAccessRequestsQueryKey } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckCircle, XCircle, Smartphone, Clock, Trash2 } from "lucide-react";
@@ -13,12 +13,19 @@ export default function SuperAdminAppAccess() {
   const { token } = useAuth();
   const queryClient = useQueryClient();
   const { data: requests, isLoading } = useGetAppAccessRequests();
+  const accessMutation = useSetClientAppAccess();
   const approveMutation = useApproveAppAccess();
   const rejectMutation = useRejectAppAccess();
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: getGetAppAccessRequestsQueryKey() });
+
+  const changeAccess = (id: number, email: string, enabled: boolean) => {
+    const action = enabled ? "Reactivate" : "Deactivate";
+    if (!window.confirm(`${action} app access for ${email}? Approval, payments and trading settings will stay unchanged.`)) return;
+    accessMutation.mutate({ id, data: { enabled } }, { onSettled: invalidate });
+  };
 
   const handleApprove = async (id: number) => {
     await approveMutation.mutateAsync({ id });
@@ -50,6 +57,8 @@ export default function SuperAdminAppAccess() {
     return "bg-amber-500/15 text-amber-400 border-amber-500/25";
   };
 
+  const [approvedOnly, setApprovedOnly] = useState(false);
+  const visibleRequests = (requests ?? []).filter(r => !approvedOnly || r.status === "approved");
   const pending = requests?.filter(r => r.status === "pending") || [];
 
   return (
@@ -67,7 +76,7 @@ export default function SuperAdminAppAccess() {
       )}
 
       {/* Pending */}
-      {pending.length > 0 && (
+      {!approvedOnly && pending.length > 0 && (
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="rounded-xl border border-white/8 bg-white/3 mb-5 overflow-hidden">
           <div className="px-5 py-3 border-b border-white/5">
             <h3 className="font-semibold text-white text-sm">Pending Requests</h3>
@@ -80,7 +89,7 @@ export default function SuperAdminAppAccess() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium text-white">{req.firstName} {req.lastName}</div>
-                  <div className="text-xs text-white/40">{req.email}</div>
+                  <div className="text-xs text-white/40 break-all">{req.email}</div>
                   <div className="text-[10px] text-white/25">{formatDistanceToNow(new Date(req.createdAt), { addSuffix: true })}</div>
                 </div>
                 <div className="flex gap-2 flex-shrink-0">
@@ -97,35 +106,45 @@ export default function SuperAdminAppAccess() {
         </motion.div>
       )}
 
+      {accessMutation.isError && (
+        <p role="alert" className="mb-3 text-sm text-red-400">Could not update app access. Check the current status and try again.</p>
+      )}
+
       {/* All Requests */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="rounded-xl border border-white/8 bg-white/3 overflow-hidden">
-        <div className="px-5 py-3 border-b border-white/5">
-          <h3 className="font-semibold text-white text-sm">All Requests</h3>
+        <div className="flex flex-wrap gap-2 px-5 py-3 border-b border-white/5">
+          {["All Requests", "Approved Clients"].map((label, index) => (
+            <Button key={label} size="sm" variant="ghost" aria-pressed={approvedOnly === (index === 1)}
+              className="text-white/60 aria-pressed:bg-purple-500/15 aria-pressed:text-purple-300"
+              onClick={() => setApprovedOnly(index === 1)}>
+              {label}
+            </Button>
+          ))}
         </div>
         {isLoading ? (
           <div className="p-6 space-y-3">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 bg-white/5 rounded animate-pulse" />)}</div>
-        ) : (requests || []).length === 0 ? (
+        ) : visibleRequests.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-white/20">
             <Smartphone className="w-10 h-10 mb-3 opacity-40" />
-            <p className="text-sm">No app access requests yet</p>
+            <p className="text-sm">{approvedOnly ? "No approved clients yet" : "No app access requests yet"}</p>
           </div>
         ) : (
           <div className="divide-y divide-white/4">
-            {(requests || []).map((req, i) => (
+            {visibleRequests.map((req, i) => (
               <motion.div key={req.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.04 }}>
-                <div className="p-4 flex items-center gap-4">
+                <div className="p-4 flex flex-wrap items-center gap-4">
                   <div className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-xs font-bold text-white/50 flex-shrink-0">
                     {req.firstName[0]}
                   </div>
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-36 break-words">
                     <div className="text-sm font-medium text-white">{req.firstName} {req.lastName}</div>
-                    <div className="text-xs text-white/40">{req.email}</div>
+                    <div className="text-xs text-white/40 break-all">{req.email}</div>
                     <div className="text-[10px] text-white/25 mt-0.5">{formatDistanceToNow(new Date(req.createdAt), { addSuffix: true })}</div>
                   </div>
                   <Badge className={`text-[10px] px-2 py-0.5 flex-shrink-0 ${statusBadge(req.status)}`}>{req.status}</Badge>
                   {req.copyingEnabled != null && (
                     <Badge className={`text-[10px] px-2 py-0.5 flex-shrink-0 ${req.copyingEnabled ? "bg-green-500/15 text-green-400 border-green-500/25" : "bg-amber-500/15 text-amber-400 border-amber-500/25"}`}>
-                      {req.copyingEnabled ? "ACTIVE" : "PAUSED"}
+                      {req.copyingEnabled ? "Copying active" : "Copying paused"}
                     </Badge>
                   )}
 
@@ -157,6 +176,20 @@ export default function SuperAdminAppAccess() {
                     </Button>
                   )}
                 </div>
+                {req.status === "approved" && typeof req.appAccessEnabled === "boolean" && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-4 sm:pl-16">
+                    <span className="text-xs text-white/60">
+                      App access: <strong className={req.appAccessEnabled ? "text-green-400" : "text-red-400"}>
+                        {req.appAccessEnabled ? "Active" : "Deactivated"}
+                      </strong>
+                    </span>
+                    <Button size="sm" disabled={accessMutation.isPending}
+                      onClick={() => changeAccess(req.id, req.email, !req.appAccessEnabled)}
+                      className={req.appAccessEnabled ? "bg-red-700 hover:bg-red-600 text-white" : "bg-green-700 hover:bg-green-600 text-white"}>
+                      {req.appAccessEnabled ? "Deactivate App Access" : "Reactivate App Access"}
+                    </Button>
+                  </div>
+                )}
               </motion.div>
             ))}
           </div>

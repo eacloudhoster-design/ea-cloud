@@ -32,6 +32,7 @@ import type {
   BrokerServerInput,
   BrokerServerUpdate,
   Client,
+  ClientAccessUpdate,
   ClientSymbolConfig,
   DashboardStats,
   Ea,
@@ -52,6 +53,7 @@ import type {
   Mt5Disconnect200,
   RegisterInput,
   RejectMentorInput,
+  SetClientAppAccess200,
   SignalQueue,
   StrikeInput,
   SuperAdminDashboard,
@@ -2166,6 +2168,93 @@ export function useGetAppAccessRequests<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Set app access for an approved client
+ */
+export const getSetClientAppAccessUrl = (id: number) => {
+  return `/api/superadmin/app-access/${id}/access`;
+};
+
+export const setClientAppAccess = async (
+  id: number,
+  clientAccessUpdate: ClientAccessUpdate,
+  options?: RequestInit,
+): Promise<SetClientAppAccess200> => {
+  return customFetch<SetClientAppAccess200>(getSetClientAppAccessUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(clientAccessUpdate),
+  });
+};
+
+export const getSetClientAppAccessMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setClientAppAccess>>,
+    TError,
+    { id: number; data: BodyType<ClientAccessUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setClientAppAccess>>,
+  TError,
+  { id: number; data: BodyType<ClientAccessUpdate> },
+  TContext
+> => {
+  const mutationKey = ["setClientAppAccess"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setClientAppAccess>>,
+    { id: number; data: BodyType<ClientAccessUpdate> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return setClientAppAccess(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetClientAppAccessMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setClientAppAccess>>
+>;
+export type SetClientAppAccessMutationBody = BodyType<ClientAccessUpdate>;
+export type SetClientAppAccessMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Set app access for an approved client
+ */
+export const useSetClientAppAccess = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setClientAppAccess>>,
+    TError,
+    { id: number; data: BodyType<ClientAccessUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setClientAppAccess>>,
+  TError,
+  { id: number; data: BodyType<ClientAccessUpdate> },
+  TContext
+> => {
+  return useMutation(getSetClientAppAccessMutationOptions(options));
+};
 
 /**
  * @summary Approve app access

@@ -108,6 +108,7 @@ export async function verifyBrowserSession(
   }
   return {
     id: account.id,
+    appAccessEnabled: kind !== "client" || account.app_access_enabled === true,
     role: kind === "client" ? "client" : account.role,
     status: account.status,
     hash: hash(token),
@@ -145,6 +146,11 @@ export async function revokeBrowserSessions(req: Request, res: Response) {
   });
   res.setHeader("Cache-Control", "no-store");
 }
+export function denyAppAccess(res: Response) {
+  res.setHeader("Cache-Control", "no-store");
+  res.status(403).json({ code: "APP_ACCESS_DEACTIVATED", error: "App Access Deactivated" });
+}
+
 /** The sole browser credential boundary. Legacy identity strings are never credentials.
  * Existing feature handlers receive an internal identity header ONLY after cookie verification.
  * Scanner management retains its independently verified short-lived step-up credential.
@@ -172,6 +178,11 @@ export async function browserSessionMiddleware(
     const principal = await verifyBrowserSession(req, kind);
     if (principal) {
       res.setHeader("Cache-Control", "no-store");
+      // Preserve the session for reactivation. Allow logout and switching accounts.
+      if (!principal.appAccessEnabled && !/^\/app\/(logout|login|login-by-email|register)\/?$/.test(req.path)) {
+        denyAppAccess(res);
+        return;
+      }
       // Pending accounts may inspect their identity/setup, never portal resources.
       if (
         kind === "portal" &&

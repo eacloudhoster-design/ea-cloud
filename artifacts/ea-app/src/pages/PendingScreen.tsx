@@ -71,8 +71,11 @@ export default function PendingScreen({ status: initialStatus, token, onApproved
     setChecking(true);
     try {
       const res = await fetch("/api/app/me", { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) return;
       const client = await res.json();
+      if (!res.ok) {
+        if (client.code === "APP_ACCESS_DEACTIVATED") window.dispatchEvent(new Event("ea:access-deactivated"));
+        return;
+      }
       setStatus(client.status);
       if (client.status === "approved") onApproved(null);
     } catch {}

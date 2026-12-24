@@ -483,6 +483,7 @@ export const UpdateMentorLicenseLimitResponse = zod.object({
  * @summary Get all app access requests
  */
 export const GetAppAccessRequestsResponseItem = zod.object({
+  appAccessEnabled: zod.boolean().optional(),
   id: zod.number(),
   firstName: zod.string(),
   lastName: zod.string(),
@@ -496,6 +497,22 @@ export const GetAppAccessRequestsResponse = zod.array(
 );
 
 /**
+ * @summary Set app access for an approved client
+ */
+export const SetClientAppAccessParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SetClientAppAccessBody = zod.object({
+  enabled: zod.boolean(),
+});
+
+export const SetClientAppAccessResponse = zod.object({
+  id: zod.number(),
+  appAccessEnabled: zod.boolean(),
+});
+
+/**
  * @summary Approve app access
  */
 export const ApproveAppAccessParams = zod.object({
@@ -503,6 +520,7 @@ export const ApproveAppAccessParams = zod.object({
 });
 
 export const ApproveAppAccessResponse = zod.object({
+  appAccessEnabled: zod.boolean().optional(),
   id: zod.number(),
   firstName: zod.string(),
   lastName: zod.string(),
@@ -520,6 +538,7 @@ export const RejectAppAccessParams = zod.object({
 });
 
 export const RejectAppAccessResponse = zod.object({
+  appAccessEnabled: zod.boolean().optional(),
   id: zod.number(),
   firstName: zod.string(),
   lastName: zod.string(),

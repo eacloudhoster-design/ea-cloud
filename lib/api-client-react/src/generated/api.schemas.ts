@@ -277,6 +277,10 @@ export interface SignalQueue {
   recent: SignalQueueItem[];
 }
 
+export interface ClientAccessUpdate {
+  enabled: boolean;
+}
+
 export type AppAccessRequestStatus =
   (typeof AppAccessRequestStatus)[keyof typeof AppAccessRequestStatus];
 
@@ -287,6 +291,7 @@ export const AppAccessRequestStatus = {
 } as const;
 
 export interface AppAccessRequest {
+  appAccessEnabled?: boolean;
   id: number;
   firstName: string;
   lastName: string;
@@ -679,6 +684,11 @@ export interface UploadUrlResponse {
 export interface ErrorEnvelope {
   error: string;
 }
+
+export type SetClientAppAccess200 = {
+  id: number;
+  appAccessEnabled: boolean;
+};
 
 export type Mt5Disconnect200 = {
   connected?: boolean;

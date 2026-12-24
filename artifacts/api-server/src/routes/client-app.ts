@@ -1,5 +1,5 @@
 import { reportSessionFailure } from "../lib/session-diagnostics";
-import { issueBrowserSession, revokeBrowserSessions, identityHint } from "../lib/browser-session";
+import { denyAppAccess, issueBrowserSession, revokeBrowserSessions, identityHint } from "../lib/browser-session";
 import {issuePushSession} from "../lib/push-session";
 import { requireAppSession } from "../middlewares/app-session";
 import { resolveAppSessionAccess } from "../lib/app-session-access";
@@ -119,6 +119,8 @@ router.post(["/app/login", "/app/login-by-email"], async (req, res) => {
     const [client] = await db.select().from(appAccessTable)
       .where(and(eq(appAccessTable.email, email.toLowerCase()), eq(appAccessTable.password, hashPassword(password)))).limit(1);
     if (!client) { res.status(401).json({ error: "Invalid credentials" }); return; }
+
+    if (!client.appAccessEnabled) { denyAppAccess(res); return; }
 
     // Credentials may open the existing activation screen, but only a verified
     // licence opens the app. This keeps renewals possible after session revocation.

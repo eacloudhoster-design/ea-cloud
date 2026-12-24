@@ -1,4 +1,4 @@
-import { verifyBrowserSession, trustedBrowserOrigin } from "../lib/browser-session";
+import { denyAppAccess, verifyBrowserSession, trustedBrowserOrigin } from "../lib/browser-session";
 import { reportSessionFailure } from "../lib/session-diagnostics";
 import { db, appAccessTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
@@ -15,6 +15,7 @@ export async function requireAppSession(req: any, res: any, next: any) {
     const principal = await verifyBrowserSession(req, "client");
     if (!principal) {res.status(401).json({error:"Sign in to EA Cloud.",code:"SESSION_REQUIRED"});return;}
     const [client] = await db.select().from(appAccessTable).where(eq(appAccessTable.id, principal.id)).limit(1);
+    if (client && !client.appAccessEnabled) { denyAppAccess(res); return; }
     const access = await resolveAppSessionAccess(client);
     if ("code" in access) {
       req.log?.warn?.({ event: "app_session_denied", code: access.code, clientId: principal.id }, "Application session denied");
