@@ -233,7 +233,7 @@ try {
         ),
     );
     assert.equal(
-      await p.locator("#hero-title").innerText(),
+      await p.locator("#hero-title img").getAttribute("alt"),
       "EA HOST",
     );
     assert.equal(await p.locator(".hero-showcase img").count(), 3);

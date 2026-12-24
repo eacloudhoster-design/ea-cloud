@@ -61,9 +61,9 @@ try {
     }
     const heading = p.getByRole("heading", { name: "EA HOST", exact: true });
     assert.equal(await heading.count(), 1);
-    const artwork = p.locator(".public-brand img");
+    const artwork = heading.locator("img.hero-wordmark");
     await artwork.evaluate((el) => el.decode());
-    assert.equal(await heading.innerText(), "EA HOST");
+    assert.equal(await artwork.getAttribute("src"), "/ea-host-wordmark.svg");
     assert.equal(await p.locator(".hero-title-period").count(), 0);
     assert.equal(
       await p.locator(".public-brand img").getAttribute("src"),

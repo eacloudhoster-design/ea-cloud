@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1016 168" width="1016" height="168">
+  <title>EA HOST</title>
+  <defs>
+    <linearGradient id="red" x2="0" y2="1">
+      <stop stop-color="#ff2929"/><stop offset=".45" stop-color="#e10000"/><stop offset="1" stop-color="#720000"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#ffb3aa"/><stop offset=".4" stop-color="#ff2828"/><stop offset="1" stop-color="#db0000"/>
+    </linearGradient>
+    <linearGradient id="silver" gradientUnits="userSpaceOnUse" x2="0" y1="32" y2="153">
+      <stop stop-color="#d2d2d2"/><stop offset=".3" stop-color="#aaa"/><stop offset=".8" stop-color="#454545"/><stop offset="1" stop-color="#292929"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#red)" stroke="url(#rim)" stroke-width="2">
+    <path d="M45 7H231L203 40H78L74 58L37 69H182L156 99H65L59 127H184L159 156H12Z"/>
+    <path d="M187 156L309 7H350L425 156H305L286 139L316 105L341 127H367L326 46L238 156Z"/>
+  </g>
+  <g transform="translate(8) skewX(-12)" fill="url(#silver)" stroke="#eee" stroke-width="1.6">
+    <path d="M487 32H514V57H487ZM487 69H514V80H574V32H601V153H574V105H514V153H487Z"/>
+    <path fill-rule="evenodd" d="M616 57L638 32H716L738 50V133L718 153H634L616 135V69H643V125L648 129H705L711 123V62L705 57Z"/>
+    <path d="M752 57L774 32H868V57H752ZM752 69H779V80H845L864 99V133L844 153H747L764 129H832L837 124V105H772L752 87Z"/>
+    <path d="M882 32H1001V57H882ZM928 69H955V137L928 153Z"/>
+  </g>
+  <path fill="#de1014" d="M906 154L934 137V154Z"/>
+</svg>

@@ -131,7 +131,7 @@ try {
       );
     }
     assert.equal(
-      await page.locator("#hero-title").innerText(),
+      await page.locator("#hero-title img").getAttribute("alt"),
       "EA HOST",
     );
     const entrance = await page
