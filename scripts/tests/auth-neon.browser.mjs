@@ -103,7 +103,7 @@ try {
     );
     assert.equal(
       await p.locator(".mentor-login-logo").getAttribute("src"),
-      "/ea-cloud-nav-logo.png",
+      "/ea-host-logo.png",
     );
     assert.equal(
       await p.locator(".mentor-login-neon").getAttribute("preserveAspectRatio"),

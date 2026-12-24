@@ -239,7 +239,7 @@ try {
     assert.equal(await p.locator(".hero-showcase img").count(), 3);
     assert.equal(
       await p.locator(".public-brand img").getAttribute("src"),
-      "/ea-cloud-nav-logo.png",
+      "/ea-host-logo.png",
     );
     assert.equal(
       await p.locator(".hero-copy a").nth(0).getAttribute("href"),
@@ -300,7 +300,7 @@ try {
       0,
     );
     const logo = p.locator("img.ring-2");
-    assert.equal(await logo.getAttribute("src"), "/ea-cloud-nav-logo.png");
+    assert.equal(await logo.getAttribute("src"), "/ea-host-logo.png");
     const rect = await logo.boundingBox();
     assert.equal(rect.width, 80);
     assert.equal(rect.height, 80);

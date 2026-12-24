@@ -11,7 +11,7 @@ import json
 
 root = Path(__file__).resolve().parents[2]
 public = root / "artifacts/ea-cloud/public"
-source = public / "ea-cloud-nav-logo.png"
+source = public / "ea-host-logo.png"
 version = hashlib.sha256(source.read_bytes()).hexdigest()[:12]
 artwork = Image.open(source).convert("RGB")
 
@@ -60,7 +60,7 @@ for item in data["icons"]:
 app_manifest.write_text(json.dumps(data, indent=2) + "\n")
 for entry in (public.parent / "index.html", app.parent / "index.html"):
     html = re.sub(
-        r'((?:favicon\.(?:ico|svg)|ea-cloud-icon-\d+\.png|apple-touch-icon\.png|(?:site|manifest)\.webmanifest))(?:\?v=[a-z0-9]+)?(?=")',
+        r'((?:favicon\.(?:ico|svg)|ea-cloud-icon-\d+\.png|apple-touch-icon\.png|site\.webmanifest))(?:\?v=[a-z0-9]+)?(?=")',
         lambda match: match[1] + "?v=" + version,
         entry.read_text(),
     )

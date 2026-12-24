@@ -5,13 +5,13 @@
   "display": "browser",
   "icons": [
     {
-      "src": "/ea-cloud-icon-192.png?v=a96d1d637e6d",
+      "src": "/ea-cloud-icon-192.png?v=c1a62f5a9a25",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/ea-cloud-icon-512.png?v=a96d1d637e6d",
+      "src": "/ea-cloud-icon-512.png?v=c1a62f5a9a25",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

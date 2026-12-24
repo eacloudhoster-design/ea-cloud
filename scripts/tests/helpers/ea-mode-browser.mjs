@@ -11,7 +11,7 @@ export async function verifyModeBrowser(app,engine){
  assert.ok(['localhost','127.0.0.1'].includes(new URL(origin).hostname));
  const output='work/ea-mode-tests';await mkdir(output,{recursive:true});
  const picture=await readFile('artifacts/ea-cloud/public/default-robot.jpg');
- const pictures=await Promise.all(['artifacts/ea-cloud/public/default-robot.jpg','artifacts/ea-app/public/apple-touch-icon.jpeg','artifacts/ea-cloud/public/ea-cloud-logo.jpeg','artifacts/ea-cloud/public/opengraph.jpg'].map(path=>readFile(path)));
+ const pictures=await Promise.all(['artifacts/ea-cloud/public/default-robot.jpg','scripts/tests/fixtures/legacy-brand/apple-touch-icon.jpeg','scripts/tests/fixtures/legacy-brand/ea-cloud-logo.jpeg','scripts/tests/fixtures/legacy-brand/opengraph.jpg'].map(path=>readFile(path)));
  const bucket=new Map();const mutations=[];const nativeFetch=globalThis.fetch;
  globalThis.fetch=async(input,init)=>{
   if(new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url).host==='backend.fixture')return Response.json({id:5,role:'mentor',status:'approved'});

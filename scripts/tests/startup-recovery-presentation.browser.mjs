@@ -38,12 +38,12 @@ const css = await readFile(
   "artifacts/ea-app/src/components/StartupSplash.css",
   "utf8",
 );
-const logo = await readFile("artifacts/ea-app/public/ea-cloud-nav-logo.png");
+const logo = await readFile("artifacts/ea-app/public/ea-host-logo.png");
 const server = http.createServer((req, res) => {
   if (req.url === "/test.js") {
     res.setHeader("Content-Type", "text/javascript");
     res.end(compiled.outputFiles[0].contents);
-  } else if (req.url === "/ea-cloud-nav-logo.png") {
+  } else if (req.url === "/ea-host-logo.png") {
     res.setHeader("Content-Type", "image/png");
     res.end(logo);
   } else {

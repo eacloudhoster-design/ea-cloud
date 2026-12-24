@@ -33,14 +33,14 @@
     <link rel="apple-touch-startup-image" href="%BASE_URL%launch/black-2868x1320.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" />
     <!-- EA_BLACK_LAUNCH_IMAGES_END -->
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
-    <link rel="preload" as="image" href="%BASE_URL%ea-cloud-nav-logo.png" fetchpriority="high" />
+    <link rel="preload" as="image" href="%BASE_URL%ea-host-logo.png" fetchpriority="high" />
     <!-- Paint the brand mark before the application module arrives.
          :empty hands off atomically when React mounts; no second overlay or timer. -->
     <style id="ea-startup-first-paint">
       #root:empty { background-color: #000; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; }
       #root:empty::before {
         content: ""; width: min(84vw, 460px, 140vh); aspect-ratio: 1254 / 690;
-        background: url("/ea-cloud-nav-logo.png") center / contain no-repeat;
+        background: url("/ea-host-logo.png") center / contain no-repeat;
         transform: scale(.88);
       }
       @media (prefers-reduced-motion: reduce) { #root:empty::before { transform: none; } }
@@ -54,14 +54,14 @@
     <meta property="og:description" content="EA Host App — Manage your account, view trading activity and connect with your mentor." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="EA Host" />
-    <meta property="og:image" content="https://ea-cloud-website.pages.dev/ea-cloud-icon-512.png?v=host1" />
+    <meta property="og:image" content="https://ea-cloud-website.pages.dev/ea-cloud-icon-512.png?v=c1a62f5a9a25" />
     <meta property="og:image:alt" content="EA Host" />
-    <meta name="twitter:image" content="https://ea-cloud-website.pages.dev/ea-cloud-icon-512.png?v=host1" />
+    <meta name="twitter:image" content="https://ea-cloud-website.pages.dev/ea-cloud-icon-512.png?v=c1a62f5a9a25" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="EA Host App" />
     <meta name="twitter:description" content="EA Host App — Manage your account, view trading activity and connect with your mentor." />
-    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg?v=c1a62f5a9a25" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png?v=c1a62f5a9a25" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">

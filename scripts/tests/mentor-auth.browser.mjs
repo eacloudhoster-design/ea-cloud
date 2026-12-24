@@ -66,7 +66,7 @@ try {
       assert.equal(await image.count(), 1);
       assert.equal(
         await image.getAttribute("src"),
-        "/ea-cloud-nav-logo.png",
+        "/ea-host-logo.png",
       );
       await image.evaluate((el) => el.decode());
       const size = await image.boundingBox();
