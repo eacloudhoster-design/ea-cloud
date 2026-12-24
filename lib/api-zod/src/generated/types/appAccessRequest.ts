@@ -8,6 +8,7 @@
 import type { AppAccessRequestStatus } from "./appAccessRequestStatus";
 
 export interface AppAccessRequest {
+  appAccessEnabled?: boolean;
   id: number;
   firstName: string;
   lastName: string;

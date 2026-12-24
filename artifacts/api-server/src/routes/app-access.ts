@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { db, appAccessTable, licensesTable, clientSettingsTable } from "@workspace/db";
+import { disconnectAppClient } from "../ws";
+import { db, appAccessAuditTable, appAccessTable, licensesTable, clientSettingsTable } from "@workspace/db";
 import { eq, and, ilike, desc } from "drizzle-orm";
 import { requireSuperAdmin, type AuthRequest } from "../middlewares/auth";
 
@@ -16,6 +17,7 @@ router.get("/superadmin/app-access", requireSuperAdmin, async (req: AuthRequest,
         lastName: appAccessTable.lastName,
         email: appAccessTable.email,
         status: appAccessTable.status,
+        appAccessEnabled: appAccessTable.appAccessEnabled,
         createdAt: appAccessTable.createdAt,
         copyingEnabled: clientSettingsTable.copyingEnabled,
       })
@@ -25,11 +27,44 @@ router.get("/superadmin/app-access", requireSuperAdmin, async (req: AuthRequest,
     res.json(requests.map(r => ({
       id: r.id, firstName: r.firstName, lastName: r.lastName,
       email: r.email, status: r.status, createdAt: r.createdAt,
+      appAccessEnabled: r.appAccessEnabled,
       copyingEnabled: r.copyingEnabled ?? null,
     })));
   } catch (err) {
     req.log.error({ err }, "GetAppAccess error");
     res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/superadmin/app-access/:id/access", requireSuperAdmin, async (req: AuthRequest, res) => {
+  const id = Number(req.params.id);
+  const enabled = req.body?.enabled;
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647 || typeof enabled !== "boolean") {
+    res.status(400).json({ error: "Invalid client or access status." });
+    return;
+  }
+  try {
+    const changed = await db.transaction(async tx => {
+      // Compare and set so concurrent requests cannot duplicate audit entries.
+      const [row] = await tx.update(appAccessTable).set({ appAccessEnabled: enabled })
+        .where(and(eq(appAccessTable.id, id), eq(appAccessTable.status, "approved"),
+          eq(appAccessTable.appAccessEnabled, !enabled)))
+        .returning({ id: appAccessTable.id });
+      if (!row) return false;
+      await tx.insert(appAccessAuditTable).values({
+        actorId: req.userId!, clientId: id, previousEnabled: !enabled, enabled,
+      });
+      return true;
+    });
+    if (!changed) {
+      res.status(409).json({ error: "Application or access status changed. Refresh and try again." });
+      return;
+    }
+    if (!enabled) disconnectAppClient(id);
+    res.json({ id, appAccessEnabled: enabled });
+  } catch (err) {
+    req.log.error({ err }, "App access update failed");
+    res.status(500).json({ error: "Unable to change app access." });
   }
 });
 

@@ -6,7 +6,7 @@ import { resolveAppSessionAccess } from "./lib/app-session-access";
 import { WebSocketServer, WebSocket } from "ws";
 import { type IncomingMessage } from "http";
 import { db, appAccessTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { logger } from "./lib/logger";
 
 interface ClientConnection {
@@ -18,6 +18,14 @@ interface ClientConnection {
 }
 
 const connections = new Map<WebSocket, ClientConnection>();
+
+export function disconnectAppClient(clientId: number) {
+  for (const [ws, connection] of connections) {
+    if (connection.clientId !== clientId) continue;
+    connections.delete(ws);
+    ws.close(4003, "APP_ACCESS_DEACTIVATED");
+  }
+}
 
 export function createWsServer(server: import("http").Server) {
   const wss = new WebSocketServer({ server, path: "/api/ws" });
@@ -63,6 +71,10 @@ export function createWsServer(server: import("http").Server) {
         .from(appAccessTable)
         .where(eq(appAccessTable.id, principal.id))
         .limit(1);
+      if (client && !client.appAccessEnabled) {
+        ws.close(4003, "APP_ACCESS_DEACTIVATED");
+        return;
+      }
       const access = await resolveAppSessionAccess(client);
       if ("code" in access) {
         ws.close(1008, "Application session is no longer valid");
@@ -120,6 +132,10 @@ export function createWsServer(server: import("http").Server) {
             { headers: { cookie: connection.cookie } },
             "client",
           );
+          if (session && !session.appAccessEnabled) {
+            disconnectAppClient(connection.clientId);
+            continue;
+          }
           if (!session) {
             connections.delete(ws);
             ws.close(1008, "Session ended");
@@ -162,33 +178,43 @@ export function createWsServer(server: import("http").Server) {
   return wss;
 }
 
-export function broadcastToMentorClients(mentorId: number, payload: unknown) {
+// A socket may live on a different API instance from the admin request.
+// Check all recipients in one read before delivery, without blocking the caller.
+function broadcast(payload: unknown, accepts: (connection: ClientConnection) => boolean) {
+  const recipients = [...connections.values()].filter(
+    connection => accepts(connection) && connection.ws.readyState === WebSocket.OPEN,
+  );
+  if (!recipients.length) return 0;
   const message = JSON.stringify(payload);
-  let count = 0;
-  for (const [ws, conn] of connections) {
-    if (conn.mentorId === mentorId && ws.readyState === WebSocket.OPEN) {
-      ws.send(message);
-      count++;
-    }
-  }
-  logger.info({ mentorId, recipients: count }, "Trade signal broadcast");
+  const ids = [...new Set(recipients.map(connection => connection.clientId))];
+  void db.select({ id: appAccessTable.id, enabled: appAccessTable.appAccessEnabled })
+    .from(appAccessTable)
+    .where(inArray(appAccessTable.id, ids))
+    .then(rows => {
+      const enabled = new Set(rows.filter(row => row.enabled).map(row => row.id));
+      for (const connection of recipients) {
+        const { ws, clientId } = connection;
+        if (connections.get(ws) !== connection || ws.readyState !== WebSocket.OPEN) continue;
+        if (!enabled.has(clientId)) {
+          disconnectAppClient(clientId);
+          continue;
+        }
+        ws.send(message);
+      }
+    })
+    .catch(() => logger.warn({ event: "app_access_check_failed" }, "Skipped WebSocket delivery"));
+  return recipients.length;
+}
+
+export function broadcastToMentorClients(mentorId: number, payload: unknown) {
+  const queued = broadcast(payload, connection => connection.mentorId === mentorId);
+  logger.info({ mentorId, queued }, "Trade signal broadcast queued");
 }
 
 export function broadcastToClient(clientId: number, payload: unknown) {
-  const message = JSON.stringify(payload);
-  let count = 0;
-  for (const [ws, conn] of connections) {
-    if (conn.clientId === clientId && ws.readyState === WebSocket.OPEN) {
-      ws.send(message);
-      count++;
-    }
-  }
-  return count;
+  return broadcast(payload, connection => connection.clientId === clientId);
 }
 
 export function broadcastAll(payload: unknown) {
-  const message = JSON.stringify(payload);
-  for (const [ws] of connections) {
-    if (ws.readyState === WebSocket.OPEN) ws.send(message);
-  }
+  broadcast(payload, () => true);
 }

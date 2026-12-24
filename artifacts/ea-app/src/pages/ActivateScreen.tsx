@@ -32,6 +32,10 @@ export default function ActivateScreen({ token, onActivated, onLogout }: Activat
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.code === "APP_ACCESS_DEACTIVATED") {
+          window.dispatchEvent(new Event("ea:access-deactivated"));
+          return;
+        }
         setError(data.error || "Activation failed");
         return;
       }

@@ -5,6 +5,7 @@ import { sessionFixture } from "./helpers/browser-session-fixture.mjs";
 test(
   "persistent cookie sessions, revocation, expiry, renewal and role isolation",
   {
+    timeout: 30000,
     skip:
       !process.env.PGLITE_MODULE &&
       "Set PGLITE_MODULE for disposable PostgreSQL tests",
@@ -72,6 +73,13 @@ test(
         (await call("/api/app/me", { headers: { cookie } })).status,
         401,
       );
+      const changeAccess = (cookie, enabled, id = 10) =>
+        call(`/api/superadmin/app-access/${id}/access`, {
+          method: "PATCH",
+          headers: { cookie, "content-type": "application/json" },
+          body: JSON.stringify({ enabled }),
+        });
+      assert.equal((await changeAccess(cookie, false)).status, 403);
       const query = globalThis.__sessionPool.query;
       globalThis.__sessionPool.query = async () => {
         throw Error("simulated database outage");
@@ -142,6 +150,62 @@ test(
           .status,
         401,
       );
+      // Audit storage failures must roll back the access change.
+      await engine.exec("ALTER TABLE app_access_audit RENAME TO unavailable_audit");
+      assert.equal((await changeAccess(cookie, false)).status, 500);
+      await engine.exec("ALTER TABLE unavailable_audit RENAME TO app_access_audit");
+      assert.equal((await call("/api/app/me", { headers: { cookie: clientCookie } })).status, 200);
+
+      const accessSocket = new WebSocket(
+        `ws://127.0.0.1:${server.address().port}/api/ws`,
+        { headers: { cookie: clientCookie } },
+      );
+      await new Promise(resolve => accessSocket.once("message", resolve));
+      const disconnected = new Promise(resolve => accessSocket.once("close", resolve));
+      const me = () => call("/api/app/me", { headers: { cookie: clientCookie } });
+      const before = await (await me()).json();
+      assert.equal((await changeAccess(cookie, false, 11)).status, 409);
+      assert.equal((await changeAccess(cookie, false)).status, 200);
+      assert.equal(await disconnected, 4003);
+      assert.equal((await changeAccess(cookie, false)).status, 409);
+      for (const path of ["/api/app/me", "/api/app/session-test", "/api/client/session-test"]) {
+        const denied = await call(path, { headers: { cookie: clientCookie } });
+        assert.equal(denied.status, 403);
+        assert.equal((await denied.json()).code, "APP_ACCESS_DEACTIVATED");
+      }
+      const deniedLogin = await call("/api/app/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "client@example.invalid", password: "Test-only-pass-123!" }),
+      });
+      assert.equal(deniedLogin.status, 403);
+      assert.equal(deniedLogin.headers.get("set-cookie"), null);
+      assert.equal((await changeAccess(cookie, true)).status, 200);
+      assert.deepEqual(await (await me()).json(), before);
+      const audit = await engine.query("SELECT actor_id,client_id,previous_enabled,enabled FROM app_access_audit ORDER BY id");
+      assert.deepEqual(audit.rows, [
+        { actor_id: 2, client_id: 10, previous_enabled: true, enabled: false },
+        { actor_id: 2, client_id: 10, previous_enabled: false, enabled: true },
+      ]);
+
+      // Simulate another API process committing a restriction without a local close event.
+      const remote = new WebSocket(
+        `ws://127.0.0.1:${server.address().port}/api/ws`,
+        { headers: { cookie: clientCookie } },
+      );
+      await new Promise(resolve => remote.once("message", resolve));
+      const allowedMessage = new Promise(resolve => remote.once("message", resolve));
+      api.broadcastToClient(10, { type: "allowed" });
+      assert.deepEqual(JSON.parse((await allowedMessage).toString()), { type: "allowed" });
+      const received = [];
+      remote.on("message", data => received.push(data));
+      const remoteClosed = new Promise(resolve => remote.once("close", resolve));
+      await engine.exec("UPDATE app_access SET app_access_enabled=false WHERE id=10");
+      api.broadcastToClient(10, { type: "test" });
+      assert.equal(await remoteClosed, 4003);
+      assert.deepEqual(received, []);
+      await engine.exec("UPDATE app_access SET app_access_enabled=true WHERE id=10");
+
       const socket = new WebSocket(
         `ws://127.0.0.1:${server.address().port}/api/ws`,
         { headers: { cookie: clientCookie } },
@@ -227,6 +291,7 @@ test(
         401,
       );
     } finally {
+      for (const socket of wss.clients) socket.terminate();
       await new Promise((r) => wss.close(r));
       await new Promise((r) => server.close(r));
       await engine.close();
