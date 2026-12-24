@@ -63,7 +63,7 @@ export const AppContext = createContext<AppSettings>({
   setShapeStyle: () => {},
   mtConnected: false,
   setMtConnected: () => {},
-  eaName: "EA Cloud Pro",
+  eaName: "EA Host Pro",
   eaTagline: "@ea_cloud",
   eaSymbols: ["EURUSD", "GBPUSD", "XAUUSD"],
   bgImageUrl: null,

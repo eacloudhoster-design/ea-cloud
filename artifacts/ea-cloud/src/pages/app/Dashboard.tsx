@@ -411,8 +411,8 @@ export default function AppDashboard() {
   const mentor = data?.mentor;
   const eas = data?.eas ?? [];
   const heroImage = mentor?.backgroundImageUrl || "/default-robot.jpg";
-  const robotName = mentor?.robotName || activeEa?.name || "EA CLOUD BOT";
-  const mentorName = mentor?.mentorName || "EA Cloud";
+  const robotName = mentor?.robotName || activeEa?.name || "EA HOST BOT";
+  const mentorName = mentor?.mentorName || "EA Host";
   const tagline = mentor?.robotTagline || "AI Trading Engine · Online";
 
   return (
@@ -426,8 +426,8 @@ export default function AppDashboard() {
       {/* Header bar */}
       <div className="flex items-center justify-between px-4 pt-4 pb-2 relative z-10">
         <div className="flex items-center gap-2">
-          <img src={logo} alt="EA Cloud" className="w-8 h-8 rounded-full object-cover ring-1 ring-primary/40" />
-          <span className="text-white/60 text-xs font-medium">EA CLOUD</span>
+          <img src={logo} alt="EA Host" className="w-8 h-8 rounded-xl object-contain ring-1 ring-primary/40" />
+          <span className="text-white/60 text-xs font-medium">EA HOST</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 border border-green-500/20">
@@ -579,7 +579,7 @@ export default function AppDashboard() {
 
               {/* Powered by */}
               <div className="text-center">
-                <span className="text-white/20 text-xs">Powered by <span className="text-primary/60 font-semibold">EA Cloud</span></span>
+                <span className="text-white/20 text-xs">Powered by <span className="text-primary/60 font-semibold">EA Host</span></span>
               </div>
 
               {/* ─── ROBOT LIST ─── */}

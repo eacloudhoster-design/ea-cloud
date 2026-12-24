@@ -96,7 +96,7 @@ function EACloudApp({ onReady, onConnectionProgress, startupComplete }: { onRead
   const [botFont, setBotFont] = useFontPreference(clientToken);
   const [mtConnected, setMtConnected] = useState(false);
 
-  const [eaName, setEaName] = useState("EA Cloud Pro");
+  const [eaName, setEaName] = useState("EA Host Pro");
   const [eaTagline, setEaTagline] = useState("@ea_cloud");
   const [eaSymbols, setEaSymbols] = useState<string[]>(["EURUSD", "GBPUSD", "XAUUSD"]);
   const [mentorId, setMentorId] = useState<number|null>(null);
@@ -294,7 +294,7 @@ function EACloudApp({ onReady, onConnectionProgress, startupComplete }: { onRead
             if (authStage === "app") { setLoadError(""); branding.retry(); }
             else { setLoadError(""); setAuthStage("loading"); session.retry(); }
           }}>Retry</button>
-        </div> : <><img src={eaLogo} alt="Preparing EA Cloud" style={{ width: "min(39.375vw, 157.5px)", height: "auto" }} /><div style={{position:"absolute", left:0, right:0, bottom:"max(32px, env(safe-area-inset-bottom))", maxWidth:430, margin:"0 auto"}}><StartupConnectionStatus progress={connectionProgress}/></div></>}
+        </div> : <><img src={eaLogo} alt="Preparing EA Host" style={{ width: "min(39.375vw, 157.5px)", height: "auto" }} /><div style={{position:"absolute", left:0, right:0, bottom:"max(32px, env(safe-area-inset-bottom))", maxWidth:430, margin:"0 auto"}}><StartupConnectionStatus progress={connectionProgress}/></div></>}
       </div>
     );
   }

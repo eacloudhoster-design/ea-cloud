@@ -186,7 +186,7 @@ try {
       "USD 1,250.00",
       "USD 1,260.00",
       "+USD 10.00",
-      "Powered by EA Cloud",
+      "Powered by EA Host",
       "Fixture event 24",
     ])
       assert(texts.includes(text), text);

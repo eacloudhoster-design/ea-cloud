@@ -102,7 +102,7 @@ export default function SuperAdminBrokerServers() {
           <ShieldCheck className="w-6 h-6 text-purple-400" />
           <h1 className="text-2xl font-bold text-white">Broker Whitelist</h1>
         </div>
-        <p className="text-white/40 text-sm">Manage approved MT5 brokers and servers. Only whitelisted servers can connect to EA Cloud.</p>
+        <p className="text-white/40 text-sm">Manage approved MT5 brokers and servers. Only whitelisted servers can connect to EA Host.</p>
       </motion.div>
 
       {/* Stats row */}

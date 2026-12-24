@@ -175,7 +175,7 @@ export default function LiveShot({ onClose }: { onClose: () => void }) {
           <ArrowLeft size={22} />
         </button>
         <div>
-          <p>EA CLOUD · ANALYSIS ONLY</p>
+          <p>EA HOST · ANALYSIS ONLY</p>
           <h1>LIVE SHOT</h1>
         </div>
         <span

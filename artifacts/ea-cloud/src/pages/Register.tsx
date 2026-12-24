@@ -247,7 +247,7 @@ export default function Register() {
         aria-labelledby="register-heading"
       >
         <div className="mentor-register-topbar">
-          <img src={logo} alt="EA Cloud" className="mentor-register-logo" />
+          <img src={logo} alt="EA Host" className="mentor-register-logo" />
           <button
             type="button"
             onClick={close}
@@ -260,7 +260,7 @@ export default function Register() {
         <div className="mentor-register-content">
           <header className="mentor-register-heading">
             <h1 id="register-heading">Create Mentor Account</h1>
-            <p>Join the EA Cloud mentor network</p>
+            <p>Join the EA Host mentor network</p>
           </header>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="mentor-register-names grid grid-cols-2 gap-4">

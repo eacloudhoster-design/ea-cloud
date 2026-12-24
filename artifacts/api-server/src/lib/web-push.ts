@@ -346,12 +346,12 @@ export async function deliverPushEvents(log: any = defaultLog) {
           ? robotNotification(event.kind)
           : null);
       const titles: Record<string, string> = {
-        started: "EA Cloud",
-        stopped: "EA Cloud",
-        trade_alert: "EA Cloud — Trade Alert",
+        started: "EA Host",
+        stopped: "EA Host",
+        trade_alert: "EA Host — Trade Alert",
         symbol_configured: "Symbol Configured",
-        trade_executed: "EA Cloud — Trade Executed",
-        trade_failed: "EA Cloud — Trade Failed",
+        trade_executed: "EA Host — Trade Executed",
+        trade_failed: "EA Host — Trade Failed",
       };
       if (
         !valid.success ||

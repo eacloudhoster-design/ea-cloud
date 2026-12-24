@@ -51,7 +51,7 @@ try {
     await p.goto(origin + "/legal");
     await p.evaluate(() => (window.__menuDocument = "same"));
     const toggle = p.locator(".public-mobile-toggle"),
-      menu = p.getByRole("dialog", { name: "Explore EA Cloud", exact: true });
+      menu = p.getByRole("dialog", { name: "Explore EA Host", exact: true });
     const open = async () => {
       await p.evaluate(() => scrollBy({ top: -20, behavior: "instant" }));
       await p.waitForTimeout(350);

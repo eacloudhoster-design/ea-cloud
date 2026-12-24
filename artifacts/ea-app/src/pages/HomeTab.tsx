@@ -208,7 +208,7 @@ function S2ToneLayout({ portraitEnabled, shapeStyle, accentColor, botRunning, se
         style={{ border: `1.5px solid ${accentColor}55`, background: "rgba(0,0,0,0.55)" }}
       >
         <span className="text-white text-sm">Powered By&nbsp;</span>
-        <span className="font-bold text-sm" style={{ color: accentColor }}>EA Cloud</span>
+        <span className="font-bold text-sm" style={{ color: accentColor }}>EA Host</span>
       </div>
 
       {/* Two-column row: pill buttons left | robots list right */}
@@ -317,7 +317,7 @@ function RegularLayout({ portraitEnabled, shapeStyle, accentColor, botRunning, s
         style={{ border: "1px solid rgba(255,255,255,0.22)", background: "rgba(0,0,0,0.35)" }}
       >
         <span className="text-white text-sm">Powered By&nbsp;</span>
-        <span className="font-semibold text-sm" style={{ color: accentColor }}>EA Cloud</span>
+        <span className="font-semibold text-sm" style={{ color: accentColor }}>EA Host</span>
       </div>
 
       {/* Keep the original control slot; only its visual surface is replaced. */}
@@ -429,7 +429,7 @@ function MatrixLayout({ portraitEnabled, shapeStyle, accentColor, botRunning, se
 
       <div data-matrix-branding className="mt-5 px-5 py-2.5 rounded-full" style={{ background: "rgba(0,0,0,0.45)", border: "1px solid rgba(255,255,255,0.12)", backdropFilter: "blur(8px)" }}>
         <span className="text-white/50 text-sm">Powered By&nbsp;</span>
-        <span className="font-bold text-sm" style={{ color: theme }}>EA Cloud</span>
+        <span className="font-bold text-sm" style={{ color: theme }}>EA Host</span>
       </div>
     </div>
   );

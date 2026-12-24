@@ -57,7 +57,7 @@ export default function ActivateScreen({ token, onActivated, onLogout }: Activat
       <div className="relative z-10 flex flex-col items-center px-6 w-full">
         {/* Logo */}
         <div className="w-16 h-16 rounded-2xl overflow-hidden mb-5" style={{ border: "2px solid rgba(227,30,36,0.5)", boxShadow: "0 0 24px rgba(227,30,36,0.3)" }}>
-          <img src={eaLogo} alt="EA Cloud" className="w-full h-full object-cover" />
+          <img src={eaLogo} alt="EA Host" className="w-full h-full object-contain" />
         </div>
 
         {/* Key icon */}
@@ -86,7 +86,7 @@ export default function ActivateScreen({ token, onActivated, onLogout }: Activat
         <p className="text-white/40 text-sm text-center mb-8 leading-relaxed">
           {success
             ? "Loading your personalized trading dashboard..."
-            : "Enter the license key provided by your mentor to unlock the EA Cloud trading platform"}
+            : "Enter the license key provided by your mentor to unlock the EA Host trading platform"}
         </p>
 
         {/* Card */}
@@ -145,7 +145,7 @@ export default function ActivateScreen({ token, onActivated, onLogout }: Activat
       </div>
 
       <p className="absolute bottom-8 text-center text-white/15 text-xs">
-        EA Cloud · Secure · Professional · Automated Trading
+        EA Host · Secure · Professional · Automated Trading
       </p>
     </div>
   );

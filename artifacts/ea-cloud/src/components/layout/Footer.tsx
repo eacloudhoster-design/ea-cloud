@@ -10,12 +10,12 @@ export function Footer() {
         <div className="flex items-center gap-4">
           <img
             src={logo}
-            alt="EA Cloud"
-            className="h-10 w-10 rounded-full object-cover grayscale opacity-70"
+            alt="EA Host"
+            className="h-10 w-10 rounded-xl object-contain"
           />
           <div className="text-sm text-muted-foreground">
-            <p className="font-bold text-white mb-1">EA CLOUD</p>
-            <p>© {new Date().getFullYear()} EA Cloud. All rights reserved.</p>
+            <p className="font-bold text-white mb-1">EA HOST</p>
+            <p>© {new Date().getFullYear()} EA Host. All rights reserved.</p>
           </div>
         </div>
         <div className="flex gap-6 text-muted-foreground">
@@ -26,7 +26,7 @@ export function Footer() {
             href="https://www.instagram.com/ea_cloud_hoster/"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="EA Cloud on Instagram (opens in a new tab)"
+            aria-label="EA Host on Instagram (opens in a new tab)"
             className="hover:text-primary transition-colors"
           >
             <SiInstagram className="w-5 h-5" />

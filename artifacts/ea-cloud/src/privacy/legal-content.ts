@@ -2,7 +2,7 @@ export type Section = { title: string; text: string };
 export const terms: Section[] = [
   {
     title: "1. Introduction",
-    text: "EA Cloud is a South African technology platform for trading-related software, MT5 account connectivity, automated tools, mentor-based copy trading and account monitoring. These draft terms describe the platform; they do not establish regulatory authorisation or replace your agreement with a broker or mentor.",
+    text: "EA Host is a South African technology platform for trading-related software, MT5 account connectivity, automated tools, mentor-based copy trading and account monitoring. These draft terms describe the platform; they do not establish regulatory authorisation or replace your agreement with a broker or mentor.",
   },
   {
     title: "2. Acceptance and changes",
@@ -26,7 +26,7 @@ export const terms: Section[] = [
   },
   {
     title: "7. Mentors, brokers and other providers",
-    text: "EA Cloud supplies technology. Independent mentors, strategy providers and brokers have their own responsibilities and terms. Their appearance on the platform is not proof that EA Cloud licenses, supervises or guarantees them. Check their identity, permissions, charges, credentials and applicable regulatory status independently. Describing the product as technology does not determine its legal classification. Copy-trading and related financial services can require authorisation under the Financial Advisory and Intermediary Services Act (FAIS), depending on the activity. The administrator must obtain advice on the applicable authorisations and verify them for EA Cloud and participating providers before enabling regulated services. No regulatory approval of EA Cloud is asserted in these drafts.",
+    text: "EA Host supplies technology. Independent mentors, strategy providers and brokers have their own responsibilities and terms. Their appearance on the platform is not proof that EA Host licenses, supervises or guarantees them. Check their identity, permissions, charges, credentials and applicable regulatory status independently. Describing the product as technology does not determine its legal classification. Copy-trading and related financial services can require authorisation under the Financial Advisory and Intermediary Services Act (FAIS), depending on the activity. The administrator must obtain advice on the applicable authorisations and verify them for EA Host and participating providers before enabling regulated services. No regulatory approval of EA Host is asserted in these drafts.",
   },
   {
     title:
@@ -43,7 +43,7 @@ export const terms: Section[] = [
   },
   {
     title: "11. Intellectual property",
-    text: "EA Cloud branding, software and website materials are protected by applicable intellectual property law, subject to third-party rights and licences. Account access grants no ownership of those materials. Use them for the authorised service; do not reproduce or redistribute protected materials without permission or another lawful basis.",
+    text: "EA Host branding, software and website materials are protected by applicable intellectual property law, subject to third-party rights and licences. Account access grants no ownership of those materials. Use them for the authorised service; do not reproduce or redistribute protected materials without permission or another lawful basis.",
   },
   {
     title: "12. Suspension and termination",
@@ -55,13 +55,13 @@ export const terms: Section[] = [
   },
   {
     title: "14. Business contact",
-    text: "Business name: EA Cloud. Country: South Africa. General support and privacy enquiries: eacloudhoster@gmail.com. Business registration details are not yet confirmed.",
+    text: "Business name: EA Host. Country: South Africa. General support and privacy enquiries: eacloudhoster@gmail.com. Business registration details are not yet confirmed.",
   },
 ];
 export const privacy: Section[] = [
   {
     title: "Who is responsible",
-    text: "EA Cloud operates from South Africa. For support or privacy enquiries, contact eacloudhoster@gmail.com. Business registration details and formal Information Officer designation are pending confirmation.",
+    text: "EA Host operates from South Africa. For support or privacy enquiries, contact eacloudhoster@gmail.com. Business registration details and formal Information Officer designation are pending confirmation.",
   },
   {
     title: "Information in the reviewed implementation",

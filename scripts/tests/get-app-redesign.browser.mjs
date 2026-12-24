@@ -79,7 +79,7 @@ try {
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
     await p.goto(origin + "/get-app");
-    await p.getByRole("heading", { name: "EA Cloud", exact: true }).waitFor();
+    await p.getByRole("heading", { name: "EA Host", exact: true }).waitFor();
     const logo = p.locator(".get-app-brand img");
     await logo.evaluate((el) => el.decode());
     assert.equal(await p.locator(".get-app-field input").count(), 4);
@@ -140,7 +140,7 @@ try {
       6,
     );
     const submit = p.getByRole("button", {
-      name: "Access EA Cloud",
+      name: "Access EA Host",
       exact: true,
     });
     await submit.click();
@@ -194,7 +194,7 @@ try {
     });
     await p
       .getByRole("button", {
-        name: "New to EA Cloud? Create an account",
+        name: "New to EA Host? Create an account",
         exact: true,
       })
       .click();

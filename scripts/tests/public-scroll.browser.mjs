@@ -177,7 +177,7 @@ try {
         .getByRole("button", { name: "Open navigation", exact: true })
         .click();
       await p
-        .getByRole("dialog", { name: "Explore EA Cloud", exact: true })
+        .getByRole("dialog", { name: "Explore EA Host", exact: true })
         .waitFor();
       await p.evaluate(() => window.scrollBy(0, 70));
       await settle(p);
@@ -269,12 +269,12 @@ try {
       "none",
     );
     const question = p.getByRole("button", {
-      name: "Is EA Cloud a trading robot?",
+      name: "Is EA Host a trading robot?",
       exact: true,
     });
     await question.click();
     await p
-      .getByText("No, EA Cloud is not a trading robot.", { exact: false })
+      .getByText("No, EA Host is not a trading robot.", { exact: false })
       .waitFor();
     const closing = p.locator(".public-closing");
     await closing.scrollIntoViewIfNeeded();

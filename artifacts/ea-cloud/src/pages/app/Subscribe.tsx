@@ -87,8 +87,8 @@ export default function Subscribe() {
       <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="relative z-10 w-full max-w-md">
         {/* Header */}
         <div className="flex flex-col items-center mb-6">
-          <img src={logo} alt="EA Cloud" className="w-14 h-14 rounded-full object-cover ring-2 ring-primary/50 mb-3" />
-          <h1 className="text-xl font-black text-white">Join EA CLOUD</h1>
+          <img src={logo} alt="EA Host" className="w-14 h-14 rounded-xl object-contain ring-2 ring-primary/50 mb-3" />
+          <h1 className="text-xl font-black text-white">Join EA HOST</h1>
           <p className="text-white/40 text-xs mt-1">Start your copy trading journey</p>
         </div>
 
@@ -280,7 +280,7 @@ export default function Subscribe() {
                   </motion.button>
                 </div>
                 <p className="text-center text-white/20 text-xs mt-3 flex items-center justify-center gap-1">
-                  <Lock className="w-3 h-3" /> 256-bit SSL encrypted · Powered by EA Cloud
+                  <Lock className="w-3 h-3" /> 256-bit SSL encrypted · Powered by EA Host
                 </p>
               </motion.div>
             )}

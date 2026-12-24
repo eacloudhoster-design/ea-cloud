@@ -39,7 +39,7 @@ test("robot notifications use requested exact wording", () => {
 test("confirmed BUY/SELL receipts use real fill prices and route to MetaTrader", () => {
   const buy = executionNotification(row);
   assert.equal(buy.content.body, "XAUUSD BUY executed at 2750.50.");
-  assert.equal(buy.content.title, "EA Cloud — Trade Executed");
+  assert.equal(buy.content.title, "EA Host — Trade Executed");
   assert.match(buy.content.url, /tab=metatrader/);
   assert.equal(
     executionNotification({
@@ -89,7 +89,7 @@ test("terminal failures use actual codes/reasons, never raw credentials or inven
   }).content.body;
   assert.equal(
     unknown,
-    "XAUUSD BUY failed. See execution details in EA Cloud.",
+    "XAUUSD BUY failed. See execution details in EA Host.",
   );
   assert.equal(executionNotification({ ...failed, retryable: 1 }), null);
 });

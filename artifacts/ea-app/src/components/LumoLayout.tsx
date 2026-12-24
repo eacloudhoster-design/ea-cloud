@@ -91,7 +91,7 @@ export default function LumoLayout({
 
       <div className="lumo-powered">
         <span>Powered by </span>
-        <strong>EA Cloud</strong>
+        <strong>EA Host</strong>
       </div>
 
       <section className="lumo-information" aria-label="Bot information">

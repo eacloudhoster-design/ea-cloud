@@ -4,7 +4,6 @@ import {
   MobileLoginBackdrop,
   MobileLoginCloud,
 } from "../../../ea-cloud/src/pages/admin/MobileLoginArtwork";
-import cloud from "../../../ea-cloud/public/ea-cloud-mobile-cloud.png?url";
 import background from "../../../ea-cloud/public/ea-cloud-auth-background.png?url";
 import "../../../ea-cloud/src/pages/MentorAuth.css";
 import "./GetApp.css";
@@ -154,11 +153,11 @@ export default function AccessScreen({ onAuthenticated }: AccessScreenProps) {
     >
       <MobileLoginBackdrop />
       <div className="get-app-brand">
-        <MobileLoginCloud logoSource={cloud} />
+        <MobileLoginCloud />
       </div>
       <section className="get-app-panel" aria-labelledby="get-app-heading">
         <header>
-          <h1 id="get-app-heading">EA Cloud</h1>
+          <h1 id="get-app-heading">EA Host</h1>
           <p>
             {mode === "register"
               ? "Create your account to get started"
@@ -214,7 +213,7 @@ export default function AccessScreen({ onAuthenticated }: AccessScreenProps) {
             {loading ? (
               <Loader2 size={16} className="animate-spin" />
             ) : (
-              "Access EA Cloud"
+              "Access EA Host"
             )}
           </button>
         </div>
@@ -229,7 +228,7 @@ export default function AccessScreen({ onAuthenticated }: AccessScreenProps) {
         >
           {mode === "register"
             ? "Already have an account? Sign in"
-            : "New to EA Cloud? Create an account"}
+            : "New to EA Host? Create an account"}
         </button>
       </section>
     </main>

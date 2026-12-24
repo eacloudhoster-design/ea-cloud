@@ -40,7 +40,7 @@ try {
   assert.equal(initial.theme, '#000000'); assert.equal(initial.manifest.theme_color, '#000000'); assert.equal(initial.manifest.background_color, '#000000');
   assert.equal(initial.matchingLaunchImages.length, 1); assert(initial.matchingLaunchImages[0].includes('1170x2532'));
   assert(initial.empty && initial.loaded); assert.equal(initial.content, '""');
-  assert(initial.image.includes('ea-cloud-logo.jpeg'));
+  assert(initial.image.includes('ea-cloud-nav-logo.png'));
   await page.screenshot({ scale: 'css', path: `${output}/${reduced ? 'reduced' : 'normal'}-${launch}-before-javascript.png` });
   await page.evaluate(() => {
    window.handoffFrames = [];

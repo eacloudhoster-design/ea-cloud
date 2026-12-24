@@ -16,7 +16,7 @@ try {
    const path = new URL(r.request().url()).pathname;
    if (r.request().method() === 'PATCH') { writes.push(r.request().postDataJSON()); return r.fulfill({ json: {} }); }
    if (path === '/api/app/me') return r.fulfill({ json: { status: 'approved', licenseKey: 'fixture' } });
-   if (path === '/api/app/dashboard') return r.fulfill({ json: { mentor: { robotName: 'SMC Blueprint EA V3+', robotTagline: 'Powered by EA Cloud', backgroundImageUrl: '/test-robot.jpg' }, eas: [] } });
+   if (path === '/api/app/dashboard') return r.fulfill({ json: { mentor: { robotName: 'SMC Blueprint EA V3+', robotTagline: 'Powered by EA Host', backgroundImageUrl: '/test-robot.jpg' }, eas: [] } });
    if (path === '/api/app/trading-controls') return r.fulfill({ json: { copyingEnabled: true } });
    return r.fulfill({ json: [] });
   });
@@ -32,10 +32,10 @@ try {
   const active = header.getByText('ACTIVE', { exact: true });
   await active.waitFor();
   const scroller = header.locator('..');
-  const lowerBranding = page.locator('div.inline-flex').filter({ hasText: /^Powered By\s*EA Cloud$/ });
+  const lowerBranding = page.locator('div.inline-flex').filter({ hasText: /^Powered By\s*EA Host$/ });
   assert.equal(await lowerBranding.count(), 1);
   assert.equal(await header.getByText(/Powered/i).count(), 0);
-  assert.equal(await scroller.locator('p').filter({ hasText: /Powered by EA Cloud/i }).count(), 0, 'Both top tagline instances must be absent');
+  assert.equal(await scroller.locator('p').filter({ hasText: /Powered by EA Host/i }).count(), 0, 'Both top tagline instances must be absent');
   assert.equal(await page.getByRole('heading', { name: 'SMC BLUEPRINT EA V3+', exact: true }).count(), 1);
   const before = await header.evaluate(el => {
    const bell = el.querySelector('button').getBoundingClientRect();

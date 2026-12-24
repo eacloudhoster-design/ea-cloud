@@ -60,7 +60,7 @@ try {
     await page.screenshot({ path: `${output}/${viewport.width}-home.png` });
     const epoch = await page.evaluate(() => performance.timeOrigin);
     const dialog = page.getByRole("dialog", {
-      name: "Your EA Cloud account",
+      name: "Your EA Host account",
       exact: true,
     });
     let openingFrames = null;
@@ -282,7 +282,7 @@ try {
       .tap();
     await mobileNav.getByRole("link", { name: "Get App", exact: true }).tap();
     await page.waitForURL("**/ea-app/");
-    assert.equal(await page.title(), "EA Cloud App");
+    assert.equal(await page.title(), "EA Host App");
     await page.goBack();
     await page.waitForURL("**/");
     await closed();

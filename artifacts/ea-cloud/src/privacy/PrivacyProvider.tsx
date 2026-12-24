@@ -99,7 +99,7 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
           aria-label="Cookie preferences notice"
         >
           <p>
-            EA Cloud uses cookies and similar technologies to operate our
+            EA Host uses cookies and similar technologies to operate our
             website, remember preferences and, with your permission, improve
             your experience. You can accept optional cookies, reject them or
             manage your preferences.

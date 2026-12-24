@@ -42,7 +42,7 @@ export default function SuperAdminLogin() {
         <motion.div animate={{ y: [0, -12, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }} className="flex justify-center mb-8">
           <div className="relative">
             <div className="absolute inset-0 rounded-full bg-purple-500/30 blur-3xl scale-200" />
-            <img src={logo} alt="EA Cloud" className="relative w-24 h-24 rounded-full object-cover ring-2 ring-purple-500/60 shadow-[0_0_50px_rgba(168,85,247,0.6)]" />
+            <img src={logo} alt="EA Host" className="relative w-24 h-24 rounded-xl object-contain ring-2 ring-purple-500/60 shadow-[0_0_50px_rgba(168,85,247,0.6)]" />
           </div>
         </motion.div>
 
@@ -73,7 +73,7 @@ export default function SuperAdminLogin() {
             </form>
           </div>
         </div>
-        <p className="text-center text-white/15 text-xs mt-6 uppercase tracking-widest">EA Cloud — Owner Control Layer</p>
+        <p className="text-center text-white/15 text-xs mt-6 uppercase tracking-widest">EA Host — Owner Control Layer</p>
       </motion.div>
     </div>
   );

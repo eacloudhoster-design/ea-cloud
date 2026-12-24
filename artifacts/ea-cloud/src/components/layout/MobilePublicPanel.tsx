@@ -119,13 +119,13 @@ export default function MobilePublicPanel({
               </button>
               <Dialog.Title>
                 {shown === "account"
-                  ? "Your EA Cloud account"
-                  : "Explore EA Cloud"}
+                  ? "Your EA Host account"
+                  : "Explore EA Host"}
               </Dialog.Title>
               <Dialog.Description className="sr-only">
                 {shown === "account"
                   ? "Account access, support and website language."
-                  : "Navigate the EA Cloud public website."}{" "}
+                  : "Navigate the EA Host public website."}{" "}
                 Swipe down, tap outside or use Back to close.
               </Dialog.Description>
             </div>

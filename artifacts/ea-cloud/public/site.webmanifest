@@ -1,6 +1,6 @@
 {
-  "name": "EA Cloud",
-  "short_name": "EA Cloud",
+  "name": "EA Host",
+  "short_name": "EA Host",
   "start_url": "/",
   "display": "browser",
   "icons": [

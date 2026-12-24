@@ -46,7 +46,7 @@ const botReasons:Record<string,string>={
  ACCOUNT_VERIFICATION_UNAVAILABLE:"Your MT5 account could not be verified. Refresh its connection status.",
  GATEWAY_UNAVAILABLE:"The MT5 gateway is unavailable. Check service status before retrying; your broker password is not the diagnosed cause.",
  GATEWAY_NOT_CONFIGURED:"The private gateway routing or service authentication is not configured. The application operator must correct it.",
- GATEWAY_AUTHORIZATION_FAILED:"The gateway rejected EA Cloud's service credentials. The application operator must review gateway authentication.",
+ GATEWAY_AUTHORIZATION_FAILED:"The gateway rejected EA Host's service credentials. The application operator must review gateway authentication.",
  MENTOR_AUTHORIZATION_REQUIRED:"Your mentor has not approved an effective copy allocation. Ask your mentor to review your account policy.",
  READ_ONLY_ACCOUNT:"Your account connection is read-only. Trading activation is not authorized.",
  EMERGENCY_STOP_ACTIVE:"An emergency stop is active. Execution remains blocked pending authorized safety review.",
@@ -64,8 +64,8 @@ const known: Record<string, [FailureCategory, string]> = {
   ACCOUNT_NOT_ASSIGNED: ["configuration", "This account has no assigned MT5 worker. Request your own MT5 connection below, then connect after provisioning is verified."],
   ACCOUNT_PROOF_REJECTED: ["authorization", "The account details do not match its assigned worker. Check the account number, password and exact broker server."],
   MT5_SESSION_UNAVAILABLE: ["backend", "The assigned MT5 terminal could not verify this account. It may be offline or its session authorization may be unavailable."],
-  MT5_GATEWAY_NOT_CONFIGURED: ["configuration", "EA Cloud's private MT5 gateway routing or authentication is not configured. Your account has not been connected."],
-  MT5_GATEWAY_AUTH_REJECTED: ["configuration", "The MT5 gateway rejected EA Cloud's service authentication. This is not a broker-password error."],
+  MT5_GATEWAY_NOT_CONFIGURED: ["configuration", "EA Host's private MT5 gateway routing or authentication is not configured. Your account has not been connected."],
+  MT5_GATEWAY_AUTH_REJECTED: ["configuration", "The MT5 gateway rejected EA Host's service authentication. This is not a broker-password error."],
   MT5_GATEWAY_TIMEOUT: ["backend", "The MT5 gateway timed out. Check assignment status before submitting again."],
   UNSUPPORTED_ACCOUNT_CONFIGURATION: ["configuration", "This broker or account mode needs an approved compatible terminal profile. No account was connected or assigned."],
   MT5_GATEWAY_UNAVAILABLE: ["backend", "The MT5 gateway could not be reached. Check connection status before trying again."],
@@ -73,7 +73,7 @@ const known: Record<string, [FailureCategory, string]> = {
   BROKER_BINDING_MISMATCH: ["authorization", "The verified account belongs to a different broker. Check your broker selection."],
   DATABASE_NOT_READY: [
     "database",
-    "The service is temporarily unavailable. EA Cloud will retry automatically.",
+    "The service is temporarily unavailable. EA Host will retry automatically.",
   ],
   API_BACKEND_NOT_CONFIGURED: [
     "configuration",
@@ -81,11 +81,11 @@ const known: Record<string, [FailureCategory, string]> = {
   ],
   API_UPSTREAM_UNREACHABLE: [
     "backend",
-    "The API backend cannot be reached. EA Cloud will retry automatically.",
+    "The API backend cannot be reached. EA Host will retry automatically.",
   ],
   API_UPSTREAM_UNAVAILABLE: [
     "backend",
-    "The API backend is temporarily unavailable. EA Cloud will retry automatically.",
+    "The API backend is temporarily unavailable. EA Host will retry automatically.",
   ],
   API_UPSTREAM_HTML: [
     "configuration",
@@ -97,15 +97,15 @@ const known: Record<string, [FailureCategory, string]> = {
   ],
   SESSION_STORAGE_UNAVAILABLE: [
     "database",
-    "Session verification is temporarily unavailable. EA Cloud will retry automatically.",
+    "Session verification is temporarily unavailable. EA Host will retry automatically.",
   ],
   SESSION_CHECK_UNAVAILABLE: [
     "database",
-    "Session verification is temporarily unavailable. EA Cloud will retry automatically.",
+    "Session verification is temporarily unavailable. EA Host will retry automatically.",
   ],
   SESSION_BACKEND_FAILURE: [
     "backend",
-    "The service could not complete this startup request. EA Cloud will retry automatically.",
+    "The service could not complete this startup request. EA Host will retry automatically.",
   ],
 };
 export function protocolError(message: string) {
@@ -145,7 +145,7 @@ export async function requestJson(
         } catch {
           if (controller.signal.aborted) throw cancelled();
           throw new ApiRequestError(
-            "The network connection failed. Reconnect to resume EA Cloud.",
+            "The network connection failed. Reconnect to resume EA Host.",
             "API_NETWORK_FAILED",
             "network",
             true,
@@ -193,8 +193,8 @@ export async function requestJson(
                   (state === 404
                     ? "The app and API versions do not match. Please contact support."
                     : state === 429
-                      ? "The service is receiving too many requests. EA Cloud will retry shortly."
-                      : "The service is temporarily unavailable. EA Cloud will retry automatically."),
+                      ? "The service is receiving too many requests. EA Host will retry shortly."
+                      : "The service is temporarily unavailable. EA Host will retry automatically."),
             auth
               ? "AUTH_REQUIRED"
               : forbidden
@@ -239,7 +239,7 @@ export async function requestJson(
         timer = setTimeout(() => {
           reject(
             new ApiRequestError(
-              "The connection took too long. EA Cloud will retry automatically.",
+              "The connection took too long. EA Host will retry automatically.",
               "API_TIMEOUT",
               "timeout",
               true,

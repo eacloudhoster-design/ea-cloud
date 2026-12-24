@@ -124,7 +124,7 @@
 .mt5-card-back-heading img {
   width: clamp(27px, 10cqi, 44px);
   aspect-ratio: 1;
-  object-fit: cover;
+  object-fit: contain;
   border: 1px solid #ffffff52;
   border-radius: 8px;
 }

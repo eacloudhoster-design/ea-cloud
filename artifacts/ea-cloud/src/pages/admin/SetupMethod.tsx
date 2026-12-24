@@ -70,9 +70,9 @@ const creationSteps = [
   ["Download file", "Save your EA package and installation notes."],
 ];
 const copierSteps = [
-  ["Create copier", "Generate your EA Cloud trade copier file."],
+  ["Create copier", "Generate your EA Host trade copier file."],
   ["Install on MT5", "Install the copier on your desktop terminal."],
-  ["Configure WebRequest", "Allow the EA Cloud URL shown below."],
+  ["Configure WebRequest", "Allow the EA Host URL shown below."],
   ["Connect account", "Confirm your source account connection."],
   ["Start copying", "Share eligible trades with authorised clients."],
 ];
@@ -198,7 +198,7 @@ export default function SetupMethod() {
         <p>
           Create your personalised MetaTrader 5 trading robot with your own EA
           name, manager branding, custom chart background and integrated EA
-          Cloud trade broadcasting.
+          Host trade broadcasting.
         </p>
         <h3>HOW IT WORKS</h3>
         <Steps items={creationSteps} />
@@ -313,13 +313,13 @@ export default function SetupMethod() {
       <section className="ea-setup-card" aria-labelledby="copy-heading">
         <h2 id="copy-heading">COPY TRADING</h2>
         <p>
-          Connect your MetaTrader 5 account to EA Cloud and automatically share
+          Connect your MetaTrader 5 account to EA Host and automatically share
           your trades with your connected clients.
         </p>
         <h3>HOW COPY TRADING WORKS</h3>
         <Steps items={copierSteps} />
         <div className="ea-setup-url">
-          <h3>EA CLOUD WEBREQUEST URL</h3>
+          <h3>EA HOST WEBREQUEST URL</h3>
           <code>{origin || "Loading connection details…"}</code>
           <Button
             variant="outline"

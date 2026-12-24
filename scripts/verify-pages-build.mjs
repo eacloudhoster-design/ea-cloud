@@ -7,8 +7,8 @@ import { join } from "node:path";
 export function verifyPagesBuild(output) {
   const applications = {};
   for (const [name, entry, title, prefix] of [
-    ["website", "/index.html", "EA Cloud", "/assets/"],
-    ["tradingApp", "/ea-app/index.html", "EA Cloud App", "/ea-app/assets/"],
+    ["website", "/index.html", "EA Host", "/assets/"],
+    ["tradingApp", "/ea-app/index.html", "EA Host App", "/ea-app/assets/"],
   ]) {
     const htmlPath = join(output, entry);
     if (!existsSync(htmlPath)) throw new Error(`Incomplete Pages build: missing ${entry}`);

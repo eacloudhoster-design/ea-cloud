@@ -53,7 +53,7 @@ try {
     p.on("pageerror", (e) => errors.push(e.message));
     await p.goto(origin + "/admin/login");
     await p
-      .getByRole("heading", { name: "EA Cloud Admin Portal", exact: true })
+      .getByRole("heading", { name: "EA Host Admin Portal", exact: true })
       .waitFor();
     const logo = p.locator(".mentor-login-mobile-logo");
     await logo.evaluate((el) => el.decode());

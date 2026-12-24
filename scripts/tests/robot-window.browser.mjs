@@ -151,7 +151,7 @@ try {
       "P&L",
       "USD 1,250.00",
       "USD 1,260.00",
-      "Powered by EA Cloud",
+      "Powered by EA Host",
     ])
       assert((await panel.innerText()).includes(text), text);
     const saved = () =>

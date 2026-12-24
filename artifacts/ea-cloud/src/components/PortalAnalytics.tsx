@@ -164,7 +164,7 @@ export default function PortalAnalytics({ platform, name }: { platform: boolean;
   return <div className="portal-analytics" data-platform={platform}>
     <header className="analytics-header">
       <div><p className="analytics-scope">{platform ? "Super Admin Portal" : "Mentor Admin Portal"}</p>
-        <h1>Dashboard</h1><p>{platform ? "EA Cloud platform analytics" : name ? `Welcome back, ${name}` : "Your trading and client analytics"}</p></div>
+        <h1>Dashboard</h1><p>{platform ? "EA Host platform analytics" : name ? `Welcome back, ${name}` : "Your trading and client analytics"}</p></div>
       <div className="analytics-filters" role="group" aria-label="Analytics period">
         {periods.map(item => <button type="button" key={item} aria-pressed={period === item} onClick={() => setPeriod(item)}>{item}</button>)}
       </div>

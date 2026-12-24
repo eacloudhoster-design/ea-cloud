@@ -70,7 +70,7 @@ export async function sendEmail(args: SendArgs): Promise<void> {
   const { transporter, from } = getTransporter();
   try {
     const info = await transporter.sendMail({
-      from: `EA Cloud <${from}>`,
+      from: `EA Host <${from}>`,
       to: args.to,
       replyTo: from,
       subject: args.subject,
@@ -132,7 +132,7 @@ function brandedHtml(opts: {
       <table width="100%" style="max-width:520px;background:#0e0e1a;border:1px solid rgba(227,30,36,0.25);border-radius:16px;overflow:hidden;">
         <tr>
           <td style="background:linear-gradient(135deg,#e31e24,#1a6bff);padding:28px 32px;text-align:center;">
-            <h1 style="margin:0;color:#fff;font-size:22px;font-weight:700;letter-spacing:1px;">EA CLOUD</h1>
+            <h1 style="margin:0;color:#fff;font-size:22px;font-weight:700;letter-spacing:1px;">EA HOST</h1>
             <p style="margin:4px 0 0;color:rgba(255,255,255,0.7);font-size:11px;letter-spacing:2px;text-transform:uppercase;">Black by Code. Red by Choice.</p>
           </td>
         </tr>
@@ -145,7 +145,7 @@ function brandedHtml(opts: {
         </tr>
         <tr>
           <td style="padding:20px 32px;border-top:1px solid rgba(255,255,255,0.06);text-align:center;">
-            <p style="margin:0;color:rgba(255,255,255,0.25);font-size:11px;">EA Cloud &mdash; Premium AI Copy Trading Ecosystem</p>
+            <p style="margin:0;color:rgba(255,255,255,0.25);font-size:11px;">EA Host &mdash; Premium AI Copy Trading Ecosystem</p>
           </td>
         </tr>
       </table>
@@ -163,7 +163,7 @@ export async function sendMentorApplicationReceivedEmail(opts: {
   firstName: string;
 }): Promise<void> {
   const message =
-    "Thank you for applying to become an EA Cloud Mentor. Your application has been received and is currently under review by our team. You will receive another email once your application has been approved.";
+    "Thank you for applying to become an EA Host Mentor. Your application has been received and is currently under review by our team. You will receive another email once your application has been approved.";
   await sendEmail({
     to: opts.toEmail,
     subject: "Mentor Application Received",
@@ -181,7 +181,7 @@ export async function sendMentorApprovedEmail(opts: {
   firstName: string;
 }): Promise<void> {
   const message =
-    "Congratulations. Your application to become an EA Cloud Mentor has been approved. You can now log in and access the Mentor Portal to manage your account and subscribers.";
+    "Congratulations. Your application to become an EA Host Mentor has been approved. You can now log in and access the Mentor Portal to manage your account and subscribers.";
   await sendEmail({
     to: opts.toEmail,
     subject: "Mentor Application Approved",
@@ -209,10 +209,10 @@ export async function sendMentorApprovedEmailPersonalized(opts: {
   const greetingName = opts.name.trim() || "there";
   const robot = opts.robotName.trim();
   const robotClause = robot
-    ? ` Your robot "${robot}" is now live on EA Cloud.`
+    ? ` Your robot "${robot}" is now live on EA Host.`
     : "";
   const message =
-    `Congratulations, ${greetingName}. Your application to become an EA Cloud Mentor has been approved.${robotClause} ` +
+    `Congratulations, ${greetingName}. Your application to become an EA Host Mentor has been approved.${robotClause} ` +
     "You can now log in and access the Mentor Portal to manage your account and subscribers.";
   await sendEmail({
     to: opts.toEmail,
@@ -229,7 +229,7 @@ export async function sendMentorApprovedEmailPersonalized(opts: {
 }
 
 /**
- * Broadcast notice telling mentors that the EA Cloud Instagram account was
+ * Broadcast notice telling mentors that the EA Host Instagram account was
  * disabled and pointing them to the new account via a purple CTA button.
  */
 export async function sendInstagramMovedEmail(opts: {
@@ -253,7 +253,7 @@ export async function sendInstagramMovedEmail(opts: {
 }
 
 /**
- * Bulk campaign email announcing the EA Cloud mobile app to approved mentors.
+ * Bulk campaign email announcing the EA Host mobile app to approved mentors.
  * Personalizes the greeting with the mentor's name when available, and the CTA
  * button links to the mobile app. Subject/body/links match the approved
  * campaign copy.
@@ -267,32 +267,32 @@ export async function sendMobileAppLaunchEmail(opts: {
   const text =
     `Hello ${name},\n\n` +
     "Congratulations! \u{1F389}\n\n" +
-    "Your EA Cloud mentor account has been approved and is fully active.\n\n" +
-    "You can now download the EA Cloud Mobile App and start using our automated trading ecosystem.\n\n" +
-    `\u{1F4F1} Download the EA Cloud Mobile App:\n${appUrl}\n\n` +
+    "Your EA Host mentor account has been approved and is fully active.\n\n" +
+    "You can now download the EA Host Mobile App and start using our automated trading ecosystem.\n\n" +
+    `\u{1F4F1} Download the EA Host Mobile App:\n${appUrl}\n\n` +
     "Features:\n\u2705 Automated Trading\n\u2705 Client Management\n\u2705 License Management\n\u2705 Trading Account Connectivity\n\u2705 Performance Monitoring\n\u2705 Business Growth Tools\n\n" +
-    "Getting Started:\n1. Open the app link above.\n2. Install the app.\n3. Log in using your mentor credentials.\n4. Start connecting clients and using EA Cloud services.\n\n" +
+    "Getting Started:\n1. Open the app link above.\n2. Install the app.\n3. Log in using your mentor credentials.\n4. Start connecting clients and using EA Host services.\n\n" +
     "If you need assistance, reply to this email and our team will help you.\n\n" +
-    "Welcome to EA Cloud.\n\nRegards,\nEA Cloud Team";
+    "Welcome to EA Host.\n\nRegards,\nEA Host Team";
   const dim = "color:rgba(255,255,255,0.6);";
   const bodyHtml =
     "Congratulations! \u{1F389}<br><br>" +
-    "Your EA Cloud mentor account has been approved and is fully active.<br><br>" +
-    "You can now download the EA Cloud Mobile App and start using our automated trading ecosystem." +
+    "Your EA Host mentor account has been approved and is fully active.<br><br>" +
+    "You can now download the EA Host Mobile App and start using our automated trading ecosystem." +
     `<br><br><strong style="color:#fff;">Features</strong><br>` +
     `<span style="${dim}">\u2705 Automated Trading<br>\u2705 Client Management<br>\u2705 License Management<br>\u2705 Trading Account Connectivity<br>\u2705 Performance Monitoring<br>\u2705 Business Growth Tools</span>` +
     `<br><br><strong style="color:#fff;">Getting Started</strong><br>` +
-    `<span style="${dim}">1. Open the app link below.<br>2. Install the app.<br>3. Log in using your mentor credentials.<br>4. Start connecting clients and using EA Cloud services.</span>` +
+    `<span style="${dim}">1. Open the app link below.<br>2. Install the app.<br>3. Log in using your mentor credentials.<br>4. Start connecting clients and using EA Host services.</span>` +
     "<br><br>If you need assistance, reply to this email and our team will help you.";
   await sendEmail({
     to: opts.toEmail,
     subject:
-      "\u{1F680} You're Approved! Download the EA Cloud Mobile App & Start Automated Trading",
+      "\u{1F680} You're Approved! Download the EA Host Mobile App & Start Automated Trading",
     text,
     html: brandedHtml({
       heading: `Welcome aboard, ${name}!`,
       body: bodyHtml,
-      ctaLabel: "Download the EA Cloud Mobile App",
+      ctaLabel: "Download the EA Host Mobile App",
       ctaHref: appUrl,
       ctaBackground: "linear-gradient(135deg,#1a6bff,#0047cc)",
     }),
@@ -317,9 +317,9 @@ export async function sendPaymentApprovalEmail(opts: {
 
   const text =
     `Hello ${name},\n\n` +
-    "Your request to access EA Cloud has been received and approved.\n\n" +
+    "Your request to access EA Host has been received and approved.\n\n" +
     "Before your account can be activated, a once-off activation fee of R600 is required.\n\n" +
-    "Please note that EA Cloud subscriptions are currently down. As a result, payments are currently being processed manually.\n\n" +
+    "Please note that EA Host subscriptions are currently down. As a result, payments are currently being processed manually.\n\n" +
     "=== PAYMENT DETAILS ===\n" +
     "Bank: TymeBank\n" +
     "Account Name: EA Cloud\n" +
@@ -330,9 +330,9 @@ export async function sendPaymentApprovalEmail(opts: {
     "1. Make an EFT payment of R600 to the TymeBank account above.\n" +
     "2. Use your email address as the payment reference.\n" +
     "3. Send proof of payment back to this email.\n" +
-    "4. Once payment is confirmed your EA Cloud account will be activated.\n\n" +
+    "4. Once payment is confirmed your EA Host account will be activated.\n\n" +
     "IMPORTANT: The payment reference must match your registered email address exactly.\n\n" +
-    "Kind Regards,\nEA Cloud Team";
+    "Kind Regards,\nEA Host Team";
 
   const dim = "color:rgba(255,255,255,0.6);";
   const label = "color:rgba(255,255,255,0.4);font-size:13px;";
@@ -342,9 +342,9 @@ export async function sendPaymentApprovalEmail(opts: {
 
   const bodyHtml =
     `Hello ${safeName},<br><br>` +
-    "Your request to access EA Cloud has been received and <strong style=\"color:#fff;\">approved</strong>.<br><br>" +
+    "Your request to access EA Host has been received and <strong style=\"color:#fff;\">approved</strong>.<br><br>" +
     `Before your account can be activated, a once-off activation fee of <strong style="color:#fff;">R600</strong> is required.<br><br>` +
-    `<span style="${dim}">Please note that EA Cloud subscriptions are currently down. As a result, payments are currently being processed manually.</span>` +
+    `<span style="${dim}">Please note that EA Host subscriptions are currently down. As a result, payments are currently being processed manually.</span>` +
     `<br><br><div style="background:rgba(255,255,255,0.03);border:1px solid rgba(227,30,36,0.25);border-radius:10px;padding:16px 20px;">` +
     `<p style="margin:0 0 10px;color:#e31e24;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Payment Details</p>` +
     `<table width="100%" cellpadding="0" cellspacing="0">` +
@@ -355,13 +355,13 @@ export async function sendPaymentApprovalEmail(opts: {
     row("Reference", safeRef) +
     `</table></div>` +
     `<br><strong style="color:#fff;">How It Works</strong><br>` +
-    `<span style="${dim}">1. Make an EFT payment of R600 to the TymeBank account above.<br>2. Use your email address as the payment reference.<br>3. Send proof of payment back to this email.<br>4. Once payment is confirmed your EA Cloud account will be activated.</span>` +
+    `<span style="${dim}">1. Make an EFT payment of R600 to the TymeBank account above.<br>2. Use your email address as the payment reference.<br>3. Send proof of payment back to this email.<br>4. Once payment is confirmed your EA Host account will be activated.</span>` +
     `<br><br><span style="color:#e31e24;font-weight:600;">Important:</span> <span style="${dim}">The payment reference must match your registered email address exactly.</span>` +
-    `<br><br>Kind Regards,<br>EA Cloud Team`;
+    `<br><br>Kind Regards,<br>EA Host Team`;
 
   await sendEmail({
     to: opts.toEmail,
-    subject: "EA Cloud Access Approval \u2013 Payment Required",
+    subject: "EA Host Access Approval \u2013 Payment Required",
     text,
     html: brandedHtml({
       heading: `Access Approved, ${name}`,
@@ -374,11 +374,11 @@ export async function sendPaymentApprovalEmail(opts: {
 export async function sendTestEmail(toEmail: string): Promise<void> {
   await sendEmail({
     to: toEmail,
-    subject: "EA Cloud Email Test",
-    text: "This is a test email from EA Cloud. If you received this, your Gmail SMTP configuration is working correctly.",
+    subject: "EA Host Email Test",
+    text: "This is a test email from EA Host. If you received this, your Gmail SMTP configuration is working correctly.",
     html: brandedHtml({
       heading: "Email configuration works",
-      body: "This is a test email from EA Cloud. If you received this, your Gmail SMTP configuration is working correctly.",
+      body: "This is a test email from EA Host. If you received this, your Gmail SMTP configuration is working correctly.",
     }),
   });
 }
@@ -389,8 +389,8 @@ export async function sendPrivacyRequestEmail(request: {id:string;email:string;k
   const configured = testTransport ? {transporter:testTransport,from:"local-test@example.invalid"} : getTransporter();
   const recipient = "eacloudhoster@gmail.com";
   const info = await configured.transporter.sendMail({
-    from: `EA Cloud <${configured.from}>`, to:recipient, replyTo:request.email,
-    subject:`EA Cloud privacy request ${request.id}`,
+    from: `EA Host <${configured.from}>`, to:recipient, replyTo:request.email,
+    subject:`EA Host privacy request ${request.id}`,
     text:`Request ID: ${request.id}\nType: ${request.kind}\nReply email: ${request.email}\n\n${request.message}\n\nVerify identity before disclosure or account changes. Receipt does not verify the requester or authorise deletion.`,
   });
   const accepted = Array.isArray(info.accepted) && info.accepted.some((value:any)=>String(typeof value==='string'?value:value?.address).toLowerCase()===recipient);

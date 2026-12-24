@@ -3,7 +3,7 @@ export type PushContent = { title: string; body: string; url: string };
 export const robotNotification = (
   kind: "started" | "stopped",
 ): PushContent => ({
-  title: "EA Cloud",
+  title: "EA Host",
   body:
     kind === "started"
       ? "Robot started successfully."
@@ -55,7 +55,7 @@ export function executionNotification(row: {
       kind: "trade_alert",
       sourceKey: `signal:${row.signalId}:alert`,
       content: {
-        title: "EA Cloud — Trade Alert",
+        title: "EA Host — Trade Alert",
         body: `${label} signal received.`,
         url,
       },
@@ -77,7 +77,7 @@ export function executionNotification(row: {
       kind: "trade_executed",
       sourceKey: `execution:${row.id}:executed`,
       content: {
-        title: "EA Cloud — Trade Executed",
+        title: "EA Host — Trade Executed",
         body: `${label} executed at ${price}.`,
         url,
       },
@@ -115,8 +115,8 @@ export function executionNotification(row: {
       kind: "trade_failed",
       sourceKey: `execution:${row.id}:failed`,
       content: {
-        title: "EA Cloud — Trade Failed",
-        body: `${label} failed. ${reason || "See execution details in EA Cloud."}`,
+        title: "EA Host — Trade Failed",
+        body: `${label} failed. ${reason || "See execution details in EA Host."}`,
         url,
       },
     };

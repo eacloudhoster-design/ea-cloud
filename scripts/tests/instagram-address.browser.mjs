@@ -14,15 +14,15 @@ const browser = await chromium.launch({
 const expected = {
   "/legal/terms": [
     "14. Business contact",
-    "Business name: EA Cloud. Country: South Africa. General support and privacy enquiries: eacloudhoster@gmail.com. Business registration details are not yet confirmed.",
+    "Business name: EA Host. Country: South Africa. General support and privacy enquiries: eacloudhoster@gmail.com. Business registration details are not yet confirmed.",
   ],
   "/legal/privacy": [
     "Who is responsible",
-    "EA Cloud operates from South Africa. For support or privacy enquiries, contact eacloudhoster@gmail.com. Business registration details and formal Information Officer designation are pending confirmation.",
+    "EA Host operates from South Africa. For support or privacy enquiries, contact eacloudhoster@gmail.com. Business registration details and formal Information Officer designation are pending confirmation.",
   ],
   "/legal": [
-    "Contact EA Cloud",
-    "Contact EA Cloud South Africa eacloudhoster@gmail.com Business registration details are pending confirmation. For privacy enquiries, please use the contact email above.",
+    "Contact EA Host",
+    "Contact EA Host South Africa eacloudhoster@gmail.com Business registration details are pending confirmation. For privacy enquiries, please use the contact email above.",
   ],
 };
 const results = [];
@@ -56,7 +56,7 @@ try {
     for (const index of [0, 2, 3])
       assert.equal(await icons.nth(index).getAttribute("href"), "#");
     const instagram = page.getByRole("link", {
-      name: "EA Cloud on Instagram (opens in a new tab)",
+      name: "EA Host on Instagram (opens in a new tab)",
       exact: true,
     });
     assert.equal(

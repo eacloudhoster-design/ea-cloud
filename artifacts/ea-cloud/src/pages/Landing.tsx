@@ -20,14 +20,14 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import "./Landing.css";
-import { homepageWordmark, navigationLogo } from "@/lib/branding";
+import { navigationLogo } from "@/lib/branding";
 import { usePublicScrollMotion } from "@/hooks/use-public-scroll-motion";
 
 const features = [
   {
     icon: Copy,
     title: "Automated Copy Trading",
-    desc: "Connect with mentors and follow supported trading strategies through EA Cloud’s copy-trading infrastructure.",
+    desc: "Connect with mentors and follow supported trading strategies through EA Host’s copy-trading infrastructure.",
     tag: "CONNECTED STRATEGIES",
   },
   {
@@ -39,7 +39,7 @@ const features = [
   {
     icon: Layers3,
     title: "MetaTrader 5 Integration",
-    desc: "Manage supported MT5 account connections through EA Cloud.",
+    desc: "Manage supported MT5 account connections through EA Host.",
     tag: "SEAMLESS CONNECTIONS",
   },
   {
@@ -51,18 +51,18 @@ const features = [
   {
     icon: SlidersHorizontal,
     title: "Premium User Interfaces",
-    desc: "Explore EA Cloud’s customisable trading interfaces, themes and interactive controls.",
+    desc: "Explore EA Host’s customisable trading interfaces, themes and interactive controls.",
     tag: "YOUR TRADING SPACE",
   },
 ];
 const faqs = [
   {
-    q: "Is EA Cloud a trading robot?",
-    a: "No, EA Cloud is not a trading robot. It is a copy trading ecosystem and mentor platform. EA Cloud connects mentors who execute trades with clients who automatically copy those trades to their own accounts.",
+    q: "Is EA Host a trading robot?",
+    a: "No, EA Host is not a trading robot. It is a copy trading ecosystem and mentor platform. EA Host connects mentors who execute trades with clients who automatically copy those trades to their own accounts.",
   },
   {
-    q: "Which brokers does EA Cloud support?",
-    a: "EA Cloud currently supports Exness, Razor Markets, JustMarkets, and Profin Wealth. More brokers are being added regularly.",
+    q: "Which brokers does EA Host support?",
+    a: "EA Host currently supports Exness, Razor Markets, JustMarkets, and Profin Wealth. More brokers are being added regularly.",
   },
   {
     q: "How can I get access to a license key?",
@@ -135,14 +135,7 @@ export default function Landing() {
             <span /> THE NEXT CHAPTER OF TRADING
           </p>
           <h1 id="hero-title" className="hero-enter">
-            <img
-              className="hero-wordmark"
-              src={homepageWordmark}
-              alt="EA CLOUD"
-              width="1150"
-              height="168"
-              fetchPriority="high"
-            />
+            <span className="hero-wordmark">EA HOST</span>
           </h1>
           <h2 className="hero-enter">
             <span className="hero-headline-lead">The Future of</span>
@@ -150,7 +143,7 @@ export default function Landing() {
           </h2>
           <div className="hero-description hero-enter">
             <p>
-              EA Cloud connects traders with experienced mentors through{" "}
+              EA Host connects traders with experienced mentors through{" "}
               <span className="hero-text-accent">intelligent copy trading</span>
               , AI-powered chart analysis, and seamless trading account
               management.
@@ -186,7 +179,7 @@ export default function Landing() {
               });
             }}
           >
-            Explore EA Cloud
+            Explore EA Host
             <ArrowDown size={16} />
           </a>
           <span>01 — INTRODUCTION</span>
@@ -208,7 +201,7 @@ export default function Landing() {
         <div data-reveal className="app-section-copy">
           <p>
             From mentor connections to chart analysis, bring your trading tools
-            together with EA Cloud. Open the existing app on your phone or
+            together with EA Host. Open the existing app on your phone or
             desktop and continue through your account-access flow.
           </p>
           <AppInstallation />
@@ -281,7 +274,7 @@ export default function Landing() {
             <span>get started.</span>
           </h2>
           <p className="help-intro">
-            A few things to know about EA Cloud.
+            A few things to know about EA Host.
             <br />
             Find answers to the essentials.
           </p>
@@ -327,11 +320,11 @@ export default function Landing() {
         <div className="support-backdrop" data-reveal aria-hidden="true" />
         <div className="support-content" data-reveal>
           <div className="public-support-heading">
-            <img src={navigationLogo} alt="" width="112" height="62" />
+            <img src={navigationLogo} alt="" width="112" height="62" style={{ objectFit: "contain" }} />
             <h2 id="support-title">Support</h2>
           </div>
           <p className="support-description">
-            Need help with EA Cloud? Find answers to common questions, resolve
+            Need help with EA Host? Find answers to common questions, resolve
             account issues, and get assistance with our trading platform.
           </p>
           <a href="mailto:eacloudhoster@gmail.com" className="support-button">

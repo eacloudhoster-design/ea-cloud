@@ -68,7 +68,7 @@ try {
   assert.ok(registration);
   const payload = {
     eventId: "00000000-0000-4000-8000-000000000001",
-    title: "EA Cloud",
+    title: "EA Host",
     body: "Robot started successfully.",
     version: 1,
     accountScope: "client:7",
@@ -98,9 +98,9 @@ try {
   await page.waitForTimeout(300);
   assert.equal((await notifications()).length, 1);
   const one = (await notifications())[0];
-  assert.equal(one.title, "EA Cloud");
+  assert.equal(one.title, "EA Host");
   assert.equal(one.body, "Robot started successfully.");
-  assert.ok(one.icon.endsWith("/ea-app/apple-touch-icon.jpeg"));
+  assert.ok(one.icon.endsWith("/ea-app/apple-touch-icon.png"));
   await send({
     ...payload,
     eventId: "00000000-0000-4000-8000-000000000002",
@@ -119,7 +119,7 @@ try {
   await send({
     ...payload,
     eventId: "00000000-0000-4000-8000-000000000004",
-    title: "EA Cloud — Trade Executed",
+    title: "EA Host — Trade Executed",
     body: "XAUUSD BUY executed at 2750.50.",
     url: "/ea-app/?tab=metatrader&activity=1",
   });
@@ -129,7 +129,7 @@ try {
     ...payload,
     eventId: "00000000-0000-4000-8000-000000000005",
     accountScope: "client:9",
-    title: "EA Cloud — Trade Executed",
+    title: "EA Host — Trade Executed",
     body: "PRIVATE OTHER ACCOUNT",
   });
   await page.waitForTimeout(200);

@@ -73,7 +73,7 @@ try {
       assert.equal(await image.getAttribute("src"), "/ea-cloud-nav-logo.png");
       assert.equal(
         await page.locator("footer img").getAttribute("src"),
-        "/ea-cloud-logo.jpeg",
+        "/ea-cloud-nav-logo.png",
       );
       await page.goto(`${origin}/legal`);
       await page.locator(".public-brand").click();

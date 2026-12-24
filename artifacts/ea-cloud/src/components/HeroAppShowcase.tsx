@@ -38,7 +38,7 @@ export default function HeroAppShowcase() {
       className="hero-showcase"
       role="group"
       aria-roledescription="carousel"
-      aria-label="EA Cloud application interfaces"
+      aria-label="EA Host application interfaces"
       onPointerDown={carousel.onPointerDown}
       onPointerMove={carousel.onPointerMove}
       onPointerUp={carousel.onPointerUp}
@@ -82,7 +82,7 @@ export default function HeroAppShowcase() {
                         src={`/showcase/${screen.id}.png`}
                         width={739}
                         height={1600}
-                        alt={`EA Cloud ${screen.name} interface screenshot`}
+                        alt={`EA Host ${screen.name} interface screenshot`}
                         decoding="async"
                         fetchPriority={screen.id === "matrix" ? "high" : "auto"}
                         draggable={false}

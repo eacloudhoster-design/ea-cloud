@@ -51,7 +51,7 @@ export default function AppActivate() {
               <CheckCircle2 className="w-8 h-8 text-green-400" />
             </div>
           </div>
-          <img src={logo} alt="EA Cloud" className="w-10 h-10 rounded-full object-cover ring-1 ring-primary/40 mb-3" />
+          <img src={logo} alt="EA Host" className="w-10 h-10 rounded-xl object-contain ring-1 ring-primary/40 mb-3" />
           <h1 className="text-xl font-black text-white">Account Approved!</h1>
           <p className="text-white/40 text-xs mt-1 text-center">Enter your license key to access trading</p>
         </div>

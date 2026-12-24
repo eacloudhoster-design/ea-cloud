@@ -46,7 +46,7 @@ export function createPrivacyRouter(
     ) {
       res
         .status(403)
-        .json({ error: "Submit this request from the EA Cloud website." });
+        .json({ error: "Submit this request from the EA Host website." });
       return;
     }
     if (!req.is("application/json")) {
@@ -74,7 +74,7 @@ export function createPrivacyRouter(
       res.status(201).json({
         id,
         message:
-          "Your request was accepted by EA Cloud’s email service for administrator review. Identity verification is required before account-specific information or changes can be provided.",
+          "Your request was accepted by EA Host’s email service for administrator review. Identity verification is required before account-specific information or changes can be provided.",
       });
     } catch {
       req.log?.warn?.(

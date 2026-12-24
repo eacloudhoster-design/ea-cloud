@@ -73,8 +73,8 @@ try {
       .getByRole("heading", {
         name:
           viewport.width <= 760
-            ? "EA Cloud Admin Portal"
-            : "Sign in to EA Cloud",
+            ? "EA Host Admin Portal"
+            : "Sign in to EA Host",
         exact: true,
       })
       .waitFor();

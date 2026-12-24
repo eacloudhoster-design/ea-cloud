@@ -58,9 +58,9 @@ export default function AppLogin() {
         <div className="flex flex-col items-center mb-8">
           <div className="relative mb-4">
             <div className="absolute inset-0 rounded-full bg-primary/30 blur-xl" />
-            <img src={logo} alt="EA Cloud" className="w-20 h-20 rounded-full object-cover ring-2 ring-primary/60 relative" />
+            <img src={logo} alt="EA Host" className="w-20 h-20 rounded-xl object-contain ring-2 ring-primary/60 relative" />
           </div>
-          <h1 className="text-2xl font-black text-white tracking-tight">EA CLOUD</h1>
+          <h1 className="text-2xl font-black text-white tracking-tight">EA HOST</h1>
           <p className="text-white/40 text-sm mt-1">AI-Powered Copy Trading</p>
         </div>
 

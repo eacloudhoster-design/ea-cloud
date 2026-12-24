@@ -91,10 +91,10 @@ self.addEventListener("push", (event) =>
         !/^[a-f0-9-]{36}$/.test(data.eventId) ||
         !/^client:[1-9]\d*$/.test(data.accountScope) ||
         ![
-          "EA Cloud",
-          "EA Cloud — Trade Executed",
-          "EA Cloud — Trade Failed",
-          "EA Cloud — Trade Alert",
+          "EA Host",
+          "EA Host — Trade Executed",
+          "EA Host — Trade Failed",
+          "EA Host — Trade Alert",
           "Symbol Configured",
         ].includes(data.title) ||
         typeof data.body !== "string" ||
@@ -119,8 +119,8 @@ self.addEventListener("push", (event) =>
       }
       await self.registration.showNotification(data.title, {
         body: data.body,
-        icon: "/ea-app/apple-touch-icon.jpeg",
-        badge: "/ea-app/apple-touch-icon.jpeg",
+        icon: "/ea-app/apple-touch-icon.png",
+        badge: "/ea-app/apple-touch-icon.png",
         tag: "ea-cloud-" + data.eventId,
         renotify: false,
         data: { url, accountScope: data.accountScope },

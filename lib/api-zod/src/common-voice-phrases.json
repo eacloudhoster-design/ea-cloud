@@ -12,7 +12,7 @@
   "Bot activation failed.",
   "Bot deactivation failed.",
   "Robot started.",
-  "Connecting to EA Cloud service.",
+  "Connecting to EA Host service.",
   "Connected to trade server.",
   "Ready to trade.",
   "Robot stopped.",
@@ -20,7 +20,7 @@
   "Connection failed. Please check your account credentials.",
   "Live MT5 authentication is unavailable. Your account remains unverified.",
   "A trading error occurred. Check the trading activity monitor.",
-  "Welcome to EA Cloud Pro.",
+  "Welcome to EA Host Pro.",
   "Welcome to SMC Blueprint EA.",
   "MT5 account connected successfully.",
   "Connecting to MT5 account."

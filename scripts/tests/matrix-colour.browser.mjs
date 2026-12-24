@@ -221,7 +221,7 @@ try {
             ].map((el) => getComputedStyle(el).borderTopColor),
             branding: getComputedStyle(
               [...root.querySelectorAll("span")].find(
-                (el) => el.textContent === "EA Cloud",
+                (el) => el.textContent === "EA Host",
               ),
             ).color,
           };

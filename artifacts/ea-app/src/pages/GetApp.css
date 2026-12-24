@@ -55,9 +55,8 @@
 .get-app-page .mentor-login-mobile-logo {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 0 16px #e31e2438);
 }
 .get-app-page .mentor-mobile-cloud-effects {
   position: absolute;

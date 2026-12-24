@@ -53,7 +53,7 @@ export default function AppInstallation() {
         </button>
       </div>
       <span className="public-small-note">
-        Install the EA Cloud web app · Existing account access requirements
+        Install the EA Host web app · Existing account access requirements
         apply
       </span>
       <Dialog
@@ -73,13 +73,13 @@ export default function AppInstallation() {
             trigger.current?.focus({ preventScroll: true });
           }}
         >
-          <p className="public-install-label">EA CLOUD / WEB APPLICATION</p>
+          <p className="public-install-label">EA HOST / WEB APPLICATION</p>
           <DialogTitle>
-            Install EA Cloud on{" "}
+            Install EA Host on{" "}
             {platform === "ios" ? "iPhone or iPad" : "Android"}
           </DialogTitle>
           <DialogDescription>
-            EA Cloud installs from your browser. No App Store or Google Play
+            EA Host installs from your browser. No App Store or Google Play
             download is required.
           </DialogDescription>
           {platform === "ios" ? (
@@ -97,7 +97,7 @@ export default function AppInstallation() {
               </li>
               <li>
                 <strong>Tap Add.</strong> Leave <strong>Open as Web App</strong>{" "}
-                enabled if that option appears. Launch EA Cloud from its Home
+                enabled if that option appears. Launch EA Host from its Home
                 Screen icon.
               </li>
             </ol>
@@ -114,7 +114,7 @@ export default function AppInstallation() {
                 <strong>Add to Home screen</strong>.
               </li>
               <li>
-                <strong>Confirm Install or Add.</strong> Launch EA Cloud from
+                <strong>Confirm Install or Add.</strong> Launch EA Host from
                 the new icon. The exact option depends on your browser and
                 device.
               </li>
@@ -126,7 +126,7 @@ export default function AppInstallation() {
             rel="noopener noreferrer"
             className="public-cta public-cta-primary"
           >
-            Open EA Cloud
+            Open EA Host
             <ArrowUpRight size={17} />
           </a>
           <label className="public-install-address">
@@ -148,7 +148,7 @@ export default function AppInstallation() {
           <p className="public-install-note" role="status">
             {copyError
               ? "Copy the address from the field above, then open it in your browser."
-              : "Installation availability depends on your browser. You can always use EA Cloud directly in the browser."}
+              : "Installation availability depends on your browser. You can always use EA Host directly in the browser."}
           </p>
         </DialogContent>
       </Dialog>

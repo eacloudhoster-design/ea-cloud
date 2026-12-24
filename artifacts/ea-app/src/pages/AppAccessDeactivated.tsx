@@ -4,7 +4,7 @@ export default function AppAccessDeactivated({ onLogout }: { onLogout: () => voi
   return (
     <main style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: "#07070b", color: "white", padding: 24 }}>
       <section aria-labelledby="access-title" style={{ maxWidth: 390, textAlign: "center", padding: "36px 20px", borderRadius: 24, background: "#121119", border: "1px solid #ffffff1a" }}>
-        <div style={{ color: "#c4b5fd", fontSize: 12, letterSpacing: 3, fontWeight: 700 }}>EA CLOUD</div>
+        <div style={{ color: "#c4b5fd", fontSize: 12, letterSpacing: 3, fontWeight: 700 }}>EA HOST</div>
         <h1 id="access-title" style={{ fontSize: 23, fontWeight: 700, margin: "18px 0 12px" }}>App Access Deactivated</h1>
         <p style={{ color: "#d4d4d8", fontSize: 15, lineHeight: 1.65 }}>
           Your app access has been deactivated. Please contact support at{" "}

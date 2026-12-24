@@ -66,11 +66,7 @@ try {
       assert.equal(await image.count(), 1);
       assert.equal(
         await image.getAttribute("src"),
-        route === "admin/login" &&
-          (viewport.width <= 760 ||
-            (mobile && viewport.width <= 960 && viewport.height <= 500))
-          ? "/ea-cloud-mobile-cloud.png"
-          : "/ea-cloud-nav-logo.png",
+        "/ea-cloud-nav-logo.png",
       );
       await image.evaluate((el) => el.decode());
       const size = await image.boundingBox();

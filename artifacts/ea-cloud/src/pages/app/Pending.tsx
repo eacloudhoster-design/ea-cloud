@@ -37,7 +37,7 @@ export default function AppPending() {
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
 
       <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="relative z-10 w-full max-w-sm text-center">
-        <img src={logo} alt="EA Cloud" className="w-16 h-16 rounded-full object-cover ring-2 ring-primary/50 mx-auto mb-6" />
+        <img src={logo} alt="EA Host" className="w-16 h-16 rounded-xl object-contain ring-2 ring-primary/50 mx-auto mb-6" />
 
         {/* Status card */}
         <div className="bg-white/4 backdrop-blur-xl border border-white/8 rounded-3xl p-8 shadow-2xl mb-5">

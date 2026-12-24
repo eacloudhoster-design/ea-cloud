@@ -17,11 +17,11 @@ export default function TradingActivityMonitor(){
  const panel=useRef<HTMLDivElement>(null),terminal=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null),autoscroll=useRef(true);
  const progress=useRef(new BotStartProgress());const [connectionText,setConnectionText]=useState('');
  useEffect(()=>{const listener=(event:Event)=>{const detail=(event as CustomEvent<AssistantEvent>).detail;
- if(detail?.type==='bot-request'){progress.current.stop();if(detail.enabled){progress.current.request();setOpen(true);setConnectionText('Connecting to EA Cloud service...');}else setConnectionText('');}
+ if(detail?.type==='bot-request'){progress.current.stop();if(detail.enabled){progress.current.request();setOpen(true);setConnectionText('Connecting to EA Host service...');}else setConnectionText('');}
  if(detail?.type==='bot-saved'){if(detail.enabled){progress.current.saved=true;setRefresh(x=>x+1);}else{progress.current.stop();setConnectionText('');}}
  if(detail?.type==='bot-failed'){progress.current.stop();setConnectionText('');}
  };window.addEventListener('ea:assistant',listener);return()=>window.removeEventListener('ea:assistant',listener);},[]);
- useEffect(()=>{if(!snapshot)return;for(const phase of progress.current.observe(snapshot)){setConnectionText(phase==='activated'?'Connecting to EA Cloud service...':phase==='connected'?'Connected to trade server.':'Ready to trade.');assistantEvent({type:'bot-progress',phase});}},[snapshot]);
+ useEffect(()=>{if(!snapshot)return;for(const phase of progress.current.observe(snapshot)){setConnectionText(phase==='activated'?'Connecting to EA Host service...':phase==='connected'?'Connected to trade server.':'Ready to trade.');assistantEvent({type:'bot-progress',phase});}},[snapshot]);
  const panelDrag=useDraggablePanel(container,panel,open);
  const showPanel=useCallback(()=>setOpen(true),[]);
  const floating=useFloatingRobot(container,trigger,Boolean(clientToken),showPanel);
@@ -62,12 +62,12 @@ export default function TradingActivityMonitor(){
  <div className="trading-account-grid">{[['BALANCE',snapshot?.account?.balance],['EQUITY',snapshot?.account?.equity],['P&L',snapshot?.account?.profit]].map(([label,value])=><section key={String(label)}><h3>{label}</h3><strong className={label==='P&L'&&typeof value==='number'?(value<0?'loss':'gain'):''}>{fresh?`${label==='P&L'&&typeof value==='number'&&value>0?'+':''}${amount(value as number|undefined)}`:'—'}</strong></section>)}</div>
  {(botError||error)&&<p role="alert" className="trading-bot-notice">{botError||error}</p>}
  <div className="trading-activity-terminal" ref={terminal} role="log" aria-live="polite" aria-relevant="additions" onScroll={event=>{const el=event.currentTarget;autoscroll.current=el.scrollHeight-el.scrollTop-el.clientHeight<40;}}>
- {connectionText&&<p className="event-info">{connectionText==="Ready to trade."&&!active||connectionText==="Connected to trade server."&&!connected?"Connecting to EA Cloud service...":connectionText}</p>}
+ {connectionText&&<p className="event-info">{connectionText==="Ready to trade."&&!active||connectionText==="Connected to trade server."&&!connected?"Connecting to EA Host service...":connectionText}</p>}
  {snapshot?.unavailable&&<p className="event-warning">{snapshot.unavailable}</p>}
  {snapshot?.symbols.map(item=><p className={item.available?'event-success':'event-warning'} key={item.symbol}>{item.available?'Symbol verified':'Symbol not found'}: {item.symbol}{!item.available&&'. Check the broker’s exact symbol name.'}</p>)}
  {!events.length&&!error&&<p>No recorded trading events yet.</p>}
  {events.map(event=><article key={event.id} className={`event-${event.level}`}><small>{new Date(event.createdAt).toLocaleTimeString()} · {event.source.toUpperCase()}</small><p>&gt;&gt; {event.message}</p>{['mentor','symbol','direction','signalKind','entry','stopLoss','takeProfit','positions','lotSize','volume','ticket'].filter(key=>event.details[key]!=null).map(key=><span key={key}>{key}: {String(event.details[key])}</span>)}</article>)}
- </div><footer><button type="button" aria-label="Refresh activity" onClick={()=>{setRefresh(v=>v+1);refreshBotStatus?.();}}><RefreshCw size={15}/></button><span>Powered by EA Cloud</span></footer>
+ </div><footer><button type="button" aria-label="Refresh activity" onClick={()=>{setRefresh(v=>v+1);refreshBotStatus?.();}}><RefreshCw size={15}/></button><span>Powered by EA Host</span></footer>
  </div>
  {panelDrag.edges.map(({edge,handle})=><button key={edge} type="button" className={`activity-panel-resize activity-panel-resize--${edge}`} aria-label={`Resize robot panel ${ {n:'top',s:'bottom',e:'right',w:'left',ne:'top right',nw:'top left',se:'bottom right',sw:'bottom left'}[edge]}`} title="Drag to resize; use arrow keys when focused" {...handle} />)}
  </div>}

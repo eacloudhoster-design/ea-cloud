@@ -22,7 +22,7 @@ export function useVoiceAnnouncements(token: string | null, ready: boolean, botN
     const greet = () => {
       if (welcome.current || !context.current.ready) return;
       welcome.current = true;
-      voice.announce(`Welcome to ${(cleanText(context.current.botName, 120) || "EA Cloud Pro")}.`, "welcome", 1);
+      voice.announce(`Welcome to ${(cleanText(context.current.botName, 120) || "EA Host Pro")}.`, "welcome", 1);
     };
     greetNow.current = greet;
     const gesture = () => { greet(); voice.unlock(); };
@@ -43,7 +43,7 @@ export function useVoiceAnnouncements(token: string | null, ready: boolean, botN
         const key=`bot-${detail.phase}-${Date.now()}`;
         if(detail.phase==='activated'){
           voice.announce("Robot started.",key,3,"bot");
-          voice.announce("Connecting to EA Cloud service.",key+'-connecting',3,"bot",true);
+          voice.announce("Connecting to EA Host service.",key+'-connecting',3,"bot",true);
         }else voice.announce(detail.phase==='connected'?"Connected to trade server.":"Ready to trade.",key,3,"bot",true);
       }
       if (detail.type === "bot-failed") voice.announce("Bot command was not acknowledged. Check the displayed status.", `bot-failed-${detail.enabled}-${Date.now()}`, 3, "bot");
@@ -83,11 +83,11 @@ export function useVoiceAnnouncements(token: string | null, ready: boolean, botN
     greet();
     voice.preload([
       ...commonNaturalAnnouncements,
-      `Welcome to ${(cleanText(context.current.botName,120) || "EA Cloud Pro")}.`,
+      `Welcome to ${(cleanText(context.current.botName,120) || "EA Host Pro")}.`,
       ...modeNames.map(mode => `${mode} mode activated.`),
-      `${(cleanText(context.current.botName,120) || "EA Cloud Pro")} activated.`,
-      `${(cleanText(context.current.botName,120) || "EA Cloud Pro")} deactivated.`,
-      "Robot started.", "Robot stopped.", "Connecting to EA Cloud service.", "Connected to trade server.", "Ready to trade.",
+      `${(cleanText(context.current.botName,120) || "EA Host Pro")} activated.`,
+      `${(cleanText(context.current.botName,120) || "EA Host Pro")} deactivated.`,
+      "Robot started.", "Robot stopped.", "Connecting to EA Host service.", "Connected to trade server.", "Ready to trade.",
       "No trades currently open.", "Chart analysis started.", "Fundamental analysis started.",
     ]);
     return () => {

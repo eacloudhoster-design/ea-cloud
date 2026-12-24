@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/ea-app/"
-title = "EA Cloud App"
+title = "EA Host App"
 version = "1.0.0"
 id = "artifacts/ea-app"
 router = "path"

@@ -10,7 +10,7 @@ import { Loader2, Save, Copy, Check, RefreshCw, ShieldCheck, AlertTriangle } fro
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetProfileQueryKey } from "@workspace/api-client-react";
 
-// Fixed EA Cloud server endpoint — identical for every mentor, shown read-only.
+// Fixed EA Host server endpoint — identical for every mentor, shown read-only.
 const WEBHOOK_URL = `${window.location.origin}/api`;
 
 export default function AdminProfile() {
@@ -239,11 +239,11 @@ export default function AdminProfile() {
               </AnimatePresence>
             </div>
 
-            {/* Webhook URL — fixed EA Cloud server endpoint, same for every mentor (read-only) */}
+            {/* Webhook URL — fixed EA Host server endpoint, same for every mentor (read-only) */}
             <div>
               <Label className="text-white/60 text-xs mb-1.5 block uppercase tracking-wider">Webhook URL</Label>
               <p className="text-white/30 text-[11px] mb-2 leading-relaxed">
-                EA Cloud server endpoint. Pre-filled in your downloaded MQ5 file.
+                EA Host server endpoint. Pre-filled in your downloaded MQ5 file.
               </p>
               <div className="flex gap-2">
                 <Input value={WEBHOOK_URL} readOnly

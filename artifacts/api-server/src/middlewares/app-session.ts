@@ -13,7 +13,7 @@ export async function requireAppSession(req: any, res: any, next: any) {
   try {
     // Bearer values retained by older UI builds are identity hints, not credentials.
     const principal = await verifyBrowserSession(req, "client");
-    if (!principal) {res.status(401).json({error:"Sign in to EA Cloud.",code:"SESSION_REQUIRED"});return;}
+    if (!principal) {res.status(401).json({error:"Sign in to EA Host.",code:"SESSION_REQUIRED"});return;}
     const [client] = await db.select().from(appAccessTable).where(eq(appAccessTable.id, principal.id)).limit(1);
     if (client && !client.appAccessEnabled) { denyAppAccess(res); return; }
     const access = await resolveAppSessionAccess(client);

@@ -46,23 +46,17 @@ try {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(1700);
     const type = await page.evaluate(() => ({
-      titleAsset: document.querySelector("#hero-title img").getAttribute("src"),
-      titleFit: getComputedStyle(document.querySelector("#hero-title img"))
-        .objectFit,
+      titleAsset: document.querySelector("#hero-title").innerText,
       paragraph: getComputedStyle(document.querySelector(".hero-description"))
         .fontFamily,
       nav: getComputedStyle(document.querySelector(".public-nav-links a"))
         .fontFamily,
       periodCount: document.querySelectorAll(".hero-title-period").length,
-      loaded:
-        document.querySelector("#hero-title img").complete &&
-        document.querySelector("#hero-title img").naturalWidth > 0,
       headingWidth: document.querySelector("#hero-title").scrollWidth,
       headingClient: document.querySelector("#hero-title").clientWidth,
     }));
-    assert.equal(type.titleAsset, "/ea-cloud-wordmark.png");
-    assert.equal(type.titleFit, "contain");
-    assert(type.loaded);
+    assert.equal(type.titleAsset, "EA HOST");
+    assert(type.headingWidth <= type.headingClient + 1);
     assert(!type.paragraph.includes("EA Cloud Hero"));
     assert(!type.nav.includes("EA Cloud Hero"));
     assert.equal(type.periodCount, 0);
@@ -88,7 +82,7 @@ try {
       await page.waitForTimeout(300);
       assert(
         await dialog
-          .getByText("EA Cloud installs from your browser.", { exact: false })
+          .getByText("EA Host installs from your browser.", { exact: false })
           .isVisible(),
       );
       assert.equal(await dialog.locator("a").getAttribute("href"), "/ea-app/");
@@ -117,11 +111,11 @@ try {
         origin + "/ea-app/",
       );
       const popupEvent = page.waitForEvent("popup");
-      await dialog.getByRole("link", { name: "Open EA Cloud" }).click();
+      await dialog.getByRole("link", { name: "Open EA Host" }).click();
       const popup = await popupEvent;
       await popup.waitForLoadState("domcontentloaded");
       assert.equal(new URL(popup.url()).pathname, "/ea-app/");
-      assert.equal(await popup.title(), "EA Cloud App");
+      assert.equal(await popup.title(), "EA Host App");
       await popup.close();
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
@@ -189,7 +183,7 @@ try {
     ),
   );
   console.log(
-    "PASS: original hero lettering and real iOS/Android web-app installation guidance.",
+    "PASS: EA Host hero heading and real iOS/Android web-app installation guidance.",
   );
 } finally {
   await browser.close();

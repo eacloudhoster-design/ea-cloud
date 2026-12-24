@@ -75,8 +75,8 @@ test("Pages output contains distinct site and client bundles with API-only Funct
   const output = new URL("../../artifacts/ea-cloud/dist/", import.meta.url);
   const site = readFileSync(new URL("index.html", output), "utf8");
   const app = readFileSync(new URL("ea-app/index.html", output), "utf8");
-  assert.match(site, /<title>EA Cloud<\/title>/);
-  assert.match(app, /<title>EA Cloud App<\/title>/);
+  assert.match(site, /<title>EA Host<\/title>/);
+  assert.match(app, /<title>EA Host App<\/title>/);
   assert.match(app, /src="\/ea-app\/assets\//);
   assert.notEqual(site, app);
   assert.deepEqual(JSON.parse(readFileSync(new URL("_routes.json", output), "utf8")).include, ["/api/*"]);

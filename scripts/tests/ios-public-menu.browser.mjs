@@ -89,7 +89,7 @@ try {
     assert(Math.abs(logo.x + logo.width / 2 - device.width / 2) < 0.5);
     const header = p.locator(".public-header"),
       toggle = p.locator(".public-mobile-toggle"),
-      menu = p.getByRole("dialog", { name: "Explore EA Cloud", exact: true });
+      menu = p.getByRole("dialog", { name: "Explore EA Host", exact: true });
     const reveal = async () => {
       await p.evaluate(() => scrollBy({ top: -70, behavior: "instant" }));
       await p.waitForTimeout(350);
@@ -229,7 +229,7 @@ try {
     await open();
     await p.getByRole("button", { name: "Account menu", exact: true }).tap();
     const account = p.getByRole("dialog", {
-      name: "Your EA Cloud account",
+      name: "Your EA Host account",
       exact: true,
     });
     await account.waitFor();

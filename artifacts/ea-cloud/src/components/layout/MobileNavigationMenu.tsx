@@ -137,7 +137,7 @@ export default function MobileNavigationMenu({
         aria-modal="false"
         aria-labelledby="public-navigation-title"
       >
-        <h2 id="public-navigation-title">Explore EA Cloud</h2>
+        <h2 id="public-navigation-title">Explore EA Host</h2>
         <nav
           id="public-mobile-nav"
           aria-label="Mobile website navigation"

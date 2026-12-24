@@ -78,7 +78,7 @@ export function connectionRecovery<T>(options: {
     clear();
     progress("exhausted");
     const failure = new ApiRequestError(
-      "EA Cloud could not connect within the recovery window. Please retry.",
+      "EA Host could not connect within the recovery window. Please retry.",
       "STARTUP_RECOVERY_EXHAUSTED",
       "timeout",
       false,

@@ -14,7 +14,7 @@ const browser = await chromium.launch({
 const normal = (text) => text.replace(/\s+/g, " ").trim();
 const results = [];
 const first =
-  "EA Cloud connects traders with experienced mentors through intelligent copy trading, AI-powered chart analysis, and seamless trading account management.";
+  "EA Host connects traders with experienced mentors through intelligent copy trading, AI-powered chart analysis, and seamless trading account management.";
 const second =
   "Connect your trading account, explore advanced trading tools, and experience a smarter way to trade—all in one powerful platform.";
 try {
@@ -233,8 +233,8 @@ try {
         ),
     );
     assert.equal(
-      await p.locator("#hero-title img").getAttribute("src"),
-      "/ea-cloud-wordmark.png",
+      await p.locator("#hero-title").innerText(),
+      "EA HOST",
     );
     assert.equal(await p.locator(".hero-showcase img").count(), 3);
     assert.equal(
@@ -280,12 +280,12 @@ try {
     );
     await p
       .getByRole("button", {
-        name: "Is EA Cloud a trading robot?",
+        name: "Is EA Host a trading robot?",
         exact: true,
       })
       .click();
     await p
-      .getByText("No, EA Cloud is not a trading robot.", { exact: false })
+      .getByText("No, EA Host is not a trading robot.", { exact: false })
       .waitFor();
     // Existing navigation is preserved outside Sign Up.
     await p.goto(`${origin}/register`);

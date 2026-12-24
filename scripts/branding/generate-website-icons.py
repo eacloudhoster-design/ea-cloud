@@ -1,4 +1,4 @@
-"""Package the existing official navigation artwork; requires Python Pillow.
+"""Package the shared website and app artwork; requires Python Pillow.
 
 No recoloring, redrawing, or background removal. The black artwork is contained
 and centered on a square black canvas so Apple icons are fully opaque.
@@ -35,8 +35,34 @@ encoded = base64.b64encode((public / "ea-cloud-icon-192.png").read_bytes()).deco
     '</svg>\n'
 )
 manifest = {
-    "name": "EA Cloud", "short_name": "EA Cloud", "start_url": "/", "display": "browser",
+    "name": "EA Host", "short_name": "EA Host", "start_url": "/", "display": "browser",
     "icons": [{"src": f"/ea-cloud-icon-{s}.png?v={version}", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any"} for s in (192, 512)],
 }
 (public / "site.webmanifest").write_text(json.dumps(manifest, indent=2) + "\n")
-print(f"Generated official website icons; cache version {version}")
+
+# The web app keeps its existing installation ID, scope, start URL and icon paths.
+import re
+app = root / "artifacts/ea-app/public"
+(app / "favicon.svg").write_bytes((public / "favicon.svg").read_bytes())
+for size in (192, 512):
+    (app / f"icons/android-cloud-{size}.png").write_bytes(
+        (public / f"ea-cloud-icon-{size}.png").read_bytes()
+    )
+# Fit every corner inside Android's central 80%-diameter safe circle.
+maskable = Image.new("RGB", (512, 512), "black")
+maskable.paste(icon(288), (112, 112))
+maskable.save(app / "icons/android-cloud-maskable-512.png", optimize=True)
+app_manifest = app / "manifest.webmanifest"
+data = json.loads(app_manifest.read_text())
+data["name"] = data["short_name"] = "EA Host"
+for item in data["icons"]:
+    item["src"] = item["src"].split("?")[0] + "?v=" + version
+app_manifest.write_text(json.dumps(data, indent=2) + "\n")
+for entry in (public.parent / "index.html", app.parent / "index.html"):
+    html = re.sub(
+        r'((?:favicon\.(?:ico|svg)|ea-cloud-icon-\d+\.png|apple-touch-icon\.png|(?:site|manifest)\.webmanifest))(?:\?v=[a-z0-9]+)?(?=")',
+        lambda match: match[1] + "?v=" + version,
+        entry.read_text(),
+    )
+    entry.write_text(html)
+print(f"Generated EA Host website and application icons, cache version {version}")

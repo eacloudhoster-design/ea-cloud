@@ -239,7 +239,7 @@ export function Navbar() {
                 selectMobile("/", "home");
               } else jump(event, "home");
             }}
-            aria-label="EA Cloud homepage"
+            aria-label="EA Host homepage"
           >
             <img src={navigationLogo} alt="" width="44" height="44" />
           </Link>

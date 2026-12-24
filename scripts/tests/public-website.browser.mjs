@@ -131,8 +131,8 @@ try {
       );
     }
     assert.equal(
-      await page.locator("#hero-title img").getAttribute("src"),
-      "/ea-cloud-wordmark.png",
+      await page.locator("#hero-title").innerText(),
+      "EA HOST",
     );
     const entrance = await page
       .locator(".showcase-entrance")
@@ -152,7 +152,7 @@ try {
     const account = page.getByRole("button", { name: "Account menu" });
     await activate(account);
     const menu = touch
-      ? page.getByRole("dialog", { name: "Your EA Cloud account", exact: true })
+      ? page.getByRole("dialog", { name: "Your EA Host account", exact: true })
       : page.getByRole("menu");
     const item = (name) =>
       touch
@@ -195,10 +195,10 @@ try {
     await page.waitForTimeout(1000);
     assert((await page.locator("#help").boundingBox()).y < 200);
     await page
-      .getByRole("button", { name: "Is EA Cloud a trading robot?" })
+      .getByRole("button", { name: "Is EA Host a trading robot?" })
       .click();
     await page
-      .getByText("No, EA Cloud is not a trading robot.", { exact: false })
+      .getByText("No, EA Host is not a trading robot.", { exact: false })
       .waitFor();
     await activate(account);
     await activate(item("Help"));
@@ -295,7 +295,7 @@ try {
     const getApp = page.locator(".hero-copy a").filter({ hasText: "Get App" });
     await getApp.click();
     await page.waitForURL("**/ea-app/");
-    assert.equal(await page.title(), "EA Cloud App");
+    assert.equal(await page.title(), "EA Host App");
     await page
       .locator(".ea-startup")
       .waitFor({ state: "detached", timeout: 20000 });

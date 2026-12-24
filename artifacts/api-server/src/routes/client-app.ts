@@ -54,7 +54,7 @@ router.get("/app/mentor-config", async (req, res) => {
       .limit(1);
 
     if (!mentor) {
-      res.json({ robotName: "EA Cloud Pro", robotTagline: "@ea_cloud", backgroundImageUrl: null, symbols: [] });
+      res.json({ robotName: "EA Host Pro", robotTagline: "@ea_cloud", backgroundImageUrl: null, symbols: [] });
       return;
     }
 
@@ -67,7 +67,7 @@ router.get("/app/mentor-config", async (req, res) => {
     )];
 
     res.json({
-      robotName: mentor.robotName?.trim() || eas[0]?.name || "EA Cloud Pro",
+      robotName: mentor.robotName?.trim() || eas[0]?.name || "EA Host Pro",
       robotTagline: mentor.robotTagline || "@ea_cloud",
       backgroundImageUrl: mentor.backgroundImageUrl || null,
       symbols: allSymbols,

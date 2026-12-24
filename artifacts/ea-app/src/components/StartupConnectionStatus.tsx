@@ -18,13 +18,13 @@ export default function StartupConnectionStatus({
           ? "Waiting for connection"
           : slow
             ? "Still connecting"
-            : "Connecting to EA Cloud"}
+            : "Connecting to EA Host"}
       </p>
       <p className="mt-2 text-sm text-white/60">
         {paused
-          ? "Reconnect to the internet or reopen EA Cloud to continue."
+          ? "Reconnect to the internet or reopen EA Host to continue."
           : slow
-            ? "EA Cloud is taking longer than usual to connect. We're automatically retrying."
+            ? "EA Host is taking longer than usual to connect. We're automatically retrying."
             : "Establishing a secure connection. Please wait..."}
       </p>
     </div>

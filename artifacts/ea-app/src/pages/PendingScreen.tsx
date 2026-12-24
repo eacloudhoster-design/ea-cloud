@@ -131,7 +131,7 @@ export default function PendingScreen({ status: initialStatus, token, onApproved
 
         <h1 className="font-black text-2xl text-center mb-2" style={{ color: BLUE }}>Payment Required</h1>
         <p className="text-sm text-center mb-5" style={{ color: "rgba(255,255,255,0.45)" }}>
-          One-time payment to activate your EA Cloud access
+          One-time payment to activate your EA Host access
         </p>
 
         {/* Warning banner */}
@@ -141,7 +141,7 @@ export default function PendingScreen({ status: initialStatus, token, onApproved
         >
           <AlertTriangle size={16} className="flex-shrink-0 mt-0.5" style={{ color: "#f59e0b" }} />
           <p className="text-sm leading-relaxed" style={{ color: "#f59e0b" }}>
-            EA Cloud subscriptions are currently down.{" "}
+            EA Host subscriptions are currently down.{" "}
             <span className="font-bold text-white">Subscription fee is {AMOUNT}.</span>
           </p>
         </div>

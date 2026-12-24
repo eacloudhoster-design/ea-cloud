@@ -2,7 +2,7 @@ import { useState } from "react";
 import { brokers } from "@/lib/brokers";
 import "./ConnectedAccountCard.css";
 
-const cloudLogo = `${import.meta.env.BASE_URL}ea-cloud-logo.jpeg`;
+import { eaLogo as cloudLogo } from "@/lib/branding";
 
 interface Props {
   login: string;
@@ -37,7 +37,7 @@ export default function ConnectedAccountCard({ login, server, broker, artwork, b
         <div className="mt5-account-face mt5-account-front" aria-hidden={flipped}>
           <div className="mt5-card-brand">
             <img src={cloudLogo} alt="" />
-            <span>EA CLOUD</span>
+            <span>EA HOST</span>
           </div>
           {artwork && failedArtwork !== artwork && (
             <img className="mt5-card-artwork" src={artwork} alt="" onError={() => setFailedArtwork(artwork)} />
@@ -50,7 +50,7 @@ export default function ConnectedAccountCard({ login, server, broker, artwork, b
         </div>
         <div className="mt5-account-face mt5-account-back" aria-hidden={!flipped}>
           <div className="mt5-card-back-heading">
-            <img src={cloudLogo} alt="EA Cloud" />
+            <img src={cloudLogo} alt="EA Host" />
             <div><strong>{brokerName}</strong><span>{server}</span></div>
             <b>MT5</b>
           </div>

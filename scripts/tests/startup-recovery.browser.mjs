@@ -153,7 +153,7 @@ try {
     // CSS artwork/outline runs unchanged while the backend is unavailable.
     await pause(5000);
     assert.equal(await page.getByRole("button",{name:"Retry",exact:true}).count(),0);
-    await page.locator(".ea-startup").getByText("Connecting to EA Cloud",{exact:true}).waitFor({state:"visible"});
+    await page.locator(".ea-startup").getByText("Connecting to EA Host",{exact:true}).waitFor({state:"visible"});
     await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+100));
     for (let elapsed=0;elapsed<(seconds+12)*1000;elapsed+=1000) {
       await page.clock.runFor(1000);

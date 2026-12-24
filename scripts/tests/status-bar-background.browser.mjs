@@ -163,7 +163,7 @@ try {
                 home.querySelectorAll("span,p"),
               ).entries())
                 if (
-                  /^(ACTIVE|PAUSED|Powered by EA Cloud)$/.test(el.textContent)
+                  /^(ACTIVE|PAUSED|Powered by EA Host)$/.test(el.textContent)
                 )
                   fore.push({
                     key: "label" + i,

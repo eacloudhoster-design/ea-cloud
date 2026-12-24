@@ -219,7 +219,7 @@ test("confirmed startup stages append in order without overlap or duplicate play
     const service = new VoiceAnnouncementService(token, f.make());
     for (const [i, text] of [
       "Robot started.",
-      "Connecting to EA Cloud service.",
+      "Connecting to EA Host service.",
       "Connected to trade server.",
       "Ready to trade.",
     ].entries())
@@ -228,7 +228,7 @@ test("confirmed startup stages append in order without overlap or duplicate play
     await wait(100);
     assert.deepEqual(f.spoken, [
       "Robot started.",
-      "Connecting to EA Cloud service.",
+      "Connecting to EA Host service.",
       "Connected to trade server.",
       "Ready to trade.",
     ]);

@@ -76,7 +76,7 @@ try {
     );
     assert.equal(
       await p
-        .getByRole("heading", { name: "EA Cloud Admin Portal", exact: true })
+        .getByRole("heading", { name: "EA Host Admin Portal", exact: true })
         .count(),
       1,
     );
@@ -103,7 +103,7 @@ try {
     );
     assert.equal(
       await p.locator(".mentor-login-logo").getAttribute("src"),
-      "/ea-cloud-mobile-cloud.png",
+      "/ea-cloud-nav-logo.png",
     );
     assert.equal(
       await p.locator(".mentor-login-neon").getAttribute("preserveAspectRatio"),

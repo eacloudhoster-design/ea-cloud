@@ -1,8 +1,7 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "./StartupSplash.css";
 
-// Same original artwork served from each app entry; also used by the first HTML paint.
-const eaLogo = `${import.meta.env.BASE_URL}ea-cloud-logo.jpeg`;
+import { eaLogo } from "@/lib/branding";
 
 // Halved total: 1s entrance + 3.3s trace + unchanged 100ms glow/300ms crossfade.
 export const STARTUP_DURATION_MS = 4700;
@@ -10,17 +9,10 @@ const ENTRANCE_MS = 1000;
 const TRACE_MS = 3300;
 const FINAL_GLOW_MS = 100;
 const CROSSFADE_MS = 300;
-// Clockwise in the unchanged image's coordinates, including the robot's lower
-// silhouette where it interrupts the cloud baseline. No generic border shape.
-const CLOUD_OUTLINE = "M626 180 C711 180 787 230 819 308 C873 308 919 346 934 399 C1007 398 1064 449 1073 520 C1141 528 1194 587 1194 658 C1194 734 1135 796 1060 796 H782 L701 825 L620 833 L541 825 L462 796 H190 C113 796 52 736 52 660 C52 605 87 556 140 537 C158 483 204 447 261 443 C279 365 345 308 427 308 C461 231 539 180 626 180 Z";
 type Phase = "entrance" | "tracing" | "glowing" | "fading" | "done";
 
 /** A presentation layer: initialization and the existing app stay mounted below. */
 export default function StartupSplash({ ready, children, onComplete, connectionStatus }: { ready: boolean; children: ReactNode; onComplete?: () => void; connectionStatus?: ReactNode }) {
-  const filterId = useId().replace(/:/g, "");
-  const outlineHalo = `${filterId}-outline-halo`;
-  const eyeHalo = `${filterId}-eye-halo`;
-  const outlineBloom = `${filterId}-outline-bloom`;
   const imageRef = useRef<HTMLImageElement>(null);
   const [started, setStarted] = useState(false);
   const [phase, setPhase] = useState<Phase>("entrance");
@@ -38,11 +30,10 @@ export default function StartupSplash({ ready, children, onComplete, connectionS
     return () => { cancelled = true; window.clearTimeout(fallback); };
   }, []);
 
-  // A dropped WebKit animationend (for example during backgrounding) must not
-  // hold a recovered app forever. Normal animation events still own the timing.
+  // Keep the existing splash duration while the app initializes.
   useEffect(() => {
     if (!started || phase !== "tracing" || traceComplete) return;
-    const timer = window.setTimeout(() => setTraceComplete(true), TRACE_MS + 250);
+    const timer = window.setTimeout(() => setTraceComplete(true), TRACE_MS);
     return () => window.clearTimeout(timer);
   }, [started, phase, traceComplete]);
 
@@ -81,55 +72,14 @@ export default function StartupSplash({ ready, children, onComplete, connectionS
       {children}
     </div>
     {phase !== "done" && <div className="ea-startup" data-ready={ready} data-started={started} data-phase={phase}
-      style={timing} role="status" aria-label="Starting EA Cloud"
+      style={timing} role="status" aria-label="Starting EA Host"
       onTransitionEnd={event => {
         if (phase === "fading" && event.target === event.currentTarget && event.propertyName === "opacity") setPhase("done");
       }}>
       <div className="ea-startup-mark" aria-hidden="true">
         <div className="ea-startup-artwork">
-          {/* Crop only the baked-in wordmark; never edit, stretch or recolour the asset. */}
           <img ref={imageRef} src={eaLogo} alt="" decoding="sync" fetchPriority="high" />
         </div>
-        <svg viewBox="0 150 1254 690" className="ea-startup-energy" fill="none">
-          <defs>
-            {/* Explicit user-space filter bounds avoid clipped SVG/CSS shadows on WebKit. */}
-            <filter id={outlineHalo} filterUnits="userSpaceOnUse" x="-100" y="40" width="1454" height="940" colorInterpolationFilters="sRGB">
-              <feGaussianBlur stdDeviation="16" />
-            </filter>
-            <filter id={outlineBloom} filterUnits="userSpaceOnUse" x="-100" y="40" width="1454" height="940" colorInterpolationFilters="sRGB">
-              <feGaussianBlur stdDeviation="5" result="near" />
-              <feGaussianBlur stdDeviation="19" result="wide" />
-              <feMerge result="bloom"><feMergeNode in="wide" /><feMergeNode in="near" /></feMerge>
-              <feComponentTransfer in="bloom" result="light"><feFuncA type="linear" slope="2.8" /></feComponentTransfer>
-              <feMerge><feMergeNode in="light" /><feMergeNode in="SourceGraphic" /></feMerge>
-            </filter>
-            <filter id={eyeHalo} filterUnits="userSpaceOnUse" x="320" y="430" width="600" height="260" colorInterpolationFilters="sRGB">
-              <feGaussianBlur stdDeviation="6" result="near" />
-              <feGaussianBlur stdDeviation="15" result="wide" />
-              <feMerge result="eye-light"><feMergeNode in="wide" /><feMergeNode in="near" /></feMerge>
-              <feComponentTransfer in="eye-light"><feFuncA type="linear" slope="1.85" /></feComponentTransfer>
-            </filter>
-          </defs>
-          <g className="ea-startup-eyes">
-            <g className="ea-startup-eye ea-startup-eye--left">
-              <path className="ea-startup-eye-halo" filter={`url(#${eyeHalo})`} d="M403 507 L552 603 L443 570 Z" />
-              <path className="ea-startup-eye-core" d="M403 507 L552 603 L443 570 Z" />
-            </g>
-            <g className="ea-startup-eye ea-startup-eye--right">
-              <path className="ea-startup-eye-halo" filter={`url(#${eyeHalo})`} d="M834 507 L687 603 L796 570 Z" />
-              <path className="ea-startup-eye-core" d="M834 507 L687 603 L796 570 Z" />
-            </g>
-          </g>
-          <path className="ea-startup-edge" filter={`url(#${outlineBloom})`} pathLength="1" d={CLOUD_OUTLINE}
-            onAnimationEnd={event => {
-              if (event.animationName === "ea-cloud-trace") setTraceComplete(true);
-            }} />
-          <g className="ea-startup-traveller">
-            <path className="ea-startup-trail" filter={`url(#${outlineHalo})`} pathLength="1" d={CLOUD_OUTLINE} />
-            <path className="ea-startup-tip-halo" filter={`url(#${outlineHalo})`} pathLength="1" d={CLOUD_OUTLINE} />
-            <path className="ea-startup-tip" pathLength="1" d={CLOUD_OUTLINE} />
-          </g>
-        </svg>
       </div>
       {traceComplete && !ready && connectionStatus && <div style={{position:"absolute", left:0, right:0, bottom:"max(32px, env(safe-area-inset-bottom))", margin:"0 auto", maxWidth:430}}>{connectionStatus}</div>}
     </div>}

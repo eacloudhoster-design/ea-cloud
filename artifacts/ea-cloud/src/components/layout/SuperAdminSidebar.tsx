@@ -24,9 +24,9 @@ export function SuperAdminSidebar() {
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
       <div className="flex items-center gap-3 px-5 py-6 border-b border-purple-500/10">
-        <img src={logo} alt="EA Cloud" className="w-9 h-9 rounded-full object-cover ring-1 ring-purple-500/40 shadow-[0_0_12px_rgba(168,85,247,0.4)]" />
+        <img src={logo} alt="EA Host" className="w-9 h-9 rounded-xl object-contain ring-1 ring-purple-500/40 shadow-[0_0_12px_rgba(168,85,247,0.4)]" />
         <div>
-          <span className="text-sm font-bold text-white tracking-wide">EA CLOUD</span>
+          <span className="text-sm font-bold text-white tracking-wide">EA HOST</span>
           <div className="text-[10px] text-purple-400/60 uppercase tracking-wider">Super Admin</div>
         </div>
       </div>

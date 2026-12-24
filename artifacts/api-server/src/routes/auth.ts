@@ -94,7 +94,7 @@ router.post("/auth/register", authLimiter, async (req, res) => {
       mentorName,
       phone: phone || null,
       robotName: "EA Robot",
-      robotTagline: "Powered by EA Cloud",
+      robotTagline: "Powered by EA Host",
       apiKey: null, // will be set by issueApiKey below
       licenseLimit: 10,
       strikes: 0,

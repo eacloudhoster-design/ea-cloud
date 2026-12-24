@@ -166,7 +166,7 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
     <section className="mt5-screen" aria-label="MT5 Connections" data-state={state}
       style={{ "--mt5-accent": accentColor } as CSSProperties}>
       <div className="mt5-content" inert={modalOpen} data-connected-card={!!verifiedAccount || undefined}>
-        <header className="mt5-topline"><span>EA CLOUD</span><p className="mt5-mentor-name">{eaName}</p></header>
+        <header className="mt5-topline"><span>EA HOST</span><p className="mt5-mentor-name">{eaName}</p></header>
         {knownAccount ? (
           <div className="mt5-connected-presentation">
             <div className="mt5-connected-status">

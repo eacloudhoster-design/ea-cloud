@@ -21,8 +21,8 @@ try {
       const path = new URL(route.request().url()).pathname;
       const image = "/default-robot.jpg";
       const json = path.endsWith("/app/me") ? { id: 7, token: btoa("7:client:cookie"), status: "approved", licenseKey: "FIXTURE" }
-        : path.endsWith("/app/dashboard") ? { mentor: { id: 5, robotName: "EA CLOUD PRO", backgroundImageUrl: image }, eas: [] }
-        : path.endsWith("/app/ea-mode-images") ? { eas: [{ id: 1, name: "EA CLOUD PRO", images: Array(4).fill(image) }] }
+        : path.endsWith("/app/dashboard") ? { mentor: { id: 5, robotName: "EA HOST PRO", backgroundImageUrl: image }, eas: [] }
+        : path.endsWith("/app/ea-mode-images") ? { eas: [{ id: 1, name: "EA HOST PRO", images: Array(4).fill(image) }] }
         : path.endsWith("/trading-controls") ? { copyingEnabled: false }
         : path.endsWith("/scanner/history") ? { records: [], hasMore: false } : [];
       return route.fulfill({ json });

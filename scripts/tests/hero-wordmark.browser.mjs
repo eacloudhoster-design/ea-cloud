@@ -59,11 +59,11 @@ try {
       await c.close();
       continue;
     }
-    const heading = p.getByRole("heading", { name: "EA CLOUD", exact: true });
+    const heading = p.getByRole("heading", { name: "EA HOST", exact: true });
     assert.equal(await heading.count(), 1);
-    const artwork = heading.locator("img");
+    const artwork = p.locator(".public-brand img");
     await artwork.evaluate((el) => el.decode());
-    assert.equal(await artwork.getAttribute("src"), "/ea-cloud-wordmark.png");
+    assert.equal(await heading.innerText(), "EA HOST");
     assert.equal(await p.locator(".hero-title-period").count(), 0);
     assert.equal(
       await p.locator(".public-brand img").getAttribute("src"),
@@ -71,7 +71,7 @@ try {
     );
     assert.equal(
       await p.locator("footer img").getAttribute("src"),
-      "/ea-cloud-logo.jpeg",
+      "/ea-cloud-nav-logo.png",
     );
     await p.evaluate(() => document.fonts.ready);
     await p.waitForTimeout(100);
@@ -111,9 +111,9 @@ try {
     });
     results.push({
       width,
-      originalArtworkLoaded: true,
+      brandAssetLoaded: true,
       noPeriod: true,
-      navigationCloudOnly: true,
+      navigationLogoOnly: true,
       allGeometryUnchanged: true,
       noOverflow: true,
     });
@@ -124,7 +124,7 @@ try {
     const c = await b.newContext({ viewport: { width: 1440, height: 1000 } });
     const p = await c.newPage();
     await p.goto(origin);
-    await p.locator(".hero-wordmark").evaluate((el) => el.decode());
+    await p.locator(".hero-wordmark").waitFor();
     await p.waitForTimeout(200);
     const names = await p
       .locator("#hero-title")

@@ -73,7 +73,7 @@ export default function AdminLogin() {
       </Link>
       <section
         className="mentor-login-brand"
-        aria-label="EA Cloud"
+        aria-label="EA Host"
         style={{ backgroundImage: `url("${authBackground}")` }}
       >
         <MentorLoginArtwork logo={logo} />
@@ -82,8 +82,8 @@ export default function AdminLogin() {
       <main className="mentor-login-main">
         <div className="mentor-login-form-content">
           <h1>
-            <span className="mentor-desktop-title">EA Cloud Admin Portal</span>
-            <span className="mentor-mobile-title">EA Cloud Admin Portal</span>
+            <span className="mentor-desktop-title">EA Host Admin Portal</span>
+            <span className="mentor-mobile-title">EA Host Admin Portal</span>
           </h1>
           <p className="mentor-mobile-welcome">
             Welcome — Login to access your dashboard
@@ -103,7 +103,7 @@ export default function AdminLogin() {
           <form
             onSubmit={handleSubmit}
             className="mentor-login-form"
-            aria-label="Sign in to EA Cloud"
+            aria-label="Sign in to EA Host"
           >
             <div>
               <Label htmlFor="mentor-login-email">Email Address</Label>

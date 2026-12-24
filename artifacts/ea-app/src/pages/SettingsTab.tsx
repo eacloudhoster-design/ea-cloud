@@ -264,9 +264,9 @@ export default function SettingsTab({ onOpenChartScanner, onOpenLiveShot, backgr
       {/* Floating bot avatar */}
       <div className="absolute z-20" style={{ bottom: 88, right: 14, visibility: activeTab === "settings" ? "hidden" : undefined }}>
         <div className="relative">
-          <div className="w-[46px] h-[46px] rounded-full overflow-hidden"
+          <div className="w-[46px] h-[46px] rounded-xl overflow-hidden"
             style={{ border: `2px solid ${accentColor}cc`, boxShadow: `0 0 12px ${accentColor}66` }}>
-            <img src={eaLogo} alt="Bot" className="w-full h-full object-cover" />
+            <img src={eaLogo} alt="Bot" className="w-full h-full object-contain" />
           </div>
           <div className="absolute top-0 right-0 w-3 h-3 rounded-full" style={{ background: accentColor, border: "1.5px solid #000" }} />
         </div>

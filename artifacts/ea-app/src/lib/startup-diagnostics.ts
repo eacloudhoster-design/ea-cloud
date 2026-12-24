@@ -37,7 +37,7 @@ export function startupDiagnostic(item: StartupDiagnostic) {
         new CustomEvent("ea:startup-diagnostic", { detail: item }),
       );
     }
-    if (item.event.endsWith("failed")) console.warn("[EA Cloud startup]", item);
+    if (item.event.endsWith("failed")) console.warn("[EA Host startup]", item);
   } catch {
     /* Observability must never prevent startup or recovery. */
   }

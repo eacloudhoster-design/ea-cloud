@@ -91,7 +91,7 @@ export async function enableObserver(
   if (!ea?.isActive)
     return "Enable the owned source EA before enabling its observer.";
   if (!legacyConsent)
-    return "Confirm that EA Cloud will reject this mentor's legacy webhook while observer copying is enabled. Check the original EX5's old destination independently.";
+    return "Confirm that EA Host will reject this mentor's legacy webhook while observer copying is enabled. Check the original EX5's old destination independently.";
   if (robot.sourceMagic === "0") {
     if (!manualDemoConsent || robot.mode !== "existing-observer" || !robot.sourceAccount || !robot.sourceServer)
       return "Manual source copying requires explicit demo consent and a verified account observer.";

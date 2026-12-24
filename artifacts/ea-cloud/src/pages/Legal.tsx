@@ -19,16 +19,16 @@ const descriptions: Record<string, string> = {
     "Withdraw optional consent or send an administrator-reviewed privacy request.",
 };
 const titles: Record<string, string> = {
-  terms: "EA CLOUD – TERMS OF SERVICE",
-  privacy: "EA CLOUD – PRIVACY POLICY",
-  cookies: "EA CLOUD – COOKIE POLICY",
-  "cookie-settings": "EA CLOUD – COOKIE PREFERENCES",
+  terms: "EA HOST – TERMS OF SERVICE",
+  privacy: "EA HOST – PRIVACY POLICY",
+  cookies: "EA HOST – COOKIE POLICY",
+  "cookie-settings": "EA HOST – COOKIE PREFERENCES",
   "privacy-choices": "YOUR PRIVACY CHOICES",
 };
 const storage = [
   [
     "ea-cloud:privacy-consent:v1",
-    "EA Cloud",
+    "EA Host",
     "Remember public-site privacy choices",
     "Necessary",
     "180 days",
@@ -36,7 +36,7 @@ const storage = [
   ],
   [
     "token / app_token / appClientToken",
-    "EA Cloud",
+    "EA Host",
     "Account access for respective portals/application",
     "Necessary when signing in",
     "Until sign-out or browser clearing; no browser TTL",
@@ -44,7 +44,7 @@ const storage = [
   ],
   [
     "ea_push_session",
-    "EA Cloud",
+    "EA Host",
     "Authenticate registered app push-session operations",
     "Necessary when used",
     "30 days",
@@ -52,7 +52,7 @@ const storage = [
   ],
   [
     "ea-cloud:client:{id}:home-appearance / :bot-font",
-    "EA Cloud",
+    "EA Host",
     "User-requested app appearance and fonts",
     "Functional app preference",
     "Until cleared",
@@ -60,7 +60,7 @@ const storage = [
   ],
   [
     "ea-cloud:client:{id}:robot-shape and :bot:{bot}:interface:{interface}",
-    "EA Cloud",
+    "EA Host",
     "User-requested app shape per bot/interface",
     "Functional app preference",
     "Until cleared",
@@ -68,7 +68,7 @@ const storage = [
   ],
   [
     "ea-cloud:client:{id}:visual-ea / :ea:{id}:visual-mode",
-    "EA Cloud",
+    "EA Host",
     "User-requested app visual mode",
     "Functional app preference",
     "Until cleared",
@@ -76,7 +76,7 @@ const storage = [
   ],
   [
     "ea-cloud:floating-robot-position / ea-cloud:robot-panel-window",
-    "EA Cloud",
+    "EA Host",
     "Remember app assistant geometry",
     "Functional app preference",
     "Until cleared",
@@ -84,7 +84,7 @@ const storage = [
   ],
   [
     "ea-cloud-push-device",
-    "EA Cloud / browser push provider",
+    "EA Host / browser push provider",
     "Device registration and push key state after opt-in",
     "Necessary for requested notifications",
     "Until removed/cleared; provider retention needs review",
@@ -92,14 +92,14 @@ const storage = [
   ],
   [
     "ea-cloud-natural-audio",
-    "EA Cloud",
+    "EA Host",
     "Cache generated app voice clips and voice metadata",
     "Functional app cache",
     "Clips: 14-day TTL; bounded 32MB/96 clips; metadata until cleared",
     "First-party IndexedDB",
   ],
   [
-    "Google Fonts stylesheet/font resources (not an EA Cloud cookie name)",
+    "Google Fonts stylesheet/font resources (not an EA Host cookie name)",
     "Google",
     "Optional public-site Inter font; sends network metadata",
     "Functional, consent-controlled",
@@ -243,7 +243,7 @@ function Choices() {
           in the reviewed code. This is not a claim that every business
           disclosure has been audited. Ask us about recipients, object to direct
           marketing or request restrictions that apply to your circumstances. We
-          do not infer that EA Cloud sells information.
+          do not infer that EA Host sells information.
         </p>
         <button
           onClick={() => {
@@ -319,7 +319,7 @@ function Choices() {
           Submission is confirmed only after the configured email service
           accepts the message. If delivery is unavailable, the form reports an
           error and retains your message. You can always{" "}
-          <a href={`mailto:${email}?subject=EA%20Cloud%20privacy%20request`}>
+          <a href={`mailto:${email}?subject=EA%20Host%20privacy%20request`}>
             email the privacy contact directly
           </a>
           .
@@ -335,10 +335,10 @@ export default function Legal({ page }: { page?: string }) {
   const valid = !page || Boolean(titles[page]);
   const title = page
     ? titles[page] || "LEGAL PAGE NOT FOUND"
-    : "EA CLOUD – LEGAL & PRIVACY";
+    : "EA HOST – LEGAL & PRIVACY";
   useEffect(() => {
     const previous = document.title;
-    document.title = `${title} | EA Cloud`;
+    document.title = `${title} | EA Host`;
     window.scrollTo(0, 0);
     return () => {
       document.title = previous;
@@ -347,7 +347,7 @@ export default function Legal({ page }: { page?: string }) {
   return (
     <main id="public-content" className="legal-page">
       <div className="legal-shell">
-        <p className="legal-eyebrow">EA CLOUD / LEGAL &amp; PRIVACY</p>
+        <p className="legal-eyebrow">EA HOST / LEGAL &amp; PRIVACY</p>
         <h1>{title}</h1>
         <p className="legal-subtitle">
           {page === "privacy-choices"
@@ -391,7 +391,7 @@ export default function Legal({ page }: { page?: string }) {
               ))}
             </div>
             <section className="legal-card">
-              <h2>Contact EA Cloud</h2>
+              <h2>Contact EA Host</h2>
               <p>South Africa</p>
               <a href={`mailto:${email}`}>{email}</a>
               <p>

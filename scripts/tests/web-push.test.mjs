@@ -368,7 +368,7 @@ test(
       await routes.queueExecutionPush(7, pending);
       await routes.queueExecutionPush(7, pending);
       await pump(3);
-      assert.equal(globalThis.__sentPush[2].title, "EA Cloud — Trade Alert");
+      assert.equal(globalThis.__sentPush[2].title, "EA Host — Trade Alert");
       globalThis.__pushReject = 429;
       await routes.queueExecutionPush(7, {
         ...pending,

@@ -23,4 +23,4 @@ writeFileSync(new URL("build-info.json", output), JSON.stringify({
   commit: process.env.CF_PAGES_COMMIT_SHA || (localCommit.status === 0 ? localCommit.stdout.trim() : null),
   applications,
 }, null, 2) + "\n");
-console.log("Verified Pages output: website at / and EA Cloud trading app at /ea-app/");
+console.log("Verified Pages output: website at / and EA Host trading app at /ea-app/");

@@ -32,7 +32,7 @@ try {
   if (process.argv.includes("--probe")) {
     const audio = await synthesize(
       1,
-      "EA Cloud natural voice check.",
+      "EA Host natural voice check.",
       AbortSignal.timeout(30000),
     );
     await mkdir("work", { recursive: true });
