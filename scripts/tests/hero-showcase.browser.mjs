@@ -9,7 +9,7 @@ assert(["localhost", "127.0.0.1"].includes(new URL(origin).hostname));
 const output = process.env.PUBLIC_OUTPUT || "work/completed-showcase/animation";
 await mkdir(output, { recursive: true });
 const manifest = JSON.parse(
-  await readFile("artifacts/ea-cloud/public/showcase/manifest.json", "utf8"),
+  await readFile("artifacts/ea-cloud/public/platinum/showcase/manifest.json", "utf8"),
 );
 const browser = await chromium.launch({
   executablePath: "/usr/bin/chromium",
@@ -136,7 +136,7 @@ try {
     if (viewport.width === 1440) {
       for (const image of manifest.images) {
         const original = await page.request.get(
-          origin + "/showcase/" + image.original,
+          origin + "/platinum/showcase/" + image.original,
         );
         assert.equal(original.status(), 200);
         assert.equal(
@@ -148,7 +148,7 @@ try {
         for (const variant of image.variants)
           assert.equal(
             (
-              await page.request.get(origin + "/showcase/" + variant.file)
+              await page.request.get(origin + "/platinum/showcase/" + variant.file)
             ).status(),
             200,
           );
@@ -168,7 +168,7 @@ try {
     viewport: { width: 1440, height: 1000 },
   });
   await cold.route("https://fonts.**", (r) => r.abort());
-  await cold.route("**/showcase/*.webp", async (r) => {
+  await cold.route("**/platinum/showcase/*.webp", async (r) => {
     await new Promise((resolve) => setTimeout(resolve, 650));
     await r.continue();
   });

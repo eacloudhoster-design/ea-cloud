@@ -20,3 +20,7 @@
 /site.webmanifest
   Cache-Control: no-cache
   Content-Type: application/manifest+json; charset=utf-8
+
+# Revalidate homepage artwork when a release changes the files.
+/platinum/*
+  Cache-Control: no-cache

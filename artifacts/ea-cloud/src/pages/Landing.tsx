@@ -135,7 +135,7 @@ export default function Landing() {
             <span /> THE NEXT CHAPTER OF TRADING
           </p>
           <h1 id="hero-title" className="hero-enter">
-            <img className="hero-wordmark" src="/ea-host-wordmark.svg" alt="EA HOST" width="1016" height="168" fetchPriority="high" />
+            <img className="hero-wordmark" src="/platinum/ea-host-wordmark.svg" alt="EA HOST" width="1016" height="168" fetchPriority="high" />
           </h1>
           <h2 className="hero-enter">
             <span className="hero-headline-lead">The Future of</span>

@@ -75,11 +75,11 @@ export default function HeroAppShowcase() {
                     <picture>
                       <source
                         type="image/webp"
-                        srcSet={`/showcase/${screen.id}-360.webp 360w, /showcase/${screen.id}-540.webp 540w, /showcase/${screen.id}-739.webp 739w`}
+                        srcSet={`/platinum/showcase/${screen.id}-360.webp 360w, /platinum/showcase/${screen.id}-540.webp 540w, /platinum/showcase/${screen.id}-739.webp 739w`}
                         sizes="(max-width: 700px) 42vw, (max-width: 1100px) 261px, 21vw"
                       />
                       <img
-                        src={`/showcase/${screen.id}.png`}
+                        src={`/platinum/showcase/${screen.id}.png`}
                         width={739}
                         height={1600}
                         alt={`EA Host ${screen.name} interface screenshot`}
