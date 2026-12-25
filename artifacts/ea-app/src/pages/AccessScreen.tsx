@@ -95,14 +95,16 @@ export default function AccessScreen({ onAuthenticated }: AccessScreenProps) {
           plan: "monthly",
         }),
       });
-      const data = await res.json();
+      const data = res.status >= 500 ? {} : await res.json();
       if (res.status === 409) {
         setError("Email already registered. Sign in with your password.");
         setMode("login");
         return;
       }
       if (!res.ok) {
-        setError(data.error || "Registration failed");
+        setError(res.status >= 500
+          ? "We couldn’t confirm registration. Try signing in if you already submitted your details, or try again later."
+          : data.error || "Registration failed");
         return;
       }
       onAuthenticated(data.token, data.client.status, data.client.licenseKey);
@@ -127,13 +129,15 @@ export default function AccessScreen({ onAuthenticated }: AccessScreenProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
       });
-      const data = await res.json();
+      const data = res.status >= 500 ? {} : await res.json();
       if (!res.ok) {
         if (data.code === "APP_ACCESS_DEACTIVATED") {
           window.dispatchEvent(new Event("ea:access-deactivated"));
           return;
         }
-        setError(data.error || "Account not found");
+        setError(res.status >= 500
+          ? "Sign-in is temporarily unavailable. Please try again later."
+          : data.error || "Account not found");
         return;
       }
       onAuthenticated(data.token, data.client.status, data.client.licenseKey);

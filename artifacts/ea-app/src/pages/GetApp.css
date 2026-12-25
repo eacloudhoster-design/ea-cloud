@@ -6,12 +6,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   padding: max(28px, env(safe-area-inset-top))
     max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
     max(12px, env(safe-area-inset-left));
   color: #fff;
-  background-color: #050505;
+  background-color: #16181D;
+  background-blend-mode: luminosity;
   background-size: cover;
   background-position: center;
 }
@@ -210,4 +211,24 @@
   .get-app-page .mentor-mobile-circuit {
     opacity: 0;
   }
+}
+
+.get-app-field input:-webkit-autofill {
+  -webkit-text-fill-color: #F5F7FA;
+  caret-color: #F5F7FA;
+  -webkit-box-shadow: inset 0 0 0 100px #16181D;
+}
+
+/* Leave room for browser chrome and the inline error on short phones. */
+@media (max-height: 820px) and (max-width: 500px) {
+  .get-app-page {
+    padding-block: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom));
+  }
+  .get-app-page .mentor-mobile-cloud { width: min(52vw, 21svh); }
+  .get-app-brand { margin-bottom: -16px; }
+  .get-app-panel { padding-block: 32px 18px; }
+  .get-app-panel header { margin-bottom: 16px; }
+  .get-app-fields { gap: 12px; }
+  .get-app-field label { margin-bottom: 5px; }
+  .get-app-switch { margin-top: 14px; }
 }
