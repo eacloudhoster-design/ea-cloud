@@ -12,7 +12,7 @@
   border: 1px solid #ffffff18;
   border-radius: 18px;
   padding: 12px;
-  background: linear-gradient(140deg, #ffffff08, #14040780);
+  background: linear-gradient(140deg, #ffffff08, #16181D80);
   backdrop-filter: blur(10px);
   transition:
     border-color 220ms ease,
@@ -20,8 +20,8 @@
 }
 .mentor-background-card:hover,
 .mentor-background-card:focus-within {
-  border-color: #e31e2460;
-  box-shadow: 0 0 22px #e31e2415;
+  border-color: #3284FF60;
+  box-shadow: 0 0 22px #3284FF15;
 }
 .mentor-background-card h5 {
   font-size: 12px;
@@ -34,7 +34,7 @@
   aspect-ratio: 9/16;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid #e31e2430;
+  border: 1px solid #3284FF30;
   background: #080809;
 }
 .mentor-background-preview img {
@@ -57,15 +57,15 @@
 .mentor-background-empty svg {
   width: 30px;
   height: 30px;
-  color: #e31e24;
+  color: #3284FF;
 }
 .mentor-background-upload {
   position: relative;
   display: block;
   margin-top: 12px;
-  border: 1px solid #e31e2450;
+  border: 1px solid #3284FF50;
   border-radius: 9px;
-  background: #e31e2418;
+  background: #3284FF18;
   color: #fff;
   cursor: pointer;
 }
@@ -89,7 +89,7 @@
   cursor: pointer;
 }
 .mentor-background-upload:focus-within {
-  outline: 2px solid #ef4444;
+  outline: 2px solid #3284FF;
   outline-offset: 3px;
 }
 .mentor-background-upload[aria-disabled="true"] {

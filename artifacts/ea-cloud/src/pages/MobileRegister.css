@@ -38,12 +38,12 @@
     max-height: none;
     overflow: visible;
     overscroll-behavior: auto;
-    border: 1px solid #67252c;
+    border: 1px solid #354153;
     border-radius: 17px;
     background: #050505f2;
     box-shadow:
       0 12px 50px #0008,
-      0 0 32px #e31e2417;
+      0 0 32px #3284FF17;
     animation: none;
   }
   .mentor-register-page .mentor-register-topbar {
@@ -92,7 +92,7 @@
   }
   .mentor-register-page button[type="submit"] {
     margin-top: 5px;
-    background: linear-gradient(110deg, #d10c1d, #f22a38);
+    background: linear-gradient(110deg, #255DB3, #3284FF);
   }
   .mentor-register-page .mentor-register-signin {
     margin-top: 22px;

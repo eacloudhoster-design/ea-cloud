@@ -14,7 +14,7 @@
 .showcase-ambient {
   position: absolute;
   inset: 9% -3% 0;
-  background: radial-gradient(ellipse at 50% 60%, #dc243336, transparent 66%);
+  background: radial-gradient(ellipse at 50% 60%, #3284FF36, transparent 66%);
   opacity: 0;
   animation: showcase-ambient-in 1.4s 0.6s ease-out forwards;
 }
@@ -26,7 +26,7 @@
   right: 12%;
   height: 10%;
   border-radius: 50%;
-  background: radial-gradient(ellipse, #e9344525, transparent 70%);
+  background: radial-gradient(ellipse, #3284FF25, transparent 70%);
 }
 .showcase-scene {
   position: absolute;
@@ -84,7 +84,7 @@
   outline: none;
 }
 .showcase-card-select:focus-visible .showcase-phone-frame {
-  outline: 2px solid #ff737b;
+  outline: 2px solid #C0C7D1;
   outline-offset: 4px;
 }
 .showcase-entrance {
@@ -100,20 +100,20 @@
 }
 .showcase-phone-frame {
   padding: 3px;
-  border: 1px solid #ef53634d;
+  border: 1px solid #C0C7D14d;
   border-radius: clamp(12px, 1.7vw, 25px);
   background: #110c10;
   box-shadow:
     0 26px 50px #0009,
     inset 0 1px 1px #ffffff22,
-    0 0 24px #e9344512;
+    0 0 24px #3284FF12;
   animation: showcase-float 8s 1.2s ease-in-out infinite;
 }
 .showcase-phone--centre .showcase-phone-frame {
-  border-color: #fa667580;
+  border-color: #C0C7D180;
   box-shadow:
     0 34px 65px #000a,
-    0 0 28px #e934452b,
+    0 0 28px #3284FF2b,
     inset 0 1px 1px #ffffff33;
 }
 .showcase-phone[data-interface="s2tone"] .showcase-phone-frame {
@@ -265,7 +265,7 @@
   padding: 0;
   border-radius: 50%;
   cursor: pointer;
-  color: #9d8589;
+  color: #C0C7D1;
 }
 .showcase-indicators span {
   width: 5px;
@@ -277,14 +277,14 @@
     box-shadow 0.2s;
 }
 .showcase-indicators button[aria-pressed="true"] span {
-  background: #ef3943;
-  box-shadow: 0 0 7px #ef394370;
+  background: #3284FF;
+  box-shadow: 0 0 7px #3284FF70;
 }
 .showcase-controls button:hover {
   background: #ffffff09;
 }
 .showcase-controls button:focus-visible {
-  outline: 2px solid #ff737b;
+  outline: 2px solid #C0C7D1;
   outline-offset: 1px;
 }
 .showcase-autoplay:disabled {

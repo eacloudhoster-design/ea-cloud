@@ -16,6 +16,8 @@
   background-position: center;
 }
 .get-app-page .mentor-mobile-backdrop {
+  background-color: #16181D;
+  background-blend-mode: luminosity;
   display: block;
   position: fixed;
   inset: 0;
@@ -74,7 +76,7 @@
 }
 .get-app-page .mentor-mobile-circuit {
   fill: none;
-  stroke: #ff6171;
+  stroke: #C0C7D1;
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -85,7 +87,7 @@
     infinite;
 }
 .get-app-page .mentor-mobile-circuit-halo {
-  stroke: #ff1538;
+  stroke: #3284FF;
   stroke-width: 12;
   filter: url(#mentor-mobile-circuit-glow);
 }
@@ -95,12 +97,12 @@
   flex: 0 0 auto;
   width: min(100%, 460px);
   padding: 66px 24px 26px;
-  border: 1px solid #67252c;
+  border: 1px solid #354153;
   border-radius: 17px;
   background: #050505f2;
   box-shadow:
     0 12px 50px #0008,
-    0 0 32px #e31e2417;
+    0 0 32px #3284FF17;
 }
 .get-app-panel header {
   text-align: center;
@@ -148,8 +150,8 @@
   color: #707070;
 }
 .get-app-field input:focus-visible {
-  border-color: #ee3840;
-  box-shadow: 0 0 0 3px #e31e2426;
+  border-color: #3284FF;
+  box-shadow: 0 0 0 3px #3284FF26;
 }
 .get-app-submit {
   width: 100%;
@@ -159,18 +161,18 @@
   justify-content: center;
   gap: 8px;
   margin-top: 5px;
-  border: 1px solid #ff5960;
+  border: 1px solid #C0C7D1;
   border-radius: 9px;
-  background: linear-gradient(110deg, #d10c1d, #f22a38);
+  background: linear-gradient(110deg, #255DB3, #3284FF);
   color: #fff;
   font-size: 15px;
   font-weight: 650;
-  box-shadow: 0 4px 24px #e31e242b;
+  box-shadow: 0 4px 24px #3284FF2b;
   cursor: pointer;
   transition: box-shadow 180ms;
 }
 .get-app-submit:hover {
-  box-shadow: 0 4px 32px #e31e2459;
+  box-shadow: 0 4px 32px #3284FF59;
 }
 .get-app-submit:disabled {
   opacity: 0.6;
@@ -181,14 +183,14 @@
   margin: 22px auto 0;
   border: 0;
   background: transparent;
-  color: #ff545d;
+  color: #C0C7D1;
   font-size: 12px;
   line-height: 1.7;
   cursor: pointer;
 }
 .get-app-switch:focus-visible,
 .get-app-submit:focus-visible {
-  outline: 2px solid #ff6871;
+  outline: 2px solid #C0C7D1;
   outline-offset: 4px;
 }
 .get-app-error {

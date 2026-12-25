@@ -6,7 +6,7 @@
     {
       "interface": "matrix",
       "original": "matrix.png",
-      "sha256": "983e53b325e1669fb36535771ed4cbe7ed1acefbebf851d722b157db902ad731",
+      "sha256": "121b083f3485027afde1ccb1812034b4585c08cd04271a474340d59a108230aa",
       "width": 739,
       "height": 1600,
       "variants": [
@@ -14,26 +14,26 @@
           "file": "matrix-360.webp",
           "width": 360,
           "height": 779,
-          "bytes": 375924
+          "bytes": 375594
         },
         {
           "file": "matrix-540.webp",
           "width": 540,
           "height": 1169,
-          "bytes": 744230
+          "bytes": 742310
         },
         {
           "file": "matrix-739.webp",
           "width": 739,
           "height": 1600,
-          "bytes": 1280098
+          "bytes": 1278506
         }
       ]
     },
     {
       "interface": "s2tone",
       "original": "s2tone.png",
-      "sha256": "382e22f3bc119846694a410f4368bcee81c19a7c65c7a59f8a3c465b14f7fd25",
+      "sha256": "8adb32e2c9fd76e8cb4291771d69fd1329f845c7cac122ef91c76823660d266f",
       "width": 739,
       "height": 1600,
       "variants": [
@@ -41,26 +41,26 @@
           "file": "s2tone-360.webp",
           "width": 360,
           "height": 779,
-          "bytes": 382794
+          "bytes": 383144
         },
         {
           "file": "s2tone-540.webp",
           "width": 540,
           "height": 1169,
-          "bytes": 757096
+          "bytes": 757304
         },
         {
           "file": "s2tone-739.webp",
           "width": 739,
           "height": 1600,
-          "bytes": 1299140
+          "bytes": 1298394
         }
       ]
     },
     {
       "interface": "regular",
       "original": "regular.png",
-      "sha256": "77061d0be18d5bb19d509f63ca6b07fbc4eb1095a0eef1ddec95434348fbbc07",
+      "sha256": "2b1d83beae1d56931a54850f3ac6b6db527f94bb269ccf9d8b389d0db339bba4",
       "width": 739,
       "height": 1600,
       "variants": [
@@ -68,19 +68,19 @@
           "file": "regular-360.webp",
           "width": 360,
           "height": 779,
-          "bytes": 382328
+          "bytes": 382856
         },
         {
           "file": "regular-540.webp",
           "width": 540,
           "height": 1169,
-          "bytes": 755980
+          "bytes": 755344
         },
         {
           "file": "regular-739.webp",
           "width": 739,
           "height": 1600,
-          "bytes": 1301688
+          "bytes": 1303402
         }
       ]
     }

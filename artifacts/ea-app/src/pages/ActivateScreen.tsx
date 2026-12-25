@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Key, Loader2, LogOut, ShieldCheck } from "lucide-react";
-import { eaLogo } from "@/lib/branding";
+import { monogram as eaLogo } from "@/lib/branding";
 import { robotBg } from "@/lib/branding";
 
 interface ActivateScreenProps {

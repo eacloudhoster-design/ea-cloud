@@ -1,7 +1,7 @@
 .cinematic-site {
-  --public-red: #ef3943;
-  background: #060607;
-  color: #f5f5f7;
+  --public-red: #3284FF;
+  background: #080808;
+  color: #F5F7FA;
   overflow: clip;
   font-family: Inter, Arial, sans-serif;
 }
@@ -10,7 +10,7 @@
   scroll-margin-top: 110px;
 }
 .cinematic-site a:focus-visible {
-  outline: 2px solid #ff6269;
+  outline: 2px solid #C0C7D1;
   outline-offset: 6px;
 }
 .cinematic-hero {
@@ -22,7 +22,7 @@
   padding: 160px clamp(24px, 6vw, 112px) 132px;
   border-bottom: 1px solid #ffffff12;
   overflow: hidden;
-  background: #030304;
+  background: #080808;
 }
 .hero-atmosphere {
   position: absolute;
@@ -30,7 +30,7 @@
   pointer-events: none;
   z-index: -1;
   will-change: transform;
-  background: radial-gradient(ellipse at 76% 47%, #520e172c, transparent 55%);
+  background: radial-gradient(ellipse at 76% 47%, #3541532c, transparent 55%);
 }
 .hero-orbit {
   position: absolute;
@@ -79,8 +79,8 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #ef3943;
-  box-shadow: 0 0 10px #ef394380;
+  background: #3284FF;
+  box-shadow: 0 0 10px #3284FF80;
 }
 .hero-copy h1 {
   font-size: clamp(52px, 6.3vw, 112px);
@@ -125,7 +125,7 @@
       #fff 0%,
       #bfc5d1 38%,
       #f8f9fc 75%,
-      #e5bdc4 100%
+      #C0C7D1 100%
     );
     background-clip: text;
     -webkit-background-clip: text;
@@ -133,7 +133,7 @@
   }
 }
 .hero-text-accent {
-  color: #e9848e;
+  color: #C0C7D1;
 }
 .cinematic-site .public-help-section h2,
 .cinematic-site .public-faq button {
@@ -178,14 +178,14 @@
   transform: scale(0.97);
 }
 .public-cta-primary {
-  background: #e52e39;
-  border: 1px solid #f1434b;
+  background: #3284FF;
+  border: 1px solid #3284FF;
   color: white;
-  box-shadow: 0 5px 25px #e52e391a;
+  box-shadow: 0 5px 25px #3284FF1a;
 }
 .public-cta-primary:hover {
-  background: #f33c46;
-  box-shadow: 0 6px 32px #e52e393b;
+  background: #3284FF;
+  box-shadow: 0 6px 32px #3284FF3b;
 }
 .public-cta-secondary {
   background: #ffffff04;
@@ -243,7 +243,7 @@
     8px/1.5 ui-monospace,
     monospace;
   letter-spacing: 0.12em;
-  color: #6e5559;
+  color: #354153;
   animation: public-copy-enter 1s 1s both;
 }
 .hero-enter {
@@ -289,7 +289,7 @@
   color: #ceced4;
 }
 .hero-baseline a:hover {
-  color: #ff646c;
+  color: #C0C7D1;
 }
 .public-section {
   max-width: 1500px;
@@ -348,7 +348,7 @@
   padding: 30px;
   min-height: 300px;
   border-radius: 12px;
-  border: 1px solid #6c272d55;
+  border: 1px solid #35415355;
   background: linear-gradient(130deg, #14111399, #0a0a0b);
   transition:
     transform 0.3s,
@@ -357,7 +357,7 @@
 }
 .public-feature-card:hover {
   transform: translateY(-5px);
-  border-color: #e7454d75;
+  border-color: #3284FF75;
   box-shadow: 0 16px 40px #0004;
 }
 .feature-top {
@@ -365,10 +365,10 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 37px;
-  color: #eb6168;
+  color: #C0C7D1;
 }
 .feature-top > span {
-  color: #5c4c50;
+  color: #354153;
   font:
     10px ui-monospace,
     monospace;
@@ -379,7 +379,7 @@
     8px/1.6 ui-monospace,
     monospace;
   letter-spacing: 0.14em;
-  color: #86676c;
+  color: #354153;
   margin-bottom: 12px;
 }
 .public-feature-card h3 {
@@ -395,7 +395,7 @@
   line-height: 1.8;
 }
 .feature-mentor {
-  background: #1b0c10;
+  background: #16181D;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -408,7 +408,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #e8adb2;
+  color: #C0C7D1;
   font-size: 11px;
   margin-top: 27px;
 }
@@ -437,11 +437,11 @@
   line-height: 1.5;
 }
 .public-faq button:hover {
-  color: #ff6971;
+  color: #C0C7D1;
   text-decoration: none;
 }
 .public-faq [data-state="open"] > button {
-  color: #ff6971;
+  color: #C0C7D1;
 }
 .public-faq [role="region"] {
   color: #91919c;
@@ -801,8 +801,8 @@
   display: grid;
   place-items: center;
   text-align: center;
-  border-top: 1px solid #ef394329;
-  background: #060607;
+  border-top: 1px solid #3284FF29;
+  background: #080808;
 }
 .support-backdrop {
   position: absolute;
@@ -810,7 +810,7 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 80% 70%, #b8192433, transparent 65%),
+    radial-gradient(ellipse at 80% 70%, #255DB333, transparent 65%),
     linear-gradient(90deg, #050506db, #050506c9 50%, #050506e8),
     url("/default-robot.jpg") center 43% / cover no-repeat;
 }
@@ -864,7 +864,7 @@
 .support-button:hover {
   background: #f0e9eb;
   transform: translateY(-2px);
-  box-shadow: 0 10px 36px #e5393529;
+  box-shadow: 0 10px 36px #3284FF29;
 }
 @media (prefers-reduced-motion: no-preference) {
   .cinematic-site .support-backdrop[data-reveal] {

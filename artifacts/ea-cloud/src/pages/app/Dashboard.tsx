@@ -8,7 +8,7 @@ import {
   Wifi, WifiOff, BarChart2, Shield, Clock, Cable, Eye, EyeOff,
   CheckCircle2, XCircle, Loader2, Server, Hash,
 } from "lucide-react";
-import { logo } from "@/lib/branding";
+import { navigationLogo as logo } from "@/lib/branding";
 
 interface Ea {
   id: number;
@@ -454,7 +454,7 @@ export default function AppDashboard() {
                 tab === key
                   ? key === "mt5"
                     ? "bg-[#1a6bff]/20 text-[#1a6bff] border border-[#1a6bff]/30 shadow-[0_0_15px_rgba(26,107,255,0.2)]"
-                    : "bg-primary/15 text-primary border border-primary/25 shadow-[0_0_15px_rgba(227,30,36,0.15)]"
+                    : "bg-primary/15 text-primary border border-primary/25 shadow-[0_0_15px_rgba(50,132,255,0.15)]"
                   : "text-white/30 hover:text-white/50"
               }`}
             >
@@ -481,7 +481,7 @@ export default function AppDashboard() {
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="relative rounded-3xl overflow-hidden border border-primary/25 shadow-[0_0_40px_rgba(227,30,36,0.2),inset_0_0_40px_rgba(227,30,36,0.03)]"
+                className="relative rounded-3xl overflow-hidden border border-primary/25 shadow-[0_0_40px_rgba(50,132,255,0.2),inset_0_0_40px_rgba(50,132,255,0.03)]"
                 style={{ aspectRatio: "4/3" }}
               >
                 <img src={heroImage} alt={robotName} className="absolute inset-0 w-full h-full object-cover" />
@@ -502,7 +502,7 @@ export default function AppDashboard() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.2 }}
                     className="text-3xl font-black text-white leading-tight tracking-tight drop-shadow-lg mb-1"
-                    style={{ textShadow: "0 0 30px rgba(227,30,36,0.5), 0 2px 10px rgba(0,0,0,0.8)" }}
+                    style={{ textShadow: "0 0 30px rgba(50,132,255,0.5), 0 2px 10px rgba(0,0,0,0.8)" }}
                   >
                     {robotName}
                   </motion.h1>
@@ -534,7 +534,7 @@ export default function AppDashboard() {
                       primary
                         ? trading
                           ? "bg-red-500/20 border border-red-500/40 shadow-[0_0_20px_rgba(239,68,68,0.3)]"
-                          : "bg-primary/20 border border-primary/40 shadow-[0_0_20px_rgba(227,30,36,0.25)]"
+                          : "bg-primary/20 border border-primary/40 shadow-[0_0_20px_rgba(50,132,255,0.25)]"
                         : "hover:bg-white/6"
                     }`}
                   >
@@ -609,7 +609,7 @@ export default function AppDashboard() {
                           onClick={() => { setActiveEa(ea); setShowInfo(false); }}
                           className={`w-full flex items-center gap-3 p-3.5 rounded-2xl border transition-all text-left ${
                             isActive
-                              ? "border-primary/40 bg-primary/8 shadow-[0_0_20px_rgba(227,30,36,0.12)]"
+                              ? "border-primary/40 bg-primary/8 shadow-[0_0_20px_rgba(50,132,255,0.12)]"
                               : "border-white/6 bg-white/2 hover:border-white/12 hover:bg-white/4"
                           }`}
                         >

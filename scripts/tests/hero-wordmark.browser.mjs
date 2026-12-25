@@ -67,11 +67,11 @@ try {
     assert.equal(await p.locator(".hero-title-period").count(), 0);
     assert.equal(
       await p.locator(".public-brand img").getAttribute("src"),
-      "/ea-host-logo.png",
+      "/ea-host-compact.png",
     );
     assert.equal(
       await p.locator("footer img").getAttribute("src"),
-      "/ea-host-logo.png",
+      "/ea-host-compact.png",
     );
     await p.evaluate(() => document.fonts.ready);
     await p.waitForTimeout(100);

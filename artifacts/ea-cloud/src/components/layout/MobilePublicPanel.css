@@ -27,7 +27,7 @@
   color: #f4f4f6;
   box-shadow:
     0 -18px 70px #0008,
-    0 -1px 30px #e6374310;
+    0 -1px 30px #3284FF10;
   outline: none;
   font-family: Inter, Arial, sans-serif;
   translate: 0 var(--sheet-drag, 0px);
@@ -132,8 +132,8 @@
 .public-sheet-account-links > a:active,
 .public-sheet-account-links > button:active,
 .public-sheet-navigation > a:active {
-  background: #e9384312;
-  color: #ff7b83;
+  background: #3284FF12;
+  color: #C0C7D1;
 }
 .public-mobile-sheet svg {
   flex-shrink: 0;
@@ -145,7 +145,7 @@
 }
 .public-sheet-help {
   padding: 6px 0 10px 13px;
-  border-left: 1px solid #c63a454d;
+  border-left: 1px solid #3284FF4d;
   margin: 12px 0;
 }
 .public-sheet-help a {
@@ -160,7 +160,7 @@
   color: #bcbcc6;
 }
 .public-sheet-help a:active {
-  color: #ff7b83;
+  color: #C0C7D1;
 }
 .public-sheet-language {
   margin-top: 25px;
@@ -220,16 +220,16 @@
 .public-sheet-navigation .public-sheet-get-app {
   margin-top: 20px;
   padding: 15px 18px;
-  border: 1px solid #d748545c;
+  border: 1px solid #3284FF5c;
   border-radius: 12px;
-  background: #e9384310;
+  background: #3284FF10;
   font-size: 15px;
 }
 .public-sheet-navigation a[aria-current] {
-  color: #ff717a;
+  color: #C0C7D1;
 }
 .public-mobile-sheet :focus-visible {
-  outline: 2px solid #ff6871;
+  outline: 2px solid #C0C7D1;
   outline-offset: 3px;
   border-radius: 6px;
 }

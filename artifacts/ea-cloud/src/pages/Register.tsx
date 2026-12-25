@@ -1,7 +1,8 @@
+import { OrbitalLogo } from "@/components/OrbitalLogo";
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { navigationLogo as logo, authBackground } from "@/lib/branding";
+import { authBackground } from "@/lib/branding";
 import "./MentorAuth.css";
 import "./MobileRegister.css";
 import {
@@ -247,7 +248,7 @@ export default function Register() {
         aria-labelledby="register-heading"
       >
         <div className="mentor-register-topbar">
-          <img src={logo} alt="EA Host" className="mentor-register-logo" />
+          <OrbitalLogo className="mentor-register-logo" />
           <button
             type="button"
             onClick={close}
@@ -398,7 +399,7 @@ export default function Register() {
             <Button
               type="submit"
               disabled={registerMutation.isPending}
-              className="w-full h-11 bg-gradient-to-r from-primary to-[#ff5f63] hover:from-primary/90 hover:to-[#ff5f63]/90 text-white font-semibold shadow-[0_0_20px_rgba(227,30,36,0.4)] transition-all duration-300 mt-2"
+              className="w-full h-11 bg-gradient-to-r from-primary to-[#255DB3] hover:from-primary/90 hover:to-[#255DB3]/90 text-white font-semibold shadow-[0_0_20px_rgba(50,132,255,0.4)] transition-all duration-300 mt-2"
             >
               {registerMutation.isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

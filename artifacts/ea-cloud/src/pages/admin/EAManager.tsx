@@ -126,7 +126,7 @@ export default function EAManager() {
         </div>
         <Button
           onClick={openCreate}
-          className="bg-primary hover:bg-primary/90 text-white gap-2 shadow-[0_0_20px_rgba(227,30,36,0.3)]"
+          className="bg-primary hover:bg-primary/90 text-white gap-2 shadow-[0_0_20px_rgba(50,132,255,0.3)]"
         >
           <Plus className="w-4 h-4" /> New EA
         </Button>
@@ -271,7 +271,7 @@ export default function EAManager() {
                 <Button
                   onClick={handleSubmit}
                   disabled={isSaving}
-                  className="flex-1 bg-primary hover:bg-primary/90 text-white shadow-[0_0_20px_rgba(227,30,36,0.2)]"
+                  className="flex-1 bg-primary hover:bg-primary/90 text-white shadow-[0_0_20px_rgba(50,132,255,0.2)]"
                 >
                   {isSaving ? "Saving..." : editingId ? "Update EA" : "Create EA"}
                 </Button>

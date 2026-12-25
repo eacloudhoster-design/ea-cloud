@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { mentorNeonTraces } from "./MentorLoginArtwork";
 
-import { logo } from "../../lib/branding";
+import { OrbitalLogo } from "../../components/OrbitalLogo";
 
 export function MobileLoginBackdrop() {
   return (
@@ -54,7 +54,7 @@ export function MobileLoginBackdrop() {
 export function MobileLoginCloud() {
   return (
     <div className="mentor-mobile-cloud">
-      <img src={logo} alt="EA Host" className="mentor-login-mobile-logo" loading="lazy" />
+      <OrbitalLogo className="mentor-login-mobile-logo" />
     </div>
   );
 }

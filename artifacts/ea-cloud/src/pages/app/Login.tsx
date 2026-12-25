@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { Link, useLocation } from "wouter";
 import { useClientAuth, appFetch, type AppClient } from "@/contexts/ClientAuthContext";
 import { Eye, EyeOff, Zap } from "lucide-react";
-import { logo } from "@/lib/branding";
+import { monogram as logo } from "@/lib/branding";
 import { loginErrorMessage } from "@/lib/login-error";
 import defaultRobot from "/default-robot.jpg";
 
@@ -58,7 +58,7 @@ export default function AppLogin() {
         <div className="flex flex-col items-center mb-8">
           <div className="relative mb-4">
             <div className="absolute inset-0 rounded-full bg-primary/30 blur-xl" />
-            <img src={logo} alt="EA Host" className="w-20 h-20 rounded-xl object-contain ring-2 ring-primary/60 relative" />
+            <img src={logo} alt="EA Host" className="w-20 h-20 object-contain relative" />
           </div>
           <h1 className="text-2xl font-black text-white tracking-tight">EA HOST</h1>
           <p className="text-white/40 text-sm mt-1">AI-Powered Copy Trading</p>
@@ -104,7 +104,7 @@ export default function AppLogin() {
               disabled={loading}
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.99 }}
-              className="w-full h-12 rounded-xl bg-gradient-to-r from-primary to-[#ff4444] text-white font-bold text-sm tracking-wide shadow-[0_0_30px_rgba(227,30,36,0.4)] hover:shadow-[0_0_40px_rgba(227,30,36,0.6)] transition-all disabled:opacity-60 flex items-center justify-center gap-2"
+              className="w-full h-12 rounded-xl bg-gradient-to-r from-primary to-[#255DB3] text-white font-bold text-sm tracking-wide shadow-[0_0_30px_rgba(50,132,255,0.4)] hover:shadow-[0_0_40px_rgba(50,132,255,0.6)] transition-all disabled:opacity-60 flex items-center justify-center gap-2"
             >
               {loading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <><Zap className="w-4 h-4" />SIGN IN</>}
             </motion.button>
@@ -113,7 +113,7 @@ export default function AppLogin() {
           <div className="mt-6 pt-5 border-t border-white/6 text-center">
             <p className="text-white/40 text-sm">
               Don't have an account?{" "}
-              <Link href="/app/subscribe" className="text-primary hover:text-red-400 font-semibold transition-colors">
+              <Link href="/app/subscribe" className="text-primary hover:text-slate-200 font-semibold transition-colors">
                 Subscribe Now
               </Link>
             </p>

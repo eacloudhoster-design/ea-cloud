@@ -2,7 +2,7 @@
   min-height: 85svh;
   padding: 140px 24px 80px;
   background:
-    radial-gradient(ellipse at 80% 0%, #5c101c30, transparent 55%), #070709;
+    radial-gradient(ellipse at 80% 0%, #35415330, transparent 55%), #070709;
   color: #e7e4e6;
 }
 .legal-shell {
@@ -11,7 +11,7 @@
 }
 .legal-page a,
 .legal-footer a {
-  color: #f27c86;
+  color: #C0C7D1;
   text-underline-offset: 4px;
 }
 .legal-page a:hover,
@@ -20,7 +20,7 @@
 }
 .legal-eyebrow {
   margin-top: 0;
-  color: #ef5363;
+  color: #C0C7D1;
   letter-spacing: 0.18em;
   font-size: 12px;
 }
@@ -28,7 +28,7 @@
   font-family: "EA Space Grotesk", Inter, sans-serif;
   font-weight: 700;
   letter-spacing: -0.035em;
-  color: #f5f5f7;
+  color: #F5F7FA;
   font-size: clamp(24px, 4vw, 42px);
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -52,7 +52,7 @@
 .legal-nav a[aria-current="page"] {
   color: white;
   font-weight: 600;
-  border-bottom: 1px solid #fa5264;
+  border-bottom: 1px solid #C0C7D1;
 }
 .legal-card,
 .legal-review {
@@ -78,8 +78,8 @@
   overflow-wrap: anywhere;
 }
 .legal-review {
-  border-color: #ef536340;
-  background: #4d101020;
+  border-color: #C0C7D140;
+  background: #35415320;
   font-size: 14px;
 }
 .legal-grid {
@@ -94,13 +94,13 @@
     transform 0.2s;
 }
 .legal-grid a:hover {
-  border-color: #ed4555;
+  border-color: #3284FF;
   transform: translateY(-2px);
 }
 .legal-page button,
 .privacy-banner button {
-  background: #42151d;
-  border: 1px solid #f0637455;
+  background: #16181D;
+  border: 1px solid #C0C7D155;
   border-radius: 10px;
   padding: 11px 16px;
   color: white;
@@ -108,7 +108,7 @@
 }
 .legal-page button:hover,
 .privacy-banner button:hover {
-  background: #64212c;
+  background: #354153;
 }
 .legal-page button:disabled {
   opacity: 0.5;
@@ -116,7 +116,7 @@
 }
 .legal-page :focus-visible,
 .privacy-banner :focus-visible {
-  outline: 2px solid #ff8390;
+  outline: 2px solid #C0C7D1;
   outline-offset: 4px;
 }
 .legal-actions {
@@ -164,8 +164,8 @@
   transition: transform 0.18s ease;
 }
 .privacy-switch input:checked {
-  background: #a5283c;
-  border-color: #ee6174;
+  background: #3284FF;
+  border-color: #C0C7D1;
 }
 .privacy-switch input:checked::before {
   transform: translateX(18px);
@@ -205,7 +205,7 @@
 }
 .privacy-confirm input {
   margin-top: 6px;
-  accent-color: #ef5363;
+  accent-color: #C0C7D1;
 }
 .legal-table-scroll {
   overflow: auto;
@@ -242,8 +242,8 @@
   max-height: 55svh;
   overflow: auto;
   background: #100c10f5;
-  border: 1px solid #ef536370;
-  box-shadow: 0 0 32px #e9344520;
+  border: 1px solid #C0C7D170;
+  box-shadow: 0 0 32px #3284FF20;
   backdrop-filter: blur(12px);
   border-radius: 18px;
   padding: 20px;
@@ -260,7 +260,7 @@
   margin-top: 14px;
 }
 .privacy-banner a {
-  color: #ff8c98;
+  color: #C0C7D1;
   text-decoration: underline;
 }
 .privacy-banner p {

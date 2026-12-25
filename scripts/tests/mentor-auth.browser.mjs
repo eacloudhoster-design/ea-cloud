@@ -60,17 +60,17 @@ try {
       const name = route === "register" ? "register" : "signin";
       const image = p.locator(
         route === "register"
-          ? ".mentor-register-logo"
+          ? ".mentor-register-logo:visible,.mentor-login-mobile-logo:visible"
           : ".mentor-login-logo:visible,.mentor-login-mobile-logo:visible",
       );
       assert.equal(await image.count(), 1);
       assert.equal(
-        await image.getAttribute("src"),
-        "/ea-host-logo.png",
+        await image.locator("image").getAttribute("href"),
+        "/ea-host-monogram.png",
       );
-      await image.evaluate((el) => el.decode());
+      await image.locator("image").evaluate(async (el) => { const img = new Image(); img.src = el.href.baseVal; await img.decode(); });
       const size = await image.boundingBox();
-      if (route === "register") {
+      if (route === "register" && !mobile) {
         assert.equal(size.width, viewport.width <= 600 ? 52 : 64);
         assert.equal(size.height, size.width);
       } else {
@@ -102,7 +102,7 @@ try {
         assert.equal(await p.locator("form input").count(), 6);
         assert.equal(
           await p.getByRole("button", { name: "Close registration" }).count(),
-          1,
+          mobile ? 0 : 1,
         );
         const panel = await p.locator(".mentor-register-panel").boundingBox();
         assert.ok(panel.width <= viewport.width);

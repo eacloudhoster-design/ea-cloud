@@ -239,7 +239,7 @@ try {
     assert.equal(await p.locator(".hero-showcase img").count(), 3);
     assert.equal(
       await p.locator(".public-brand img").getAttribute("src"),
-      "/ea-host-logo.png",
+      "/ea-host-compact.png",
     );
     assert.equal(
       await p.locator(".hero-copy a").nth(0).getAttribute("href"),
@@ -299,16 +299,19 @@ try {
       await p.locator(".public-header,.public-mobile-backdrop").count(),
       0,
     );
-    const logo = p.locator("img.ring-2");
-    assert.equal(await logo.getAttribute("src"), "/ea-host-logo.png");
+    const logo = p.locator(".mentor-register-logo:visible,.mentor-login-mobile-logo:visible");
+    assert.equal(await logo.locator("image").getAttribute("href"), "/ea-host-monogram.png");
     const rect = await logo.boundingBox();
-    assert.equal(rect.width, 80);
-    assert.equal(rect.height, 80);
-    if (!mobile) assert.equal(rect.y, 24);
+    if (await logo.evaluate(el => el.classList.contains("mentor-register-logo"))) {
+      assert.equal(rect.width, 64);
+      assert.equal(rect.height, 64);
+    } else {
+      assert.ok(Math.abs(rect.width / rect.height - 1688 / 932) < 0.01);
+    }
     if ([1440, 390, 430].includes(width)) {
       await p.screenshot({ path: `${out}/${width}-register-after.png` });
       const geometry = await p
-        .locator("h1,form,input,form button[type=submit],img.ring-2")
+        .locator("h1,form,input,form button[type=submit],.mentor-register-logo:visible,.mentor-login-mobile-logo:visible")
         .evaluateAll((els) =>
           els.map((el) => ({
             tag: el.tagName,

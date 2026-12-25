@@ -1,6 +1,6 @@
 import { legalLinks } from "@/privacy/legal-links";
 import { Link } from "wouter";
-import { logo } from "@/lib/branding";
+import { navigationLogo as logo } from "@/lib/branding";
 import { SiX, SiInstagram, SiTelegram, SiDiscord } from "react-icons/si";
 
 export function Footer() {

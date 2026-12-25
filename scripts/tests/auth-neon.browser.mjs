@@ -69,7 +69,7 @@ try {
     p.on("pageerror", (e) => errors.push(e.message));
     await p.goto(origin + "/admin/login");
     await p.locator(".mentor-login-logo").waitFor();
-    await p.locator(".mentor-login-logo").evaluate((el) => el.decode());
+    await p.locator(".mentor-login-logo image").evaluate(async (el) => { const img = new Image(); img.src = el.href.baseVal; await img.decode(); });
     assert(
       await p.getByRole("button", { name: "LOGIN", exact: true }).isEnabled(),
       "form is available during introduction",
@@ -102,8 +102,8 @@ try {
       "never hide the missing transparency with a CSS crop",
     );
     assert.equal(
-      await p.locator(".mentor-login-logo").getAttribute("src"),
-      "/ea-host-logo.png",
+      await p.locator(".mentor-login-logo image").getAttribute("href"),
+      "/ea-host-monogram.png",
     );
     assert.equal(
       await p.locator(".mentor-login-neon").getAttribute("preserveAspectRatio"),

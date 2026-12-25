@@ -11,7 +11,7 @@ import json
 
 root = Path(__file__).resolve().parents[2]
 public = root / "artifacts/ea-cloud/public"
-source = public / "ea-host-logo.png"
+source = public / "ea-host-compact.png"
 version = hashlib.sha256(source.read_bytes()).hexdigest()[:12]
 artwork = Image.open(source).convert("RGB")
 

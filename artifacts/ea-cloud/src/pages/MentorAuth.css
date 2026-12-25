@@ -18,14 +18,14 @@
   max-height: calc(100dvh - 64px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: #67252a #080808;
+  scrollbar-color: #354153 #080808;
   width: min(100%, 760px);
   background: rgba(3, 3, 3, 0.97);
-  border: 1px solid #542025;
+  border: 1px solid #354153;
   border-radius: 22px;
   box-shadow:
     0 24px 100px #000a,
-    0 0 45px #e31e240d;
+    0 0 45px #3284FF0d;
   animation: mentor-register-enter 0.35s ease-out both;
 }
 .mentor-register-topbar {
@@ -55,11 +55,11 @@
 }
 .mentor-register-close:hover {
   color: white;
-  border-color: #e31e24;
+  border-color: #3284FF;
 }
 .mentor-register-close:focus-visible,
 .mentor-register-signin a:focus-visible {
-  outline: 2px solid #ff555b;
+  outline: 2px solid #C0C7D1;
   outline-offset: 4px;
 }
 .mentor-register-content {
@@ -110,26 +110,26 @@
   color: #707070;
 }
 .mentor-register-page input:focus-visible {
-  border-color: #ee3840;
+  border-color: #3284FF;
   outline: none;
-  box-shadow: 0 0 0 3px #e31e2426;
+  box-shadow: 0 0 0 3px #3284FF26;
 }
 .mentor-register-page button[type="submit"] {
   height: 52px;
   margin-top: 8px;
-  border: 1px solid #ff5960;
+  border: 1px solid #C0C7D1;
   border-radius: 9px;
-  background: linear-gradient(110deg, #d6121b, #f2353e);
+  background: linear-gradient(110deg, #255DB3, #3284FF);
   color: #fff;
   font-size: 15px;
   font-weight: 650;
-  box-shadow: 0 4px 24px #e31e242b;
+  box-shadow: 0 4px 24px #3284FF2b;
   transition:
     box-shadow 0.2s,
     transform 0.2s;
 }
 .mentor-register-page button[type="submit"]:hover {
-  box-shadow: 0 4px 32px #e31e2459;
+  box-shadow: 0 4px 32px #3284FF59;
 }
 .mentor-register-page button[type="submit"]:active {
   transform: translateY(1px);
@@ -141,7 +141,7 @@
   color: #aaa;
 }
 .mentor-register-signin a {
-  color: #ff545d;
+  color: #C0C7D1;
   margin-left: 4px;
 }
 .mentor-register-signin a:hover {
@@ -234,7 +234,7 @@
 }
 .mentor-login-page a:focus-visible,
 .mentor-login-page button:focus-visible {
-  outline: 2px solid #ff5359;
+  outline: 2px solid #C0C7D1;
   outline-offset: 5px;
 }
 .mentor-login-brand {
@@ -247,7 +247,7 @@
   overflow: hidden;
   background-size: cover;
   background-position: center;
-  border-right: 1px solid #401115;
+  border-right: 1px solid #16181D;
 }
 .mentor-login-brand::before {
   content: "";
@@ -273,7 +273,7 @@
 .mentor-login-trace,
 .mentor-login-trace-reflection {
   fill: none;
-  stroke: #ff3546;
+  stroke: #3284FF;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -298,8 +298,8 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 25% 30%, #d4131733, transparent 48%),
-    radial-gradient(ellipse at 75% 75%, #d4131726, transparent 45%);
+    radial-gradient(ellipse at 25% 30%, #255DB333, transparent 48%),
+    radial-gradient(ellipse at 75% 75%, #255DB326, transparent 45%);
   opacity: 0;
   animation: mentor-ambient-light 12s ease-in-out 1.3s infinite;
 }
@@ -309,7 +309,7 @@
   aspect-ratio: 1254 / 692;
   line-height: 0;
   isolation: isolate;
-  animation: mentor-logo-startup 1.4s ease-out both;
+  animation: none;
 }
 .mentor-login-emblem::before {
   content: "";
@@ -319,8 +319,8 @@
   pointer-events: none;
   background: radial-gradient(
     ellipse,
-    #e31e2433,
-    #e31e2410 40%,
+    #3284FF33,
+    #3284FF10 40%,
     transparent 68%
   );
   opacity: 0.6;
@@ -400,9 +400,9 @@
   color: #666;
 }
 .mentor-login-form input:focus-visible {
-  border-color: #f3464d;
+  border-color: #3284FF;
   outline: 0;
-  box-shadow: 0 0 0 3px #e31e2420;
+  box-shadow: 0 0 0 3px #3284FF20;
 }
 .mentor-login-password {
   position: relative;
@@ -429,10 +429,10 @@
   width: 100%;
   height: 54px;
   margin-top: 10px;
-  background: linear-gradient(110deg, #d50e1c, #f6313d);
-  border: 1px solid #ff4851;
+  background: linear-gradient(110deg, #255DB3, #3284FF);
+  border: 1px solid #3284FF;
   border-radius: 8px;
-  box-shadow: 0 5px 24px #e31e2426;
+  box-shadow: 0 5px 24px #3284FF26;
   color: #fff;
   font-size: 15px;
   font-weight: 650;
@@ -442,7 +442,7 @@
     transform 0.2s;
 }
 .mentor-login-form .mentor-login-submit:hover {
-  box-shadow: 0 5px 32px #e31e2455;
+  box-shadow: 0 5px 32px #3284FF55;
 }
 .mentor-login-form .mentor-login-submit:active {
   transform: translateY(1px);
@@ -455,7 +455,7 @@
   line-height: 1.8;
 }
 .mentor-login-create a {
-  color: #ff515b;
+  color: #C0C7D1;
   margin-left: 4px;
 }
 .mentor-login-create a:hover,
@@ -493,9 +493,9 @@
   margin-bottom: 24px;
 }
 .mentor-login-pending {
-  color: #e9c17e;
-  border-color: #6a4b26;
-  background: #30241666;
+  color: #C0C7D1;
+  border-color: #354153;
+  background: #16181D66;
 }
 .mentor-login-error {
   padding: 12px 15px;
@@ -592,7 +592,7 @@
     position: relative;
     height: clamp(200px, 30svh, 280px);
     border-right: 0;
-    border-bottom: 1px solid #57141a;
+    border-bottom: 1px solid #354153;
   }
   .mentor-login-emblem {
     width: min(54%, 260px);
@@ -774,7 +774,7 @@
   }
   .mentor-mobile-circuit {
     fill: none;
-    stroke: #ff6171;
+    stroke: #C0C7D1;
     stroke-width: 3;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -785,7 +785,7 @@
       infinite;
   }
   .mentor-mobile-circuit-halo {
-    stroke: #ff1538;
+    stroke: #3284FF;
     stroke-width: 12;
     filter: url(#mentor-mobile-circuit-glow);
   }
@@ -796,12 +796,12 @@
     width: min(100%, 460px);
     min-height: 0;
     padding: 66px 24px 18px;
-    border: 1px solid #67252c;
+    border: 1px solid #354153;
     border-radius: 17px;
     background: #050505f2;
     box-shadow:
       0 12px 50px #0008,
-      0 0 32px #e31e2417;
+      0 0 32px #3284FF17;
   }
   .mentor-login-form-content {
     width: 100%;
@@ -843,7 +843,7 @@
   .mentor-login-form .mentor-login-submit {
     height: 52px;
     margin-top: 5px;
-    background: linear-gradient(110deg, #d10c1d, #f22a38);
+    background: linear-gradient(110deg, #255DB3, #3284FF);
   }
   .mentor-login-create {
     margin-top: 22px;
@@ -920,7 +920,7 @@
   }
   .mentor-desktop-circuit {
     fill: none;
-    stroke: #ff6171;
+    stroke: #C0C7D1;
     stroke-width: 3;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -930,7 +930,7 @@
     animation: mentor-desktop-circuit-flow 4.8s linear var(--circuit-delay) infinite;
   }
   .mentor-desktop-circuit-halo {
-    stroke: #ff1538;
+    stroke: #3284FF;
     stroke-width: 12;
     filter: url(#mentor-desktop-circuit-glow);
   }
@@ -950,4 +950,12 @@
 @media (min-width: 761px) and (prefers-reduced-motion: reduce) {
   .mentor-desktop-eye { opacity: .7; }
   .mentor-desktop-circuit { opacity: 0; }
+}
+
+/* Retain the geometric artwork and use its luminance for the metal backdrop. */
+.mentor-login-brand, .mentor-register-page,
+.mentor-login-page .mentor-mobile-backdrop,
+.mentor-register-page .mentor-mobile-backdrop {
+  background-blend-mode: luminosity;
+  background-color: #16181D;
 }

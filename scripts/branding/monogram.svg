@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="110 255 1000 560">
+  <!-- Clip only. Every visible surface comes from the official 1254px PNG. -->
+  <clipPath id="metal">
+    <path d="M280 457L350 352 627 351C826 257 1029 230 1084 312C1133 383 1040 479 961 540L941 507C1027 420 1092 317 988 288C905 260 760 302 658 351H758L696 438H319Z"/>
+    <path d="M272 542C137 640 67 742 170 785C259 826 432 796 560 746L577 722C417 777 222 798 170 733Q138 686 257 563Z"/>
+    <path d="M309 492H665L606 575H377L333 638H609L555 721H193Q182 709 196 686Z"/>
+    <path d="M552 759L832 350L1074 738H978L940 696H810Q744 724 677 794L785 632H912L823 487L680 716Z"/>
+  </clipPath>
+  <image width="1254" height="1254" href="ea-host-logo.png" clip-path="url(#metal)"/>
+</svg>

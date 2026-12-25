@@ -13,7 +13,7 @@ export const mentorNeonTraces = [
   { path: "M 650 1087 L 866 871", duration: "10s", delay: "2.8s" },
   { path: "M 902 728 L 1096 922", duration: "14s", delay: "6.5s" },
 ];
-export default function MentorLoginArtwork(_props: { logo: string }) {
+export default function MentorLoginArtwork() {
   return (
     <>
       <svg

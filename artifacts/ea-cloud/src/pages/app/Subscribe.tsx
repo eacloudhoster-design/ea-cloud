@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Link, useLocation } from "wouter";
 import { useClientAuth, appFetch, type AppClient } from "@/contexts/ClientAuthContext";
 import { Check, ChevronRight, CreditCard, Lock, Zap, Star, Crown, Eye, EyeOff, ArrowLeft } from "lucide-react";
-import { logo } from "@/lib/branding";
+import { monogram as logo } from "@/lib/branding";
 import defaultRobot from "/default-robot.jpg";
 
 const PLANS = [
@@ -15,7 +15,7 @@ const PLANS = [
     desc: "Perfect to get started",
     icon: Zap,
     color: "border-primary/40 bg-primary/5",
-    glow: "shadow-[0_0_30px_rgba(227,30,36,0.15)]",
+    glow: "shadow-[0_0_30px_rgba(50,132,255,0.15)]",
   },
   {
     id: "yearly",
@@ -150,7 +150,7 @@ export default function Subscribe() {
                     if (!personal.firstName || !personal.lastName || !personal.email || !personal.password) { setError("All fields are required"); return; }
                     setError(""); setStep(2);
                   }}
-                  className="mt-5 w-full h-12 rounded-xl bg-gradient-to-r from-primary to-[#ff4444] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(227,30,36,0.3)] hover:shadow-[0_0_35px_rgba(227,30,36,0.5)] transition-all"
+                  className="mt-5 w-full h-12 rounded-xl bg-gradient-to-r from-primary to-[#255DB3] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(50,132,255,0.3)] hover:shadow-[0_0_35px_rgba(50,132,255,0.5)] transition-all"
                 >
                   Continue <ChevronRight className="w-4 h-4" />
                 </button>
@@ -193,7 +193,7 @@ export default function Subscribe() {
                   <button onClick={() => setStep(1)} className="h-12 px-4 rounded-xl border border-white/10 text-white/40 hover:text-white hover:bg-white/5 transition-all">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
-                  <button onClick={() => setStep(3)} className="flex-1 h-12 rounded-xl bg-gradient-to-r from-primary to-[#ff4444] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(227,30,36,0.3)] transition-all">
+                  <button onClick={() => setStep(3)} className="flex-1 h-12 rounded-xl bg-gradient-to-r from-primary to-[#255DB3] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(50,132,255,0.3)] transition-all">
                     Continue <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -275,7 +275,7 @@ export default function Subscribe() {
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <motion.button whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }} onClick={handleSubmit} disabled={loading}
-                    className="flex-1 h-12 rounded-xl bg-gradient-to-r from-primary to-[#ff4444] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(227,30,36,0.4)] transition-all disabled:opacity-60">
+                    className="flex-1 h-12 rounded-xl bg-gradient-to-r from-primary to-[#255DB3] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(50,132,255,0.4)] transition-all disabled:opacity-60">
                     {loading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <><Lock className="w-4 h-4" />PAY & SUBSCRIBE</>}
                   </motion.button>
                 </div>
@@ -289,7 +289,7 @@ export default function Subscribe() {
 
         <p className="text-center text-white/30 text-sm mt-4">
           Already have an account?{" "}
-          <Link href="/app" className="text-primary hover:text-red-400 font-semibold transition-colors">Sign In</Link>
+          <Link href="/app" className="text-primary hover:text-slate-200 font-semibold transition-colors">Sign In</Link>
         </p>
       </motion.div>
     </div>

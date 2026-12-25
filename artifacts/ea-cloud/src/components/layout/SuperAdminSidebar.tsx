@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { logo } from "@/lib/branding";
+import { navigationLogo as logo } from "@/lib/branding";
 import { LayoutDashboard, Users, Smartphone, KeyRound, Settings, LogOut, Menu, X, ShieldCheck, Server, ListChecks, ScanLine } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";

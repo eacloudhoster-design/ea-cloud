@@ -53,7 +53,7 @@ export const AppContext = createContext<AppSettings>({
   setControlPanel: () => {},
   interfaceStyle: "matrix",
   setInterfaceStyle: () => {},
-  accentColor: "#ef4444",
+  accentColor: "#3284FF",
   monochromeTheme: false,
   setMonochromeTheme: () => {},
   setAccentColor: () => {},

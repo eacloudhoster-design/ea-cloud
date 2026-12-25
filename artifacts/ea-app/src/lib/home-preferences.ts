@@ -44,7 +44,7 @@ export type HomePreferences = {
 export const defaultHomePreferences: HomePreferences = {
   controlPanel: "default",
   interfaceStyle: "matrix",
-  accentColor: "#ef4444",
+  accentColor: "#3284FF",
   monochromeTheme: false,
   showBg: true,
   backgroundAnimation: "none",

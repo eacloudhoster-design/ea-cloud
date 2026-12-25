@@ -1,0 +1,11 @@
+.orbital-light path {
+  stroke-dasharray: 36 964;
+  animation: platinum-pass 4s linear infinite;
+  filter: blur(2px);
+}
+.orbital-light path:first-child { filter: blur(5px); }
+@keyframes platinum-pass { to { stroke-dashoffset: -1000; } }
+@media (prefers-reduced-motion: reduce) {
+  .orbital-light { display: none; }
+  .orbital-light path { animation: none; }
+}

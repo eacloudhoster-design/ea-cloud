@@ -300,7 +300,7 @@ export default function EaModeImageEditor({
                 <div role="status" className="text-xs text-red-200 mt-2">
                   Uploading {mode}… {progress.percent}%
                   <progress
-                    className="w-full accent-red-500"
+                    className="w-full accent-primary"
                     aria-label={`${mode} upload progress`}
                     value={progress.percent}
                     max={100}

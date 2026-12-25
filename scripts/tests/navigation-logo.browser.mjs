@@ -70,10 +70,10 @@ try {
         baseline,
         "all measured header and hero geometry preserved",
       );
-      assert.equal(await image.getAttribute("src"), "/ea-host-logo.png");
+      assert.equal(await image.getAttribute("src"), "/ea-host-compact.png");
       assert.equal(
         await page.locator("footer img").getAttribute("src"),
-        "/ea-host-logo.png",
+        "/ea-host-compact.png",
       );
       await page.goto(`${origin}/legal`);
       await page.locator(".public-brand").click();

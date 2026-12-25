@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { logo } from "@/lib/branding";
+import { navigationLogo as logo } from "@/lib/branding";
 import { LayoutDashboard, Settings2, User, KeyRound, Users, Settings, LogOut, Menu, X, Bot, Cable } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -24,7 +24,7 @@ export function AdminSidebar() {
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
       <div className="flex items-center gap-3 px-5 py-5 mentor-sidebar-divider">
-        <img src={logo} alt="EA Host" className="w-9 h-9 rounded-xl object-contain ring-1 ring-primary/40 shadow-[0_0_12px_rgba(227,30,36,0.4)]" />
+        <img src={logo} alt="EA Host" className="w-9 h-9 rounded-xl object-contain ring-1 ring-primary/40 shadow-[0_0_12px_rgba(50,132,255,0.4)]" />
         <div>
           <span className="text-sm font-bold text-white tracking-wide">EA HOST</span>
           <div className="text-[10px] text-white/30 uppercase tracking-wider">Admin Portal</div>

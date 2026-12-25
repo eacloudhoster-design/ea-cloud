@@ -84,7 +84,7 @@ export default function AdminLicenses() {
                   <button
                     key={d.value}
                     onClick={() => setForm(f => ({ ...f, duration: d.value }))}
-                    className={`py-2 px-3 rounded-lg text-xs font-medium transition-all duration-200 border ${form.duration === d.value ? "border-primary bg-primary/20 text-primary shadow-[0_0_10px_rgba(227,30,36,0.2)]" : "border-white/10 bg-white/3 text-white/50 hover:border-white/20 hover:text-white"}`}
+                    className={`py-2 px-3 rounded-lg text-xs font-medium transition-all duration-200 border ${form.duration === d.value ? "border-primary bg-primary/20 text-primary shadow-[0_0_10px_rgba(50,132,255,0.2)]" : "border-white/10 bg-white/3 text-white/50 hover:border-white/20 hover:text-white"}`}
                   >{d.label}</button>
                 ))}
               </div>
@@ -93,7 +93,7 @@ export default function AdminLicenses() {
                   <button
                     key={d.value}
                     onClick={() => setForm(f => ({ ...f, duration: d.value }))}
-                    className={`py-2 px-3 rounded-lg text-xs font-medium transition-all duration-200 border ${form.duration === d.value ? "border-primary bg-primary/20 text-primary shadow-[0_0_10px_rgba(227,30,36,0.2)]" : "border-white/10 bg-white/3 text-white/50 hover:border-white/20 hover:text-white"}`}
+                    className={`py-2 px-3 rounded-lg text-xs font-medium transition-all duration-200 border ${form.duration === d.value ? "border-primary bg-primary/20 text-primary shadow-[0_0_10px_rgba(50,132,255,0.2)]" : "border-white/10 bg-white/3 text-white/50 hover:border-white/20 hover:text-white"}`}
                   >{d.label}</button>
                 ))}
               </div>

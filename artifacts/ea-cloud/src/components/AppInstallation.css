@@ -12,14 +12,14 @@
   gap: 18px;
 }
 .public-install-android {
-  background: #110b0d;
-  border: 1px solid #a9353e;
+  background: #16181D;
+  border: 1px solid #3284FF;
   color: #f6f1f2;
 }
 .public-install-android:hover {
-  border-color: #f2545e;
-  box-shadow: 0 0 24px #ef394324;
-  background: #1b0d11;
+  border-color: #C0C7D1;
+  box-shadow: 0 0 24px #3284FF24;
+  background: #16181D;
 }
 .public-install-dialog {
   z-index: 65;
@@ -28,7 +28,7 @@
   max-height: calc(100svh - 40px);
   overflow: auto;
   border-radius: 18px !important;
-  border: 1px solid #633039;
+  border: 1px solid #354153;
   background: #0d0c0f;
   color: #eeeef2;
   box-shadow: 0 20px 100px #000b;
@@ -40,7 +40,7 @@
     9px ui-monospace,
     monospace;
   letter-spacing: 0.15em;
-  color: #f66b73;
+  color: #C0C7D1;
   margin: 0;
 }
 .public-install-dialog h2 {
@@ -99,7 +99,7 @@
   gap: 8px;
   justify-self: start;
   font-size: 11px;
-  color: #eaa5ac;
+  color: #C0C7D1;
   cursor: pointer;
   padding: 5px 0;
 }
@@ -109,7 +109,7 @@
   margin: 0;
 }
 .public-install-dialog :focus-visible {
-  outline: 2px solid #ff6269;
+  outline: 2px solid #C0C7D1;
   outline-offset: 4px;
 }
 @media (max-width: 760px) {

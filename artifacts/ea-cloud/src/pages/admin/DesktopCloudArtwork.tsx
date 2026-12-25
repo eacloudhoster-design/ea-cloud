@@ -1,9 +1,9 @@
-import { logo } from "../../lib/branding";
+import { OrbitalLogo } from "../../components/OrbitalLogo";
 
 export function DesktopCloudArtwork() {
   return (
     <div className="mentor-login-emblem">
-      <img src={logo} alt="EA Host" className="mentor-login-logo" loading="lazy" />
+      <OrbitalLogo className="mentor-login-logo" />
     </div>
   );
 }

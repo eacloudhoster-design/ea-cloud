@@ -260,7 +260,7 @@ export default function AdminProfile() {
 
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }} className="mt-6">
         <Button onClick={handleSave} disabled={updateMutation.isPending}
-          className="bg-primary hover:bg-primary/90 text-white px-8 h-11 font-semibold shadow-[0_0_20px_rgba(227,30,36,0.3)] gap-2">
+          className="bg-primary hover:bg-primary/90 text-white px-8 h-11 font-semibold shadow-[0_0_20px_rgba(50,132,255,0.3)] gap-2">
           {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> :
             saved ? <><Check className="w-4 h-4" />Saved</> :
               <><Save className="w-4 h-4" />Save Changes</>}

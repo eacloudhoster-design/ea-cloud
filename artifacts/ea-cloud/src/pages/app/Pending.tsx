@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { useLocation } from "wouter";
 import { useClientAuth, appFetch, type AppClient } from "@/contexts/ClientAuthContext";
 import { Clock, CheckCircle2, XCircle, RefreshCw, LogOut, Mail } from "lucide-react";
-import { logo } from "@/lib/branding";
+import { monogram as logo } from "@/lib/branding";
 
 export default function AppPending() {
   const { client, updateClient, logout } = useClientAuth();
@@ -31,7 +31,7 @@ export default function AppPending() {
     <div className="min-h-screen bg-[#080810] flex flex-col items-center justify-center p-4 relative overflow-hidden">
       {/* Animated background grid */}
       <div className="absolute inset-0 opacity-[0.03]" style={{
-        backgroundImage: "linear-gradient(rgba(227,30,36,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(227,30,36,0.5) 1px, transparent 1px)",
+        backgroundImage: "linear-gradient(rgba(50,132,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(50,132,255,0.5) 1px, transparent 1px)",
         backgroundSize: "40px 40px"
       }} />
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />

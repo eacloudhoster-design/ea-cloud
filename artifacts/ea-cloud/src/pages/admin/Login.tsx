@@ -1,7 +1,7 @@
 import { useState, useLayoutEffect } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { loginErrorMessage } from "@/lib/login-error";
-import { navigationLogo as logo, authBackground } from "@/lib/branding";
+import { authBackground } from "@/lib/branding";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,7 +76,7 @@ export default function AdminLogin() {
         aria-label="EA Host"
         style={{ backgroundImage: `url("${authBackground}")` }}
       >
-        <MentorLoginArtwork logo={logo} />
+        <MentorLoginArtwork />
         <MobileLoginCloud />
       </section>
       <main className="mentor-login-main">

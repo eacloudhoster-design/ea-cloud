@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { useLocation } from "wouter";
 import { useClientAuth, appFetch, type AppClient } from "@/contexts/ClientAuthContext";
 import { KeyRound, ArrowRight, LogOut, HelpCircle, CheckCircle2 } from "lucide-react";
-import { logo } from "@/lib/branding";
+import { monogram as logo } from "@/lib/branding";
 
 export default function AppActivate() {
   const { client, updateClient, logout } = useClientAuth();
@@ -90,7 +90,7 @@ export default function AppActivate() {
               disabled={loading || !key.trim()}
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.99 }}
-              className="w-full h-12 rounded-xl bg-gradient-to-r from-primary to-[#ff4444] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_30px_rgba(227,30,36,0.3)] hover:shadow-[0_0_40px_rgba(227,30,36,0.5)] transition-all disabled:opacity-50"
+              className="w-full h-12 rounded-xl bg-gradient-to-r from-primary to-[#255DB3] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_30px_rgba(50,132,255,0.3)] hover:shadow-[0_0_40px_rgba(50,132,255,0.5)] transition-all disabled:opacity-50"
             >
               {loading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <><KeyRound className="w-4 h-4" />ACTIVATE LICENSE<ArrowRight className="w-4 h-4" /></>}
             </motion.button>

@@ -25,7 +25,7 @@ const number = new Intl.NumberFormat();
 const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 const eventDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const statusColors = ["#35b779", "#efa642", "#dc002b"];
-const chartTooltip = { background: "#100608", border: "1px solid #56202a", borderRadius: 8, color: "white" };
+const chartTooltip = { background: "#16181D", border: "1px solid #354153", borderRadius: 8, color: "white" };
 const chartTick = { fontSize: 11, fill: "#b9b1b3" };
 const eventNames: Record<string, string> = {
   mt5_connection: "MT5 account connected", execution_success: "Copy execution succeeded",
@@ -40,8 +40,8 @@ function Sparkline({ values }: { values: number[] }) {
   return <div className="mentor-sparkline" aria-hidden="true">
     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
       <AreaChart data={values.map(value => ({ value }))}>
-        <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#dc002b" stopOpacity={.35} /><stop offset="100%" stopColor="#dc002b" stopOpacity={0} /></linearGradient></defs>
-        <Area type="monotone" dataKey="value" stroke="#ec3155" strokeWidth={1.4} fill={`url(#${id})`} isAnimationActive={false} />
+        <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#3284FF" stopOpacity={.35} /><stop offset="100%" stopColor="#3284FF" stopOpacity={0} /></linearGradient></defs>
+        <Area type="monotone" dataKey="value" stroke="#3284FF" strokeWidth={1.4} fill={`url(#${id})`} isAnimationActive={false} />
       </AreaChart>
     </ResponsiveContainer>
   </div>;
@@ -129,8 +129,8 @@ export default function AdminDashboard() {
         {chart.length ? <div className="mentor-bars">
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <BarChart data={chart} margin={{ top: 8, right: 5, left: -19, bottom: 0 }}>
-              <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#f11043" /><stop offset="100%" stopColor="#800018" /></linearGradient></defs>
-              <CartesianGrid vertical={false} stroke="#3b151d" strokeDasharray="3 4" />
+              <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#3284FF" /><stop offset="100%" stopColor="#255DB3" /></linearGradient></defs>
+              <CartesianGrid vertical={false} stroke="#354153" strokeDasharray="3 4" />
               <XAxis dataKey="label" tick={chartTick} minTickGap={14} axisLine={false} tickLine={false} />
               <YAxis tick={chartTick} allowDecimals={false} axisLine={false} tickLine={false} />
               <Tooltip contentStyle={chartTooltip} itemStyle={{ color: "#fff" }} cursor={{ fill: "#ffffff09" }} />
