@@ -1,3 +1,4 @@
+import { browserOrigins } from "../lib/website-origins";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { randomUUID } from "node:crypto";
@@ -34,8 +35,7 @@ export function createPrivacyRouter(
   router.post("/privacy/requests", limit, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const origins = [
-      process.env.PUBLIC_WEBSITE_ORIGIN || "https://ea-cloud-website.pages.dev",
-      ...(process.env.PRIVACY_ALLOWED_ORIGINS || "").split(","),
+      ...browserOrigins("privacy"),
       `${req.protocol}://${req.get("host")}`,
     ]
       .map((x) => x.trim())

@@ -1,3 +1,4 @@
+import { websiteUrl } from "./website-origins";
 import nodemailer, { type Transporter } from "nodemailer";
 import { logger } from "./logger";
 
@@ -8,9 +9,6 @@ import { logger } from "./logger";
 //   EMAIL_PASSWORD — a Gmail App Password (NOT the normal account password)
 // NEVER log the credentials.
 
-function websiteUrl(path: string): string {
-  return new URL(path, process.env.PUBLIC_WEBSITE_ORIGIN || "https://ea-cloud-website.pages.dev").href;
-}
 
 const SMTP_HOST = "smtp.gmail.com";
 const SMTP_PORT = 465; // implicit TLS
