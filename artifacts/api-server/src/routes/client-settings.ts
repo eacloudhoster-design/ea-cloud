@@ -74,9 +74,12 @@ router.patch("/app/trading-controls", requireClientAuth, async (req: any, res) =
         req.log.warn({event:'bot_activation_rejected',reason:'DEPLOYMENT_EXECUTION_DISABLED'},'Bot activation blocked by existing safety controls');
         res.status(409).json({code:'EXECUTION_NOT_APPROVED',reason:'DEPLOYMENT_EXECUTION_DISABLED',error:'Trading is disabled in this deployment.',action:'An approved execution deployment is required.'});return;
       }
+      const began=Date.now();
       const session=await queueBotSession(req,copyingEnabled,updates,req.get('X-EA-Expected-Bot-Command'));
-      req.log.info({event:'bot_control_intent',command:copyingEnabled?'start':'stop',commandId:session.commandId},'Authenticated bot intent persisted');
-      res.setHeader('Cache-Control','no-store');res.status(freshBotSession(session)?200:202).json({botStatusConfirmed:freshBotSession(session),copyingEnabled:freshBotSession(session),copyingRequested:session.desired,botRunning:freshBotSession(session),activation:null,executionSession:session});return;
+      const running=freshBotSession(session);
+      req.log.info({event:'bot_control_intent',command:copyingEnabled?'start':'stop',commandId:session.commandId,state:session.state,ackMs:Date.now()-began},'Authenticated bot intent persisted');
+      res.setHeader('Cache-Control','no-store');
+      res.status(running?200:202).json({botStatusConfirmed:running,copyingEnabled:running,copyingRequested:session.desired,botRunning:running,activation:null,executionSession:session});return;
     }
     let approvedRevision:string|undefined;
     if (copyingEnabled !== undefined) {
@@ -107,8 +110,8 @@ router.patch("/app/trading-controls", requireClientAuth, async (req: any, res) =
     // Notifications are ancillary: a delivery failure cannot undo an already
     // committed Stop or turn its acknowledgement into an ambiguous500.
     if(changed&&process.env.EA_MT5_MANAGEMENT_ONLY!=="1"){
-      try{await queueBotPush(req.clientId,settings.copyingEnabled?'started':'stopped',req.log,settings.updatedAt?.toISOString());}
-      catch{req.log.warn({event:"bot_notification_unavailable"},"Bot control saved; notification unavailable");}
+      void Promise.resolve().then(()=>queueBotPush(req.clientId,settings.copyingEnabled?'started':'stopped',req.log,settings.updatedAt?.toISOString()))
+        .catch(()=>req.log.warn({event:"bot_notification_unavailable"},"Bot control saved; notification unavailable"));
     }
     if(typeof copyingEnabled==="boolean")req.log.info({event:"bot_control_acknowledged",command:copyingEnabled?"start":"stop",changed},"Bot control persisted");
 
@@ -121,7 +124,7 @@ router.patch("/app/trading-controls", requireClientAuth, async (req: any, res) =
     if(err instanceof Error&&err.message==="BOT_CONTROL_CHANGED"){
       res.status(409).json({code:"BOT_CONTROL_CHANGED",reason:"BOT_STATE_CHANGED",error:"Bot settings changed while Start was being verified.",action:"Refresh bot status before starting again."});return;
     }
-    req.log.error({ err }, "UpdateTradingControls error");
+    req.log.error({event:"bot_control_unavailable"}, "UpdateTradingControls error");
     res.status(500).json({ error: "Internal server error" });
   }
 });

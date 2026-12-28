@@ -23,5 +23,18 @@ test('real client hook keeps pending Start non-running, accepts Stop during star
   state={...state,botRunning:true,botStatusConfirmed:true};await act(async()=>{current.refreshBotStatus();await new Promise(r=>setTimeout(r,10));});
   await command(false);state={...state,executionSession:{state:'stopped'}};await act(async()=>tree.unmount());await mount();assert.equal(current.botRunning,false);assert.equal(current.botRequested,false);
   const before=patches.length;loseReply=true;await command(true);assert.equal(patches.length,before+1,'Lost response triggers read-back, not another Start');assert.equal(current.botRequested,true);assert.equal(current.botRunning,false);
+  const refresh=()=>act(async()=>{current.refreshBotStatus();await new Promise(r=>setTimeout(r,10));});
+  const workingFetch=globalThis.fetch;
+  globalThis.fetch=async()=>{throw TypeError('synthetic status outage');};
+  await refresh();assert.equal(current.botPending,false);assert.equal(current.botStatusConfirmed,false);
+  assert.match(current.botError,/unavailable/);
+  globalThis.fetch=workingFetch;
+  state={...state,executionSession:{state:'starting',ageMs:91000}};
+  await refresh();assert.equal(current.botPending,false);assert.equal(current.botStatusConfirmed,false);
+  assert.match(current.botError,/90 seconds/);
+  await command(true);assert.equal(patches.length,before+1,'Timeout never requeues Start');
+  state={...state,copyingEnabled:true,botRunning:true,botStatusConfirmed:true,executionSession:{state:'active',ageMs:18000}};
+  await refresh();assert.equal(current.botRunning,false,'Expired heartbeat never confirms Running');
+  state.executionSession.ageMs=100;await refresh();assert.equal(current.botRunning,true);
  }finally{if(tree)await act(async()=>tree.unmount());globalThis.window=old.window;globalThis.document=old.document;globalThis.fetch=old.fetch;globalThis.IS_REACT_ACT_ENVIRONMENT=old.act;await rm(dir,{recursive:true,force:true});}
 });

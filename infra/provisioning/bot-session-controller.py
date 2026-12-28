@@ -118,8 +118,19 @@ class Controller:
    if job['state']=='pending' and os.environ.get('EA_BOT_AUTHORIZATION_MODE')=='authenticated' and not self.aliases(job['owner_id']):
     # A fresh connection can beat the periodic ownership publisher. Wake the
     # existing verifier before claiming; it cannot grant execution or clear holds.
-    self.command(['systemctl','start','ea-engine-enrollment.service'],timeout=75)
-    if not self.aliases(job['owner_id']):return # Keep genuine intent queued.
+    # Enrollment is a single host-wide publisher. Waiting for its oneshot
+    # here stalls unrelated owners and lease checks in the same cycle.
+    now=time.monotonic()
+    if now>=getattr(self,'next_enrollment_wake',0):
+     self.next_enrollment_wake=now+15
+     try:
+      self.command(['systemctl','start','ea-engine-enrollment.service','--no-block'],timeout=5)
+     except (subprocess.SubprocessError,OSError) as exc:
+      print(json.dumps(dict(event='bot_enrollment_wake_failed',error_type=type(exc).__name__)),flush=True)
+     else:
+      print(json.dumps(dict(event='bot_waiting_for_ownership',command_id=job['id'])),flush=True)
+    # The next poll must re-read both the durable intent and the binding.
+    return
    with ExitStack() as locks:
     try:
      for alias in sorted(self.aliases(job['owner_id'])):locks.enter_context(self.account_lifecycle(alias))

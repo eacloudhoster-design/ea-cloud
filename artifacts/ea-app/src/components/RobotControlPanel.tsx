@@ -16,7 +16,7 @@ type Props = {
 
 /** Visual variants share the original command callbacks and allocated layout slot. */
 export default function RobotControlPanel({image,accentColor,botRunning,onToggle,onOpenQuotes,onRemove}: Props) {
-  const { controlPanel = "default", setControlPanel, botRequested, botPending=false, setBotRunning } = useApp();
+  const { controlPanel = "default", setControlPanel, botRequested, botPending=false, botStatusConfirmed, setBotRunning } = useApp();
   const swipe = useControlPanelSwipe(controlPanel, setControlPanel);
   const matrix = controlPanel === "matrix";
   return (
@@ -43,7 +43,7 @@ export default function RobotControlPanel({image,accentColor,botRunning,onToggle
           type="button"
           className="lumo-action lumo-toggle"
           onClick={botRequested===undefined?onToggle:()=>setBotRunning(!botRequested)}
-          disabled={botPending}
+          disabled={!botRequested && (botPending || botStatusConfirmed===false)}
           aria-label={(botRequested??botRunning) ? "Stop" : "Start"}
         >
           <span className="lumo-action-icon">
@@ -53,7 +53,7 @@ export default function RobotControlPanel({image,accentColor,botRunning,onToggle
               <Play aria-hidden="true" fill="currentColor" />
             )}
           </span>
-          <span>{botPending?"Updating…":(botRequested??botRunning) ? "Stop" : "Start"}</span>
+          <span>{botPending&&!botRequested?"Stopping…":(botRequested??botRunning) ? "Stop" : "Start"}</span>
         </button>
         <button
           type="button"

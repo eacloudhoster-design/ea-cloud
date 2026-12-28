@@ -219,7 +219,6 @@ class SharedCommandLockTests(unittest.TestCase):
    c=m.Controller(Path('/fixture/helper'),command_lock_root=Path(folder));c.db=lambda action:[];c._process=lambda job:self.fail('Stale command must not touch SDK')
    c.process({'id':'old-stop','state':'claimed'})
 
-if __name__=='__main__':unittest.main()
 
 class ProductionPermitRefreshTests(unittest.TestCase):
  def test_authenticated_recovery_refreshes_consumer_from_existing_lease_without_sdk_issuance(self):
@@ -318,8 +317,26 @@ class FreshEnrollmentStartTests(LifecycleTests):
   def command(args,**kwargs):
    called.append(args);self.owned_aliases=['first']
   self.c.command=command;self.c._process=lambda job:called.append('claim-after-binding')
-  with patch.dict(os.environ,EA_BOT_AUTHORIZATION_MODE='authenticated'):self.c.process(self.job)
-  self.assertEqual(called,[['systemctl','start','ea-engine-enrollment.service'],'claim-after-binding'])
+  with patch.dict(os.environ,EA_BOT_AUTHORIZATION_MODE='authenticated'):
+   self.c.process(self.job)
+   self.assertEqual(called,[['systemctl','start','ea-engine-enrollment.service','--no-block']])
+   self.c.process(self.job)
+   self.assertEqual(called[-1],'claim-after-binding')
+ def test_missing_owner_does_not_block_other_starts_or_repeat_wake(self):
+  calls=[];processed=[]
+  self.c.aliases=lambda owner:[] if owner==self.job['owner_id'] else ['second']
+  self.c.command=lambda args,**kwargs:calls.append(args)
+  self.c._process=lambda job:processed.append(job['id'])
+  other=dict(self.job,id='other-job',owner_id=99)
+  self.c.db=lambda action:[self.job,other]
+  self.c.watch=lambda:None
+  with patch.dict(os.environ,EA_BOT_AUTHORIZATION_MODE='authenticated'):
+   self.c.cycle()
+   self.c.process(self.job)
+  self.assertEqual(len(calls),1)
+  self.assertEqual(processed,['other-job'])
  def test_unverified_owner_keeps_start_unclaimed(self):
   self.owned_aliases=[];self.c.command=lambda *a,**k:None;self.c._process=lambda job:self.fail('Cannot claim unverified owner')
   with patch.dict(os.environ,EA_BOT_AUTHORIZATION_MODE='authenticated'):self.c.process(self.job)
+
+if __name__=='__main__':unittest.main()

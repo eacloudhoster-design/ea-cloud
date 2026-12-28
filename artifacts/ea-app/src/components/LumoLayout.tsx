@@ -35,13 +35,13 @@ export default function LumoLayout({
     botRunning,
     backgroundAnimation,activeTab,
     botStatusConfirmed,
-    botPending,
+    botPending, botRequested,
     setBotRunning,
     visualModes,
   } = useApp();
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const image = bgImageUrl && failedImage !== bgImageUrl ? bgImageUrl : robotBg;
-  const status = botPending ? "Updating status…" : !botStatusConfirmed
+  const status = botPending ? (botRequested ? "Starting…" : "Stopping…") : !botStatusConfirmed
     ? "Status unconfirmed"
     : botRunning
       ? "Robot active"

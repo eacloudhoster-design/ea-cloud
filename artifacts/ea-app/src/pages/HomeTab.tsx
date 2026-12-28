@@ -36,7 +36,7 @@ interface HomeTabProps {
 
 export default function HomeTab({ onOpenSettings, onOpenChartScanner, swipeEnabled = true, homeNavigationRequest = 0 }: HomeTabProps) {
   const {
-    botRunning, setBotRunning, accentColor, interfaceStyle, setInterfaceStyle, activeTab, shapeStyle,
+    botPending, botRequested, botStatusConfirmed, botRunning, setBotRunning, accentColor, interfaceStyle, setInterfaceStyle, activeTab, shapeStyle,
     eaName, eaTagline, eaSymbols, bgImageUrl, showBg, setShowBg, clientToken,
   } = useApp();
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
@@ -91,7 +91,7 @@ export default function HomeTab({ onOpenSettings, onOpenChartScanner, swipeEnabl
           >
             <div className="flex items-center gap-1.5 px-2 py-1 rounded-full" style={{ background: "rgba(0,0,0,0.4)", border: `1px solid ${botRunning ? "#22c55e55" : "#f59e0b55"}` }}>
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: botRunning ? "#22c55e" : "#f59e0b" }} />
-              <span className="text-[9px] font-bold tracking-wider" style={{ color: botRunning ? "#22c55e" : "#f59e0b" }}>{botRunning ? "ACTIVE" : "PAUSED"}</span>
+              <span className="text-[9px] font-bold tracking-wider" style={{ color: botRunning ? "#22c55e" : "#f59e0b" }}>{botPending ? (botRequested ? "STARTING" : "STOPPING") : !botStatusConfirmed ? "UNCONFIRMED" : botRunning ? "ACTIVE" : "PAUSED"}</span>
             </div>
             <button
               onClick={() => setShowTrades(true)}
@@ -159,7 +159,7 @@ export default function HomeTab({ onOpenSettings, onOpenChartScanner, swipeEnabl
 /* S2TONE — v2: glowing sphere • large name • pill buttons + list   */
 /* ══════════════════════════════════════════════════════════════════ */
 function S2ToneLayout({ portraitEnabled, shapeStyle, accentColor, botRunning, setBotRunning, eaName, eaTagline, bgImageUrl, showBg, setShowBg, setShowRemoveConfirm, setShowQuotes }: any) {
-  const {botRequested,botPending,botError}=useApp();
+  const {botRequested,botPending,botError,botStatusConfirmed}=useApp();
   return (
     <div className="relative z-10 flex flex-col items-center px-5 pt-2 pb-6 gap-5">
 
@@ -227,7 +227,7 @@ function S2ToneLayout({ portraitEnabled, shapeStyle, accentColor, botRunning, se
           </button>
 
           <button
-            disabled={botPending} onClick={() => setBotRunning(!(botRequested??botRunning))}
+            disabled={!botRequested && (botPending || botStatusConfirmed===false)} onClick={() => setBotRunning(!(botRequested??botRunning))}
             type="button"
             className="s2tone-action-button flex items-center gap-3 px-5 rounded-2xl"
           >
@@ -235,7 +235,7 @@ function S2ToneLayout({ portraitEnabled, shapeStyle, accentColor, botRunning, se
             {(botRequested??botRunning)
               ? <Pause size={18} className="text-white/75 flex-shrink-0" />
               : <Play size={18} className="text-white/75 flex-shrink-0" style={{ marginLeft: 1 }} />}
-            <span className="text-white font-semibold text-base">{botPending?"Updating…":(botRequested??botRunning) ? "Stop" : "Start"}</span>
+            <span className="text-white font-semibold text-base">{botPending&&!botRequested?"Stopping…":(botRequested??botRunning) ? "Stop" : "Start"}</span>
           </button>
 
           <button
@@ -333,6 +333,7 @@ function RegularLayout({ portraitEnabled, shapeStyle, accentColor, botRunning, s
 /* MATRIX layout                                                     */
 /* ══════════════════════════════════════════════════════════════════ */
 function MatrixLayout({ portraitEnabled, shapeStyle, accentColor, botRunning, setBotRunning, eaName, eaTagline, bgImageUrl, setShowQuotes, setShowRemoveConfirm, onOpenTrades, tradeCount = 0 }: any) {
+  const {botPending, botRequested, botStatusConfirmed}=useApp();
   const theme = accentColor;
   const layoutRef = useRef<HTMLDivElement>(null);
   const brandingBelowName = shapeStyle !== "none";
@@ -377,7 +378,7 @@ function MatrixLayout({ portraitEnabled, shapeStyle, accentColor, botRunning, se
           </div>
           <div className="text-left">
             <BotName as="p" className="text-white font-black text-[11px] leading-none tracking-widest">{eaName.toUpperCase()}</BotName>
-            <p className="text-[8px] tracking-[0.2em] mt-[2px] font-bold" style={{ color: botRunning ? "#22c55e" : "#f59e0b" }}>{botRunning ? "ACTIVE" : "PAUSED"}</p>
+            <p className="text-[8px] tracking-[0.2em] mt-[2px] font-bold" style={{ color: botRunning ? "#22c55e" : "#f59e0b" }}>{botPending ? (botRequested ? "STARTING" : "STOPPING") : !botStatusConfirmed ? "UNCONFIRMED" : botRunning ? "ACTIVE" : "PAUSED"}</p>
           </div>
         </div>
         <button

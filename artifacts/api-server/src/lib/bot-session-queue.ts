@@ -11,7 +11,7 @@ export async function botSessionStatus(clientId:number){
 }
 /** One database snapshot prevents mixing pre-Start settings with post-Start runtime. */
 export async function botSessionControls(clientId:number){
- const [row]=await db.select({settings:clientSettingsTable,session:sql<any>`(SELECT json_build_object('commandId',command_id,'desired',desired,'state',state,'errorCode',error_code,'expiresAt',expires_at,'updatedAt',updated_at) FROM ea_bot_runtime WHERE owner_id=${clientId})`}).from(clientSettingsTable).where(eq(clientSettingsTable.clientId,clientId)).limit(1);
+ const [row]=await db.select({settings:clientSettingsTable,session:sql<any>`(SELECT json_build_object('commandId',command_id,'desired',desired,'state',state,'errorCode',error_code,'expiresAt',expires_at,'updatedAt',updated_at,'ageMs',extract(epoch from clock_timestamp()-updated_at)*1000,'remainingMs',extract(epoch from expires_at-clock_timestamp())*1000) FROM ea_bot_runtime WHERE owner_id=${clientId})`}).from(clientSettingsTable).where(eq(clientSettingsTable.clientId,clientId)).limit(1);
  return row??{settings:undefined,session:null};
 }
 export async function queueBotSession(req:{headers:{cookie?:string};clientId:number},enabled:boolean,updates:Record<string,unknown>={},expectedCommandId?:string){
@@ -20,6 +20,7 @@ export async function queueBotSession(req:{headers:{cookie?:string};clientId:num
  const id=randomUUID(),hash=createHash('sha256').update(token).digest('hex');
  return withPoolClient(pool,async db=>{try{
   await db.query('BEGIN');
+  if(enabled)await db.query("SET LOCAL lock_timeout = '3s'");
   await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['ea-bot-owner:'+req.clientId]);
   // A repair retry may replace only the exact intent the owner last submitted.
   // A newer Stop (including one from another device) must always win.
@@ -28,13 +29,18 @@ export async function queueBotSession(req:{headers:{cookie?:string};clientId:num
    const current=(await db.query('SELECT command_id FROM ea_bot_runtime WHERE owner_id=$1',[req.clientId])).rows[0];
    if(current?.command_id!==expectedCommandId.toLowerCase())throw Error('BOT_CONTROL_CHANGED');
   }
-  // A repeated Start cannot retire a healthy session. Validate the current
-  // browser credential before returning this account's fresh controller proof.
-  if(enabled&&Object.keys(updates).length===0&&process.env.EA_BOT_AUTHORIZATION_MODE==='authenticated'){
-   const current=(await db.query("SELECT r.command_id,r.desired,r.state,r.expires_at,r.updated_at,a.password,b.credential_hash FROM ea_bot_runtime r JOIN ea_bot_commands c ON c.id=r.command_id AND c.owner_id=r.owner_id JOIN client_settings cs ON cs.client_id=r.owner_id AND cs.copying_enabled=true JOIN browser_sessions b ON b.token_hash=$1 AND b.account_id=r.owner_id AND b.kind='client' AND b.expires_at>now() AND b.absolute_expires_at>now() JOIN app_access a ON a.id=r.owner_id WHERE r.owner_id=$2 AND r.desired=true AND r.state='active' AND c.owner_credential_hash=b.credential_hash",[hash,req.clientId])).rows[0];
+  // Legacy demo commands are tied to a browser session. Never transfer
+  // ownership to another browser or replace a pending/active Start.
+  if(enabled){
+   const current=(await db.query(`SELECT r.command_id, r.desired, r.state, expires_at, r.updated_at,
+      c.session_hash=$2 AS same_session, cs.copying_enabled
+      FROM ea_bot_runtime r JOIN ea_bot_commands c ON c.id=r.command_id AND c.owner_id=r.owner_id
+      LEFT JOIN client_settings cs ON cs.client_id=r.owner_id
+      WHERE r.owner_id=$1 AND r.state IN ('start_requested','starting','active','stopping','stop_requested')`,[req.clientId,hash])).rows[0];
    if(current){
     const session={commandId:current.command_id,desired:current.desired,state:current.state,expiresAt:current.expires_at,updatedAt:current.updated_at};
-    if(createHash('sha256').update(current.password).digest('hex')===current.credential_hash&&freshBotSession(session)){await db.query('COMMIT');return session;}
+    if(!current.desired||!current.same_session||Object.keys(updates).length||(current.state==='active'&&(!current.copying_enabled||!freshBotSession(session))))throw Error('BOT_CONTROL_CHANGED');
+    await db.query('COMMIT');return session;
    }
   }
   // A queued Start is not copying permission. Stop revokes preference immediately.

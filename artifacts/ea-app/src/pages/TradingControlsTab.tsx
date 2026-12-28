@@ -28,7 +28,7 @@ interface SymbolConfig {
 const BASE = "/api";
 
 export default function TradingControlsTab() {
-  const { accentColor, clientToken, botRunning, botRequested, botStatusConfirmed, refreshBotStatus } = useApp();
+  const { accentColor, clientToken, botRunning, botRequested, botPending, botStatusConfirmed, refreshBotStatus } = useApp();
   const [controls, setControls] = useState<TradingControls>({
     lotMode: "fixed",
     fixedLotSize: "0.01",
@@ -76,10 +76,10 @@ export default function TradingControlsTab() {
 
   // Status refreshes and opening this form never issue lifecycle commands.
   useEffect(() => {
-    if (!loading && botStatusConfirmed && copyingIntent.current === undefined) {
+    if (!loading && (botStatusConfirmed || botPending) && copyingIntent.current === undefined) {
       setControls(c => ({...c, copyingEnabled: botRequested ?? botRunning}));
     }
-  }, [loading, botRequested, botRunning, botStatusConfirmed]);
+  }, [loading, botRequested, botRunning, botPending, botStatusConfirmed]);
 
   const setConfig = (pairName: string, patch: Partial<SymbolConfig>) =>
     setSymbolConfigs(prev => prev.map(c => c.pairName === pairName ? { ...c, ...patch } : c));
@@ -94,30 +94,44 @@ export default function TradingControlsTab() {
     setError("");
     try {
       const headers = { "Content-Type": "application/json", Authorization: `Bearer ${clientToken}` };
-      const responses = await Promise.all([
-        fetch(`${BASE}/app/trading-controls`, { method: "PATCH", headers, body: JSON.stringify({...settings,...(requestedCopying === undefined ? {} : {copyingEnabled: requestedCopying}),...Object.fromEntries(["fixedLotSize","riskPercent","lotMultiplier","maxDailyDrawdown","maxLotSize","maxOpenTrades"].map(key=>[key,Number((controls as any)[key])]))}) }),
-        ...(symbolConfigs.length > 0 ? [
-          fetch(`${BASE}/app/symbol-configs`, {
-            method: "PATCH", headers: { ...headers, "X-Symbol-Save-Id": saveId },
-            body: JSON.stringify({
-              configs: symbolConfigs.map(c => ({
-                pairName: c.pairName,
-                selectedSymbol: c.selectedSymbol,
-                customLotSize: c.customLotSize,
-              })),
-            }),
+      // A Start must see the confirmed symbol map. A Stop must never wait
+      // for, or be prevented by, an unrelated symbol save.
+      const saveControls = () => {
+        copyingIntent.current = undefined;
+        const numeric = Object.fromEntries(
+          ["fixedLotSize","riskPercent","lotMultiplier","maxDailyDrawdown","maxLotSize","maxOpenTrades"]
+            .map(key => [key, Number(controls[key as keyof TradingControls])]),
+        );
+        return fetch(`${BASE}/app/trading-controls`, {
+          method: "PATCH", headers, signal: AbortSignal.timeout(12000),
+          body: JSON.stringify({...settings, ...numeric,
+            ...(requestedCopying === undefined ? {} : {copyingEnabled: requestedCopying})}),
+        });
+      };
+      if (requestedCopying && !botStatusConfirmed) {
+        setError("Refresh bot status before starting.");
+        refreshBotStatus?.();
+        return;
+      }
+      const stopped = requestedCopying === false ? await saveControls() : null;
+      if (stopped) refreshBotStatus?.();
+      if (symbolConfigs.length && (!stopped || stopped.ok)) {
+        const response = await fetch(`${BASE}/app/symbol-configs`, {
+          method: "PATCH", headers: { ...headers, "X-Symbol-Save-Id": saveId },
+          signal: AbortSignal.timeout(12000),
+          body: JSON.stringify({
+            configs: symbolConfigs.map(({pairName, selectedSymbol, customLotSize}) =>
+              ({pairName, selectedSymbol, customLotSize})),
           }),
-        ] : []),
-      ]);
-      const symbolResponse = responses[1];
-      if (symbolResponse?.ok) {
-        const result = await symbolResponse.json().catch(() => null);
-        if (!confirmSymbolSave(result, symbolConfigs, symbolResponse.headers.get("X-Symbol-Save-Id") || saveId)) {
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !confirmSymbolSave(result, symbolConfigs, response.headers.get("X-Symbol-Save-Id") || saveId)) {
           setError("The saved symbols could not be confirmed. Reload their settings to check.");
           return;
         }
       }
-      const failed = responses.find(r => !r.ok);
+      const response = stopped ?? await saveControls();
+      const failed = response.ok ? null : response;
       if (failed) {
         const data = await failed.json().catch(() => null);
         setError(botActivationMessage(data?.reason) ?? "The settings were not confirmed. Refresh status before trying again.");
@@ -129,7 +143,8 @@ export default function TradingControlsTab() {
         setTimeout(() => setSaved(false), 2500);
       }
     } catch {
-      setError("Network error. Please try again.");
+      refreshBotStatus?.();
+      setError("Save unconfirmed. Check bot status and settings before trying again.");
     } finally {
       saveInFlight.current = false;
       setSaving(false);
@@ -167,7 +182,7 @@ export default function TradingControlsTab() {
             <p className="text-white font-semibold text-sm">Copy Trading</p>
             <p className="text-white/40 text-xs mt-0.5">{!botStatusConfirmed ? "Bot status unconfirmed — refresh status" : botRunning ? "Bot enabled — backend confirmed" : "Bot stopped or execution blocked"}</p>
           </div>
-          <button onClick={() => { const next = !controls.copyingEnabled; copyingIntent.current = next; setControls(c => ({...c, copyingEnabled: next})); }}>
+          <button disabled={saving} onClick={() => { const next = !controls.copyingEnabled; copyingIntent.current = next; setControls(c => ({...c, copyingEnabled: next})); }}>
             {controls.copyingEnabled
               ? <ToggleRight className="w-8 h-8" style={{ color: accentColor }} />
               : <ToggleLeft className="w-8 h-8 text-white/30" />

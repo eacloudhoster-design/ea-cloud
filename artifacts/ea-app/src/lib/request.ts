@@ -38,6 +38,7 @@ export class ApiRequestError extends Error {
   }
 }
 const botReasons:Record<string,string>={
+ BOT_STATE_CHANGED:"A previous command or settings change is still being reconciled. Check status before starting again.",
  DEPLOYMENT_EXECUTION_DISABLED:"Trading is disabled in this deployment. Account connection does not authorize execution; an approved execution deployment is required.",
  ACCOUNT_NOT_CONNECTED:"No verified MT5 account is linked. Connect your own account first.",
  WORKER_ASSIGNMENT_REQUIRED:"This account has no assigned authoritative worker. Request provisioning from the MT5 account screen.",

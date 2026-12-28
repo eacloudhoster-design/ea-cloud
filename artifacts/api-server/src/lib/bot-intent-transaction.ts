@@ -9,7 +9,9 @@ export async function authenticatedBotIntent(clientId:number,token:string,enable
  if(expectedCommandId!==undefined&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(expectedCommandId))throw Error('BOT_CONTROL_CHANGED');
  const hash=createHash('sha256').update(token).digest('hex'),id=randomUUID();
  return withPoolClient(pool,async c=>{try{
-  await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['ea-bot-owner:'+clientId]);
+  await c.query('BEGIN');
+  if(enabled)await c.query("SET LOCAL lock_timeout = '3s'");
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['ea-bot-owner:'+clientId]);
   const proof=(await c.query(`SELECT a.password,b.credential_hash,r.command_id,r.desired,r.state,r.expires_at,r.updated_at,cs.copying_enabled,prior.owner_credential_hash
   FROM browser_sessions b JOIN app_access a ON a.id=b.account_id AND a.status='approved'
   LEFT JOIN ea_bot_runtime r ON r.owner_id=a.id LEFT JOIN client_settings cs ON cs.client_id=a.id
@@ -19,6 +21,9 @@ export async function authenticatedBotIntent(clientId:number,token:string,enable
   if(expectedCommandId!==undefined&&proof.command_id!==expectedCommandId.toLowerCase())throw Error('BOT_CONTROL_CHANGED');
   const session={commandId:proof.command_id,desired:proof.desired,state:proof.state,expiresAt:proof.expires_at,updatedAt:proof.updated_at};
   if(enabled&&!entries.length&&proof.desired===true&&proof.owner_credential_hash===proof.credential_hash&&((proof.copying_enabled===true&&freshBotSession(session))||['start_requested','starting'].includes(proof.state))){await c.query('COMMIT');return session;}
+  // A stale heartbeat is ambiguous. Require a confirmed Stop before
+  // replacing an outstanding Start, even from a second settings screen.
+  if(enabled&&['start_requested','starting','active','stop_requested','stopping'].includes(proof.state))throw Error('BOT_CONTROL_CHANGED');
   const parameters:any[]=[clientId,id,enabled?'start':'stop',hash,proof.credential_hash,enabled,enabled?'start_requested':'stop_requested'];
   const fields=entries.map(([key,value])=>{parameters.push(value);return names[key]+'=$'+parameters.length;});
   const scanner=!enabled&&process.env.EA_SCANNER_EXECUTION_QUEUE==='1'?`,scanner AS (UPDATE scanner_execution_requests SET state='blocked',error_code='STOP_REQUESTED',updated_at=clock_timestamp() WHERE owner_id=$1 AND state IN ('queued','preparing') RETURNING id)`:'';
