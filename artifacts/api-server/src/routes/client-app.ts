@@ -1,4 +1,4 @@
-import { reportSessionFailure } from "../lib/session-diagnostics";
+import { reportSessionFailure, sessionFailureInfo } from "../lib/session-diagnostics";
 import { denyAppAccess, issueBrowserSession, revokeBrowserSessions, identityHint } from "../lib/browser-session";
 import {issuePushSession} from "../lib/push-session";
 import { requireAppSession } from "../middlewares/app-session";
@@ -79,8 +79,24 @@ router.get("/app/mentor-config", async (req, res) => {
   }
 });
 
+// Wrapped database errors may contain SQL, email addresses and password hashes.
+function clientAuthFailure(req: import("express").Request, res: import("express").Response,
+  err: unknown, stage: string) {
+  const detail = sessionFailureInfo(err);
+  req.log.error({ event: "client_auth_failure", stage, ...detail }, "Client authentication failed");
+  const saved = stage === "register_session";
+  res.setHeader("Cache-Control", "no-store");
+  res.status(detail.code === "SESSION_BACKEND_FAILURE" ? 500 : 503).json({
+    code: saved ? "ACCOUNT_SAVED_SESSION_FAILED" : detail.code,
+    error: saved
+      ? "Your account was created. Please sign in instead of registering again."
+      : "Account services are temporarily unavailable. Please try again later.",
+  });
+}
+
 // Register
 router.post("/app/register", async (req, res) => {
+  let stage = "register_lookup";
   try {
     const { firstName, lastName, email, password, plan } = req.body as {
       firstName: string; lastName: string; email: string; password: string; plan: string;
@@ -92,6 +108,7 @@ router.post("/app/register", async (req, res) => {
       .where(eq(appAccessTable.email, email.toLowerCase())).limit(1);
     if (existing.length > 0) { res.status(409).json({ error: "Email already registered" }); return; }
 
+    stage = "register_insert";
     const [client] = await db.insert(appAccessTable).values({
       firstName, lastName,
       email: email.toLowerCase(),
@@ -100,18 +117,19 @@ router.post("/app/register", async (req, res) => {
       status: "pending",
     }).returning();
 
+    stage = "register_session";
     const token = await issueBrowserSession(req, res, "client", client);
     issuePushSession(res,client.id,token);
     res.status(201).json({ client: toClientDto(client), token });
   } catch (err) {
-    req.log.error({ err }, "AppRegister error");
-    res.status(500).json({ error: "Internal server error" });
+    clientAuthFailure(req, res, err, stage);
   }
 });
 
 // Login
 // Retain the legacy URL, but require the same password verification on both paths.
 router.post(["/app/login", "/app/login-by-email"], async (req, res) => {
+  let stage = "login_lookup";
   try {
     const { email, password } = req.body as { email: string; password: string };
     if (!email || !password) { res.status(400).json({ error: "Email and password required" }); return; }
@@ -127,6 +145,7 @@ router.post(["/app/login", "/app/login-by-email"], async (req, res) => {
     let verified = client;
     let sessionAccess: "app" | "setup" = "setup";
     if (client.status === "approved") {
+      stage = "login_licence";
       const access = await resolveAppSessionAccess(client);
       if ("code" in access) verified = { ...client, licenseKey: null };
       else {
@@ -134,12 +153,12 @@ router.post(["/app/login", "/app/login-by-email"], async (req, res) => {
         sessionAccess = "app";
       }
     }
+    stage = "login_session";
     const token = await issueBrowserSession(req, res, "client", client);
     issuePushSession(res,client.id,token);
     res.json({ client: toClientDto(verified), token, sessionAccess });
   } catch (err) {
-    req.log.error({ err }, "AppLogin error");
-    res.status(500).json({ error: "Internal server error" });
+    clientAuthFailure(req, res, err, stage);
   }
 });
 

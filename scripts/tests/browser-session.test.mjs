@@ -385,3 +385,42 @@ test(
     }
   },
 );
+
+test("client registration recovers after schema repair and distinguishes saved accounts", {
+  timeout: 30000,
+  skip: !process.env.PGLITE_MODULE,
+}, async (t) => {
+  const { app, engine } = await sessionFixture();
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await engine.close();
+  });
+  const post = (action, email) => fetch(
+    `http://127.0.0.1:${server.address().port}/api/app/${action}`, {
+      method: "POST",
+      headers: { origin: "https://eahost.co.za", "content-type": "application/json" },
+      body: JSON.stringify({ email, password: "Test-only-pass-123!", firstName: "New", lastName: "Client" }),
+    });
+  const email = "repair@example.invalid";
+  await engine.exec("ALTER TABLE app_access RENAME COLUMN app_access_enabled TO hidden_for_test");
+  for (const action of ["register", "login"]) {
+    const response = await post(action, email);
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, "SESSION_STORAGE_SCHEMA_UNAVAILABLE");
+  }
+  const { readFileSync } = await import("node:fs");
+  await engine.exec(readFileSync("migrations/20261223_app_access_control.sql", "utf8"));
+  assert.equal((await post("register", email)).status, 201);
+  assert.equal((await post("login", email)).status, 200);
+  await engine.exec("ALTER TABLE browser_sessions RENAME TO unavailable_for_test");
+  const saved = "saved@example.invalid";
+  const failed = await post("register", saved);
+  assert.equal(failed.status, 503);
+  assert.equal((await failed.json()).code, "ACCOUNT_SAVED_SESSION_FAILED");
+  assert.equal(failed.headers.has("set-cookie"), false);
+  await engine.exec("ALTER TABLE unavailable_for_test RENAME TO browser_sessions");
+  assert.equal((await post("register", saved)).status, 409);
+  assert.equal((await post("login", saved)).status, 200);
+});
