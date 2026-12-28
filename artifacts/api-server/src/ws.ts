@@ -1,3 +1,4 @@
+import { allowedAuthOrigin } from "./lib/auth-origins";
 import {
   verifyBrowserSession,
   browserSessionEvents,
@@ -53,13 +54,7 @@ export function createWsServer(server: import("http").Server) {
           return false;
         }
       })();
-    const allowed = [
-      process.env.PUBLIC_WEBSITE_ORIGIN,
-      ...(process.env.AUTH_ALLOWED_ORIGINS || "").split(","),
-    ]
-      .filter(Boolean)
-      .map((value) => value!.trim());
-    if (!principal || (origin && !sameHost && !allowed.includes(origin))) {
+    if (!principal || (origin && !sameHost && !allowedAuthOrigin(origin))) {
       ws.close(1008, "Sign in required");
       return;
     }

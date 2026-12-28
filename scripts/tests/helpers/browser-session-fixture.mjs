@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { build } from "../../../artifacts/api-server/node_modules/esbuild/lib/main.js";
+import cors from "../../../artifacts/api-server/node_modules/cors/lib/index.js";
 import express from "../../../artifacts/api-server/node_modules/express/index.js";
 export async function sessionFixture() {
   const { PGlite } = await import(
@@ -85,7 +86,7 @@ export async function sessionFixture() {
   await engine.exec(accessMigration);
   await build({
     stdin: {
-      contents: `export * from './artifacts/api-server/src/lib/browser-session';export {default as authRouter} from './artifacts/api-server/src/routes/auth';export {default as accessRouter} from './artifacts/api-server/src/routes/app-access';export {default as clientRouter} from './artifacts/api-server/src/routes/client-app';export {requireAuth,requireRole} from './artifacts/api-server/src/middlewares/auth';export {requireAppSession} from './artifacts/api-server/src/middlewares/app-session';export {createWsServer,broadcastToClient} from './artifacts/api-server/src/ws';`,
+      contents: `export {corsOrigin} from './artifacts/api-server/src/lib/auth-origins';export * from './artifacts/api-server/src/lib/browser-session';export {default as authRouter} from './artifacts/api-server/src/routes/auth';export {default as accessRouter} from './artifacts/api-server/src/routes/app-access';export {default as clientRouter} from './artifacts/api-server/src/routes/client-app';export {requireAuth,requireRole} from './artifacts/api-server/src/middlewares/auth';export {requireAppSession} from './artifacts/api-server/src/middlewares/app-session';export {createWsServer,broadcastToClient} from './artifacts/api-server/src/ws';`,
       resolveDir: process.cwd(),
     },
     bundle: true,
@@ -132,10 +133,11 @@ export async function sessionFixture() {
     ],
   });
   const api = await import(
-    pathToFileURL(resolve("work/browser-sessions/server.mjs"))
+    pathToFileURL(resolve("work/browser-sessions/server.mjs")).href + "?fixture=" + crypto.randomUUID()
   );
   const app = express();
   app.set("trust proxy", 1);
+  app.use(cors({ origin: api.corsOrigin }));
   app.use(express.json());
   app.use((req, res, next) => {
     req.log = { error() {}, warn() {} };

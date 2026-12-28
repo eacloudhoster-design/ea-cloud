@@ -298,3 +298,90 @@ test(
     }
   },
 );
+
+test(
+  "Pages origins allow portal and app authentication and reject lookalikes",
+  {
+    timeout: 30000,
+    skip: !process.env.PGLITE_MODULE,
+  },
+  async (t) => {
+    const { app, engine } = await sessionFixture();
+    const server = app.listen(0, "127.0.0.1");
+    await new Promise((resolve) => server.once("listening", resolve));
+    t.after(async () => {
+      await new Promise((resolve) => server.close(resolve));
+      await engine.close();
+    });
+    const call = (path, options) =>
+      fetch(`http://127.0.0.1:${server.address().port}${path}`, options);
+    const previous = process.env.PUBLIC_WEBSITE_ORIGIN;
+    process.env.PUBLIC_WEBSITE_ORIGIN = "https://eacloudhoster.online";
+    t.after(() => {
+      if (previous === undefined) delete process.env.PUBLIC_WEBSITE_ORIGIN;
+      else process.env.PUBLIC_WEBSITE_ORIGIN = previous;
+    });
+    for (const host of [
+      "eahost.co.za",
+      "www.eahost.co.za",
+      "eacloudhoster.online",
+    ]) {
+      const origin = "https://" + host;
+      const headers = { origin, "content-type": "application/json" };
+      const preflight = await call("/api/auth/login", {
+        method: "OPTIONS",
+        headers: { origin, "access-control-request-method": "POST" },
+      });
+      assert.equal(preflight.status, 204);
+      assert.equal(
+        preflight.headers.get("access-control-allow-origin"),
+        origin,
+      );
+      for (const kind of ["auth", "app"]) {
+        const password = "Test-only-pass-123!";
+        const registered = await call(`/api/${kind}/register`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            email: `${kind}-${host}@example.invalid`,
+            password,
+            firstName: "Test",
+            lastName: "Account",
+            mentorName: host,
+          }),
+        });
+        assert.equal(registered.status, 201, await registered.text());
+        const signedIn = await call(`/api/${kind}/login`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            email:
+              kind === "auth"
+                ? "superadmin2@example.invalid"
+                : "client@example.invalid",
+            password,
+          }),
+        });
+        assert.equal(signedIn.status, 200, await signedIn.text());
+        const cookie = signedIn.headers.get("set-cookie").split(";")[0];
+        assert.equal(
+          (await call(`/api/${kind}/me`, { headers: { cookie } })).status,
+          200,
+        );
+      }
+    }
+    for (const origin of [
+      "null",
+      "http://eahost.co.za",
+      "https://eahost.co.za:8443",
+      "https://eahost.co.za.attacker.invalid",
+    ]) {
+      const denied = await call("/api/auth/login", {
+        method: "POST",
+        headers: { origin, "x-forwarded-host": "eahost.co.za" },
+      });
+      assert.equal(denied.status, 403);
+      assert.equal(denied.headers.has("access-control-allow-origin"), false);
+    }
+  },
+);

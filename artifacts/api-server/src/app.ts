@@ -1,3 +1,4 @@
+import { corsOrigin } from "./lib/auth-origins";
 import {requireApiOrigin} from "./lib/api-origin-auth";
 import { browserSessionMiddleware } from "./lib/browser-session";
 import express, { type Express } from "express";
@@ -49,7 +50,7 @@ app.use(
     },
   }),
 );
-app.use(cors());
+app.use(cors({ origin: corsOrigin }));
 app.use(express.json({ limit: "256kb" }));
 app.use(express.urlencoded({ extended: true, limit: "256kb" }));
 

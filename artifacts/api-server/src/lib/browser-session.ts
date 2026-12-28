@@ -1,3 +1,4 @@
+import { allowedAuthOrigin } from "./auth-origins";
 import { reportSessionFailure } from "./session-diagnostics";
 import { EventEmitter } from "node:events";
 import { createHash, randomBytes } from "node:crypto";
@@ -33,18 +34,7 @@ export function readSessionCookie(
 export function trustedBrowserOrigin(req: any) {
   const origin = req.headers.origin;
   if (!origin) return req.headers["sec-fetch-site"] !== "cross-site";
-  const allowed = [
-    process.env.PUBLIC_WEBSITE_ORIGIN,
-    ...(process.env.AUTH_ALLOWED_ORIGINS || "").split(","),
-    `${req.protocol}://${req.get("host")}`,
-  ].filter(Boolean);
-  return allowed.some((value) => {
-    try {
-      return new URL(value!).origin === origin;
-    } catch {
-      return false;
-    }
-  });
+  return allowedAuthOrigin(origin) || origin === `${req.protocol}://${req.get("host")}`;
 }
 export async function issueBrowserSession(
   req: Request,
