@@ -1,3 +1,4 @@
+import ManualMt5 from "./ManualMt5";
 import { motion } from "framer-motion";
 import { usePortalRedirect, useAuth } from "@/contexts/AuthContext";
 import { useSetClientAppAccess, useGetAppAccessRequests, useApproveAppAccess, useRejectAppAccess, getGetAppAccessRequestsQueryKey } from "@workspace/api-client-react";
@@ -68,6 +69,7 @@ export default function SuperAdminAppAccess() {
         <p className="text-white/40 text-sm mt-1">Manage mobile app access requests</p>
       </motion.div>
 
+      <ManualMt5 />
       {pending.length > 0 && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="mb-4 p-3 rounded-lg border border-amber-500/20 bg-amber-500/5 flex items-center gap-2">
           <Clock className="w-4 h-4 text-amber-400" />

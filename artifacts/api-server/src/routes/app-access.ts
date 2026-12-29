@@ -1,3 +1,4 @@
+import manualMt5 from "./manual-mt5";
 import { Router } from "express";
 import { disconnectAppClient } from "../ws";
 import { db, appAccessAuditTable, appAccessTable, licensesTable, clientSettingsTable } from "@workspace/db";
@@ -5,6 +6,7 @@ import { eq, and, ilike, desc } from "drizzle-orm";
 import { requireSuperAdmin, type AuthRequest } from "../middlewares/auth";
 
 const router = Router();
+router.use(manualMt5);
 
 router.get("/superadmin/app-access", requireSuperAdmin, async (req: AuthRequest, res) => {
   try {

@@ -1,0 +1,84 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { sessionFixture } from "./helpers/browser-session-fixture.mjs";
+
+test(
+  "manual review is audited, isolated and cannot activate trading",
+  { skip: !process.env.PGLITE_MODULE },
+  async (t) => {
+    const { app, engine } = await sessionFixture();
+    const server = app.listen(0, "127.0.0.1");
+    await new Promise((resolve) => server.once("listening", resolve));
+    t.after(async () => {
+      await new Promise((resolve) => server.close(resolve));
+      await engine.close();
+    });
+    const sql = readFileSync(
+      "migrations/20261229_manual_mt5_review.sql",
+      "utf8",
+    );
+    await engine.exec(sql);
+    await engine.exec(sql);
+    const call = (path, cookie = "", body, method = body ? "POST" : "GET") =>
+      fetch("http://127.0.0.1:" + server.address().port + "/api/" + path, {
+        method,
+        headers: {
+          cookie,
+          origin: "https://eahost.co.za",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+    const login = async (email, path = "auth/login") => {
+      const res = await call(path, "", {
+        email: email + "@example.invalid",
+        password: "Test-only-pass-123!",
+      });
+      assert.equal(res.status, 200);
+      return res.headers.get("set-cookie").split(";")[0];
+    };
+    const client = await login("client", "app/login"),
+      admin = await login("superadmin2"),
+      mentor = await login("mentor1");
+    const path = "app/manual-mt5",
+      portal = "superadmin/manual-mt5";
+    const form = { login: "12345", server: "XM-Demo", broker: "xm" };
+    assert.equal((await call(path, "", form)).status, 401);
+    assert.equal(
+      (await call(path, client, { ...form, password: "test" })).status,
+      400,
+    );
+    const submit = await call(path, client, form);
+    assert.equal(submit.status, 201);
+    const row = await submit.json();
+    assert.equal(row.status, "pending");
+    assert.equal((await call(path, client, form)).status, 409);
+    assert.equal((await call(portal, mentor)).status, 403);
+    assert.equal(
+      (await (await call(portal, admin)).json())[0].login,
+      form.login,
+    );
+    const decide = (cookie, decision, expected = "pending") =>
+      call(portal + "/" + row.id, cookie, { decision, expected }, "PATCH");
+    assert.equal((await decide(mentor, "failed")).status, 403);
+    assert.equal((await decide(admin, "connected")).status, 400);
+    assert.equal((await decide(admin, "provisional")).status, 200);
+    assert.equal((await decide(admin, "failed")).status, 409);
+    assert.equal(
+      (await (await call(path, client)).json())[0].status,
+      "provisional",
+    );
+    assert.equal((await decide(admin, "failed", "provisional")).status, 200);
+    assert.equal((await (await call(path, client)).json())[0].status, "failed");
+    const audit = await engine.query(
+      "SELECT approved_by,failed_by FROM manual_mt5_reviews",
+    );
+    assert.deepEqual(audit.rows, [{ approved_by: 2, failed_by: 2 }]);
+    assert.equal((await call(path, client, form)).status, 201);
+    await engine.exec(
+      "UPDATE app_access SET app_access_enabled=false WHERE id=10",
+    );
+    assert.equal((await call(path, client)).status, 403);
+  },
+);

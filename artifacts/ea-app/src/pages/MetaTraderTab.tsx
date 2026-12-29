@@ -1,3 +1,4 @@
+import ManualMt5Review from "./ManualMt5Review";
 import {retainAccountReadings} from '@/lib/mt5-account-readings';
 import {assistantEvent} from "@/lib/assistant-events";
 import { createPortal } from "react-dom";
@@ -19,6 +20,7 @@ interface SavedAccount { login: string; server: string }
 
 export default function MetaTraderTab({ backgroundHost, backgroundImage }: { backgroundHost: HTMLElement | null; backgroundImage: string }) {
   const { eaName, clientToken, activeTab, accentColor } = useApp();
+  const [manual,setManual]=useState(false);
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [server, setServer] = useState("");
@@ -148,6 +150,7 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
 
   const connect = (event: React.FormEvent) => {
     event.preventDefault();
+    if(manual)return;
     if(!selectedBroker){document.querySelector<HTMLButtonElement>(".mt5-broker-trigger")?.focus();return;}
     const message = validateMt5Preview(login, password, server);
     if (message || !clientToken) { setError(message || "Sign in to manage your MT5 connection."); return; }
@@ -196,26 +199,32 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
           <p>Your account. Your broker. One connection.</p>
         </div>}
 
-        <form className="mt5-form" onSubmit={connect}>
+        <form className="mt5-form" onSubmit={manual ? event=>event.preventDefault() : connect}>
+          <button type="button" aria-pressed={manual} className="text-sm text-white underline"
+            onClick={()=>{setManual(!manual);setPassword("");setError("");}}>
+            {manual?"Back to Connect MT5":"Manual verification & status"}
+          </button>
           <BrokerSelect value={selectedBroker} onChange={value=>{setSelectedBroker(value);requestKey.current=null;}} disabled={activeTab!=="metatrader"||modalOpen} />
           <FloatingField id="mt5-login" label="MT5 Account Number" icon={Fingerprint}>
             <input id="mt5-login" inputMode="numeric" type="text" autoComplete="off" maxLength={32}
               value={login} onChange={e => {setLogin(e.target.value);requestKey.current=null;}} placeholder="Enter account number" required />
           </FloatingField>
-          <FloatingField id="mt5-password" label="Password" icon={LockKeyhole}>
+          {!manual && <FloatingField id="mt5-password" label="Password" icon={LockKeyhole}>
             <input id="mt5-password" type={showPassword ? "text" : "password"} autoComplete="off"
               value={password} onChange={e => {setPassword(e.target.value);requestKey.current=null;}} placeholder="MT5 account password" required />
             <button type="button" className="mt5-eye" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(v => !v)}>
               {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
             </button>
-          </FloatingField>
+          </FloatingField>}
           <FloatingField id="mt5-server" label="Server" icon={Server}>
             <input id="mt5-server" type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" maxLength={256}
               value={server} onChange={e => {setServer(e.target.value);requestKey.current=null;}} placeholder="Exact server shown by your broker" required />
           </FloatingField>
+          {manual ? (clientToken && activeTab==="metatrader" && <ManualMt5Review key={clientToken} broker={selectedBroker} login={login} server={server}/>) : <>
           <p className="mt5-availability-note">Enter the exact server shown in MT5. Connecting your account does not start trading.</p>
           {error && <p className="mt5-form-error" role="alert">{error}</p>}
           <button ref={connectButton} type="submit" className="mt5-connect-button"><span>Connect MT5</span><ArrowRight size={18} /></button>
+          </>}
         </form>
         {(saved || savedError || assignment) && <aside ref={accountControls} id="mt5-account-controls" tabIndex={knownAccount ? -1 : undefined} aria-label={knownAccount ? "MT5 account settings" : undefined} className={`mt5-saved-account ${verifiedAccount?"mt5-status-connected":"mt5-status-disconnected"}`}>
           {assignment&&<><span>{assignment.state==="awaiting_verification"?"Confirm your account":["queued","provisioning"].includes(assignment.state??"")?"Connection pending":"Connection needs attention"}</span><p>#{assignment.login} <ChevronRight size={12} /> {assignment.server}</p><button type="button" onClick={()=>{setError("");setState("provisioning");}}>Check connection</button></>}
