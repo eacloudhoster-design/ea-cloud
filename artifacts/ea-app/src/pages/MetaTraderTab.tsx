@@ -16,7 +16,7 @@ import FloatingField from "@/components/mt5/FloatingField";
 import "./MetaTraderTab.css";
 
 const mt5Logo = new URL("../assets/platform/metatrader5.png", import.meta.url).href;
-type ConnectionState = "idle" | "connecting" | "provisioning" | "unverified" | "verified";
+type ConnectionState = "submitted" | "submissionError" | "idle" | "connecting" | "provisioning" | "unverified" | "verified";
 interface SavedAccount { login: string; server: string }
 
 export default function MetaTraderTab({ backgroundHost, backgroundImage }: { backgroundHost: HTMLElement | null; backgroundImage: string }) {
@@ -44,6 +44,11 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
   const closeButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const broker = brokers.find(b=>b.id===selectedBroker) ?? detectBroker(server);
+  const reconnect = Boolean(selectedBroker && login && server && (
+    (saved && engineSession === clientToken && saved.login === login.trim() && saved.server === server.trim() && engine?.account?.broker === selectedBroker) ||
+    (assignment?.state === "awaiting_verification" && assignment.login === login.trim() && assignment.server === server.trim() && assignment.broker === selectedBroker)
+  ));
+  useEffect(()=>{if (!reconnect) { setPassword(""); setShowPassword(false); }},[reconnect]);
   const modalOpen = state !== "idle";
   const knownAccount = clientToken && engineSession === clientToken
     && engine?.connection && engine?.account?.storedConnected !== false
@@ -111,17 +116,41 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
     setPassword("");
     setShowPassword(false);
     setState("connecting");
+    if (!reconnect) {
+      const details = {broker:selectedBroker, login:String(Number(login.trim())), server:server.trim()};
+      const timeout = setTimeout(()=>attempt.abort("timeout"), 15000);
+      try {
+        const response = await fetch("/api/app/manual-mt5", {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify(details), signal:attempt.signal, cache:"no-store",
+        });
+        if (!response.ok) {
+          setError(response.status===401 || response.status===403 ? "Check your app access and sign in again." :
+            response.status===400 ? "Check your account number and server." :
+            "We could not save your account details. Please try again.");
+          setState("submissionError");
+          return;
+        }
+        const row: Review = await response.json();
+        if (!row?.id || row.login!==details.login || row.broker!==details.broker ||
+            row.server.toLowerCase()!==details.server.toLowerCase() ||
+            !["pending","provisional","verified"].includes(row.status)) throw Error();
+        if (attempt.signal.aborted) return;
+        setReview(row);
+        setState("submitted");
+      } catch {
+        if (controller.current===attempt && (!attempt.signal.aborted || attempt.signal.reason==="timeout")) {
+          setError("Save unconfirmed. Check your account status before retrying.");
+          setState("submissionError");
+        }
+      } finally { clearTimeout(timeout); }
+      return;
+    }
     assistantEvent({type:"mt5-start",broker:broker?.name || "your broker",server:server.trim()});
     try {
       requestKey.current??=crypto.randomUUID();
-      const data=await connectMt5Account({login:login.trim(),server:server.trim(),password:secret,broker:selectedBroker,requestAssignment:true,reviewIfUnassigned:true,requestKey:requestKey.current},clientToken,attempt.signal);
+      const data=await connectMt5Account({login:login.trim(),server:server.trim(),password:secret,broker:selectedBroker,requestAssignment:false,requestKey:requestKey.current},clientToken,attempt.signal);
       if(attempt.signal.aborted)return;
-      if(data.status==="review"){
-        setReview(data.review);
-        requestKey.current=null;
-        closeConnection();
-        return;
-      }
       setReview(null);
       if(data.status==="provisioning"){
         setAssignment({id:data.provisioning.id,login:login.trim(),server:server.trim(),broker:data.provisioning.broker,accountMode:data.provisioning.accountMode,state:data.provisioning.state});setState("provisioning");return;
@@ -161,7 +190,7 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
   const connect = (event: React.FormEvent) => {
     event.preventDefault();
     if(!selectedBroker){document.querySelector<HTMLButtonElement>(".mt5-broker-trigger")?.focus();return;}
-    const message = validateMt5Preview(login, password, server);
+    const message = validateMt5Preview(login, password, server, reconnect);
     if (message || !clientToken) { setError(message || "Sign in to manage your MT5 connection."); return; }
     setError("");
     void runAttempt();
@@ -215,9 +244,9 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
               value={login} onChange={e => {setLogin(e.target.value);requestKey.current=null;}} placeholder="Enter account number" required />
           </FloatingField>
           <FloatingField id="mt5-password" label="Password" icon={LockKeyhole}>
-            <input id="mt5-password" type={showPassword ? "text" : "password"} autoComplete="off"
-              value={password} onChange={e => {setPassword(e.target.value);requestKey.current=null;}} placeholder="MT5 account password" required />
-            <button type="button" className="mt5-eye" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(v => !v)}>
+            <input id="mt5-password" disabled={!reconnect} type={showPassword ? "text" : "password"} autoComplete="off"
+              value={password} onChange={e => {setPassword(e.target.value);requestKey.current=null;}} placeholder={reconnect ? "MT5 account password" : "Enter only in MT5 after review"} required={reconnect} />
+            <button type="button" disabled={!reconnect} className="mt5-eye" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(v => !v)}>
               {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
             </button>
           </FloatingField>
@@ -251,12 +280,13 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
             <div className="mt5-broker-float"><div className="mt5-broker-reveal"><BrokerLogo key={broker?.id ?? "unknown"} broker={broker} /></div></div>
           </div>
           {(state === "connecting" || state === "provisioning") && <div className="mt5-small-spinner" role="status" aria-label="Connecting" />}
-          {state!=="connecting"&&state!=="provisioning"&&<span className={`mt5-live-indicator ${state==="verified"?"is-connected":"is-disconnected"}`}>{state==="verified"?"Account connected":"Not connected"}</span>}
+          {state==="submitted" ? <span className="mt5-live-indicator is-connected">Account details saved</span> : state!=="submissionError"&&state!=="connecting"&&state!=="provisioning"&&<span className={`mt5-live-indicator ${state==="verified"?"is-connected":"is-disconnected"}`}>{state==="verified"?"Account connected":"Not connected"}</span>}
           <div aria-live="polite" aria-atomic="true">
-            <h3 id="mt5-dialog-title">{state === "connecting" ? "Connecting to MT5..." : state === "provisioning" ? "Preparing your account connection" : state === "verified" ? "Connected Successfully" : "Unable to connect"}</h3>
+            <h3 id="mt5-dialog-title">{state === "submitted" ? (review?.status==="verified" ? "Manually verified" : review?.status==="provisional" ? "Provisionally approved" : "Pending verification") : state==="submissionError" ? "Check submission" : state === "connecting" ? (reconnect ? "Connecting to MT5..." : "Saving account details…") : state === "provisioning" ? "Preparing your account connection" : state === "verified" ? "Connected Successfully" : "Unable to connect"}</h3>
             {state === "provisioning" && <p id="mt5-dialog-description">We are connecting your account. You can close this screen and check its status here later. Trading will not start automatically.</p>}
             {state === "verified" && <p id="mt5-dialog-description">Your MT5 account is connected. Copy trading remains paused.</p>}
-            {state === "unverified" && <>
+            {state === "submitted" && <p id="mt5-dialog-description">{review?.status === "verified" ? "Manual verification complete. This does not activate trading." : "Awaiting Super Admin verification before trades are placed on your account."}</p>}
+            {(state === "unverified" || state === "submissionError") && <>
               <p id="mt5-dialog-description">{error || "We could not confirm your account connection. Check your details or contact support."}</p>
               <div className="mt5-result-actions">
                 <button type="button" onClick={closeConnection}><RotateCcw size={15} /> Review account details</button>

@@ -12,12 +12,13 @@ type Review = {
   broker: string;
   login: string;
   server: string;
-  status: "pending" | "provisional" | "failed";
+  status: "pending" | "provisional" | "verified" | "failed";
   submitted_at: string;
 };
 const labels = {
   pending: "Awaiting verification",
   provisional: "Provisionally approved",
+  verified: "Manually verified",
   failed: "Verification failed",
 };
 const path = "/api/superadmin/manual-mt5";
@@ -57,7 +58,7 @@ export default function ManualMt5() {
   } = useQuery<Review[]>({
     queryKey: [path],
     retry: false,
-    refetchInterval: 30000,
+    refetchInterval: 5000,
     queryFn: async () => {
       const response = await fetch(path, {
         cache: "no-store",
@@ -67,14 +68,17 @@ export default function ManualMt5() {
         const body = await response.json().catch(() => null);
         throw Error(
           body?.code === "MT5_REVIEW_SCHEMA_MISSING"
-            ? "Review table missing. Apply migrations/20261229_manual_mt5_review.sql to the API database, then refresh."
+            ? "Run node lib/db/setup-mt5-reviews.mjs against the API database, then refresh."
             : "Review list unavailable.",
         );
       }
       return response.json();
     },
   });
-  async function decide(row: Review, decision: "provisional" | "failed") {
+  async function decide(
+    row: Review,
+    decision: "provisional" | "verified" | "failed",
+  ) {
     if (
       busy ||
       !window.confirm(
@@ -95,7 +99,7 @@ export default function ManualMt5() {
         const body = await response.json().catch(() => null);
         throw Error(
           body?.code === "MT5_REVIEW_SCHEMA_MISSING"
-            ? "Review table missing. Apply migrations/20261229_manual_mt5_review.sql to the API database, then refresh."
+            ? "Run node lib/db/setup-mt5-reviews.mjs against the API database, then refresh."
             : "Review list unavailable.",
         );
       }
@@ -168,7 +172,12 @@ export default function ManualMt5() {
                   Approve provisionally
                 </Button>
               )}
-              {row.status !== "failed" && (
+              {(row.status === "pending" || row.status === "provisional") && (
+                <Button disabled={busy} onClick={() => decide(row, "verified")}>
+                  Confirm manual verification
+                </Button>
+              )}
+              {row.status !== "failed" && row.status !== "verified" && (
                 <Button
                   variant="destructive"
                   disabled={busy}

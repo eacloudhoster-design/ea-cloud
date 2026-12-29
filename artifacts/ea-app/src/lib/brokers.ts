@@ -37,8 +37,9 @@ export function detectBroker(server: string): Broker | null {
   return brokers.find(broker => broker.aliases.some(alias => value.startsWith(alias) && suffix.test(value.slice(alias.length)))) ?? null;
 }
 
-export function validateMt5Preview(login: string, password: string, server: string): string | null {
-  if (!login.trim() || !password || !server.trim()) return "Enter your account number, password and broker server.";
+export function validateMt5Preview(login: string, password: string, server: string, requirePassword = true): string | null {
+  if (!requirePassword && (!login.trim() || !server.trim())) return "Enter your account number and broker server.";
+  if (!login.trim() || (requirePassword && !password) || !server.trim()) return "Enter your account number, password and broker server.";
   if (!/^\d+$/.test(login.trim()) || !/[1-9]/.test(login)) return "Enter a valid MT5 account number using digits only.";
   if (!Number.isSafeInteger(Number(login.trim()))) return "This account number is not supported. Contact support for help.";
   if (server.trim().length > 256) return "Enter a broker server name of 256 characters or fewer.";

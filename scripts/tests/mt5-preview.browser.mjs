@@ -180,7 +180,7 @@ async function customerAcceptance(browser,origin){
  for(const viewport of [{width:390,height:844},{width:320,height:740},{width:1280,height:900}]){
   const context=await browser.newContext({viewport,hasTouch:viewport.width<500,isMobile:viewport.width<500}),page=await context.newPage(),errors=[],writes=[];
   page.on('pageerror',e=>errors.push(e.message));
-  let outcome='error',verified=false,mode='demo',job=null;
+  let outcome='error',verified=false,mode='demo',job=null,review=null;
   const jobId='12345678-1234-1234-1234-123456789abc';
   await context.routeWebSocket('**/api/ws?*',()=>{});
   await context.route('**/*',async route=>{
@@ -191,6 +191,12 @@ async function customerAcceptance(browser,origin){
    if(req.method()!=='GET'){
     writes.push({path:p,body:req.postDataJSON()});
     if(p==='/api/app/mt5-disconnect'){verified=false;return route.fulfill({json:{connected:false,copyingEnabled:false}});}
+    if(p==='/api/app/manual-mt5'){
+      const body=req.postDataJSON();
+      assert.deepEqual(body,{broker:'puprime',login:'12345',server:'PUPrime-Demo'});
+      review={...body,id:jobId,status:'pending'};
+      return route.fulfill({status:201,json:review});
+    }
     assert.equal(p,'/api/app/mt5-connect');
     const body=req.postDataJSON();assert.equal(body.password,'customer-fixture-secret');assert.equal(body.ownershipConfirmed,undefined);assert.equal(body.accountMode,undefined);
     if(outcome==='error')return route.fulfill({status:503,json:{code:'MT5_GATEWAY_NOT_CONFIGURED',error:'PRIVATE_GATEWAY_SECRET'}});
@@ -201,6 +207,7 @@ async function customerAcceptance(browser,origin){
     mode=outcome==='live'?'live':'demo';verified=outcome!=='mismatch';
     return route.fulfill({json:{connected:outcome!=='mismatch',status:outcome==='mismatch'?'unverified':'connected',login:'00091',server:'FixtureDemo',broker:'justmarkets',accountMode:mode}});
    }
+   if(p==='/api/app/manual-mt5')return route.fulfill({json:review?[review]:[]});
    let data=[];
    if(p==='/api/app/me')data={status:'approved',licenseKey:'fixture',token:btoa('7:client:cookie')};
    if(p==='/api/app/dashboard')data={mentor:{id:5,robotName:'SMC Blueprint EA V3+',backgroundImageUrl:'/_fixture/mentor.jpg'},eas:[]};
@@ -220,25 +227,35 @@ async function customerAcceptance(browser,origin){
   assert.equal(await screen.getByRole('checkbox').count(),0);assert.equal(await screen.getByLabel('Account type',{exact:true}).count(),0);
   assert.doesNotMatch(await screen.innerText(),/provision|worker|gateway|deployment|testing mode|terminal compatibility/i);
   const selectBroker=async name=>{const picker=screen.getByRole('combobox',{name:'Broker',exact:true}),tap=viewport.width<500;if(tap)await picker.tap();else await picker.click();const option=screen.getByRole('option',{name,exact:true});if(tap)await option.tap();else await option.click();};
+  if(process.env.MT5_REVIEW_ONLY==='1') {
+    await selectBroker('PU Prime');
+  } else {
   await selectBroker('JustMarkets');
   await screen.getByRole('heading',{name:'Your Trading World',exact:true}).click();await page.waitForTimeout(350);
   const brokerStyle=await screen.locator('.mt5-broker-picker .mt5-input-wrap').evaluate(e=>{const s=getComputedStyle(e);return [s.height,s.borderRadius,s.borderColor,s.backgroundImage,s.paddingLeft,s.paddingRight];});
   const inputStyle=await screen.locator('#mt5-login').evaluate(e=>{const s=getComputedStyle(e.parentElement);return [s.height,s.borderRadius,s.borderColor,s.backgroundImage,s.paddingLeft,s.paddingRight];});assert.deepEqual(brokerStyle,inputStyle,'Broker selector matches existing input surfaces');
   const picker=screen.getByRole('combobox',{name:'Broker',exact:true});await picker.click();assert.deepEqual(await screen.getByRole('option').allTextContents(), ['JustMarkets','Exness','Deriv','XM Global','RCG Markets','PU Prime']);await page.screenshot({path:`${screenshots}/brokers-${viewport.width}.png`});await page.keyboard.press('Escape');await picker.focus();await page.keyboard.press('ArrowDown');await page.keyboard.press('End');await page.keyboard.press('Enter');assert((await picker.innerText()).includes('PU Prime'));
+  }
   const primePassword = screen.locator('#mt5-password');
   assert(await primePassword.isVisible());
-  await primePassword.fill('demo-only');
-  assert.equal(await primePassword.getAttribute('type'),'password');
-  await selectBroker('JustMarkets');
-  assert.equal(await primePassword.inputValue(),'');
-  await screen.getByLabel('MT5 Account Number',{exact:true}).fill('00091');
-  await screen.getByLabel('Server',{exact:true}).fill('FixtureDemo');
+  assert(await primePassword.isDisabled());
+  await screen.locator('#mt5-login').fill('12345');
+  await screen.locator('#mt5-server').fill('PUPrime-Demo');
+  await screen.getByRole('button',{name:'Connect MT5',exact:true}).click();
+  await dialog.getByText('Account details saved').waitFor();
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].path,'/api/app/manual-mt5');
+  await open();
+  await screen.getByText(/Awaiting Super Admin verification/).waitFor();
+  assert.equal(writes.length,1);
+  if(process.env.MT5_REVIEW_ONLY==='1'){
+    assert.deepEqual(errors,[]);results.push({viewport,submission:true,reload:true});
+    console.log('PASS submission and reload',viewport.width);
+    await context.close();
+    continue;
+  }
   const submit=async()=>{await screen.getByLabel('Password',{exact:true}).fill('customer-fixture-secret');await screen.getByRole('button',{name:'Connect MT5',exact:true}).click();};
   const close=()=>dialog.getByRole('button',{name:'Close connection details',exact:true}).click();
-  await submit();await dialog.getByRole('heading',{name:'Unable to connect',exact:true}).waitFor();
-  assert((await dialog.innerText()).includes('temporarily unavailable'));
-  assert.doesNotMatch(await dialog.innerText(),/gateway|worker|provision|deployment|PRIVATE_GATEWAY_SECRET/i);
-  assert.equal(await screen.getByLabel('Password',{exact:true}).inputValue(),'');await close();
   job={id:jobId,login:'00091',server:'FixtureDemo',broker:'justmarkets',accountRole:'follower',accountMode:'demo',state:'queued',connected:false,executionEnabled:false};
   const writesBefore=writes.length;await open();await screen.getByRole('button',{name:'Check connection',exact:true}).waitFor();
   assert.equal(writes.length,writesBefore,'Reopening restores the pending request without resubmitting credentials');

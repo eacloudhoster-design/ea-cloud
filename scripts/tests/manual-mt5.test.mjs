@@ -1,3 +1,4 @@
+import { supportedMt5Brokers } from "../../lib/mt5-ui/supported-brokers.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -59,8 +60,14 @@ test(
     const missing = await call("app/mt5-connect", client, connect);
     assert.equal(missing.status, 503);
     assert.equal((await missing.json()).code, "MT5_REVIEW_UNAVAILABLE");
-    await engine.exec(sql);
-    await engine.exec(sql);
+    const confirmation = readFileSync(
+      "migrations/20261231_manual_mt5_confirmation.sql",
+      "utf8",
+    );
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await engine.exec(sql);
+      await engine.exec(confirmation);
+    }
     assert.deepEqual(await (await call(path, client)).json(), []);
 
     assert.equal((await call(path, "", form)).status, 401);
@@ -84,7 +91,7 @@ test(
     );
     assert.equal((await (await call(path, client)).json()).length, 1);
     assert.equal(row.status, "pending");
-    assert.equal((await call(path, client, form)).status, 409);
+    assert.equal((await (await call(path, client, form)).json()).id, row.id);
     assert.equal((await call(portal, mentor)).status, 403);
     assert.equal(
       (await (await call(portal, admin)).json())[0].login,
@@ -124,6 +131,42 @@ test(
     );
     assert.deepEqual(audit.rows, [{ approved_by: 2, failed_by: 2 }]);
     assert.equal((await call(path, client, form)).status, 201);
+    for (const { id: broker } of supportedMt5Brokers) {
+      const body = { broker, login: "00999", server: broker + "-Demo 6" };
+      const responses = await Promise.all([
+        call(path, client, body),
+        call(path, client, {
+          ...body,
+          login: "999",
+          server: body.server.toLowerCase(),
+        }),
+      ]);
+      const [record, other] = await Promise.all(responses.map((r) => r.json()));
+      assert.ok(record.id);
+      assert.equal(record.id, other.id);
+      assert.equal(record.status, "pending");
+      const details = (await (await call(portal, admin)).json()).filter(
+        (r) => r.broker === broker && r.login === "999",
+      );
+      assert.equal(details.length, 1);
+      assert.equal(details[0].id, record.id);
+      assert.equal(details[0].server.toLowerCase(), body.server.toLowerCase());
+      const verify = (cookie) =>
+        call(
+          portal + "/" + record.id,
+          cookie,
+          { decision: "verified", expected: "pending" },
+          "PATCH",
+        );
+      assert.equal((await verify(mentor)).status, 403);
+      assert.equal((await verify(admin)).status, 200);
+      assert.equal((await verify(admin)).status, 409);
+      const refreshed = (await (await call(path, client)).json()).find(
+        (r) => r.id === record.id,
+      );
+      assert.equal(refreshed.status, "verified");
+      assert.equal(refreshed.connected, undefined);
+    }
     await engine.exec(
       "UPDATE app_access SET app_access_enabled=false WHERE id=10",
     );

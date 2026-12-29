@@ -5,12 +5,13 @@ export type Review = {
   broker: string;
   login: string;
   server: string;
-  status: "pending" | "provisional" | "failed";
+  status: "pending" | "provisional" | "verified" | "failed";
 };
 
 const labels = {
-  pending: "Awaiting Super Admin verification before trading.",
+  pending: "Pending verification. Awaiting Super Admin verification before trades are placed on your account.",
   provisional: "Provisionally approved. Trading is not active.",
+  verified: "Manually verified. Live MT5 status is separate.",
   failed: "Account rejected. Check your MT5 details and try again.",
 };
 
