@@ -31,7 +31,7 @@ export async function checkEngineConnectivity(env=process.env,transport=fetch){
   const status=headers('MT5'),gateway=headers('OBSERVER_MT5');
   await call('statusHealth',env.MT5_VPS_URL,'/healthz',status,d=>d.status==='ok'&&d.read_only===true&&d.execution_enabled===false&&Number.isSafeInteger(d.accounts)&&d.accounts>=0);
   await call('gatewayHealth',env.OBSERVER_MT5_VPS_URL,'/healthz',gateway,d=>d.status==='ok'&&d.service==='isolated-account-router'&&d.simulation===false&&d.execution_readiness_claimed===false&&Number.isSafeInteger(d.accounts)&&d.accounts>=0);
-  const brokers=['justmarkets','deriv','exness','xm','rcg'];
+  const brokers=['justmarkets','deriv','exness','xm','rcg','puprime'];
   const identity=d=>Number.isSafeInteger(d.login)&&d.login>0&&typeof d.server==='string'&&d.server.length>0&&brokers.includes(d.broker);
   await call('gatewayAssignments',env.OBSERVER_MT5_VPS_URL,'/observer/assignments',gateway,d=>{
     if(d.version!==1||!Array.isArray(d.assignments)||!d.assignments.every(a=>identity(a)&&a.role==='client'&&Object.keys(a).sort().join(',')==='broker,login,role,server'))return false;

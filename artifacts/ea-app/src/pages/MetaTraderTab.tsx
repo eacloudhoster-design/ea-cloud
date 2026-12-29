@@ -25,7 +25,7 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
   const [password, setPassword] = useState("");
   const [server, setServer] = useState("");
   const [selectedBroker,setSelectedBroker]=useState("");
-  const manual = manualRequested || selectedBroker === "puprime";
+  const manual = manualRequested;
   const [assignment,setAssignment]=useState<{id:string;login:string;server:string;broker:string;accountMode:"demo"|"live"|"auto";state?:string}|null>(null);
   const requestKey=useRef<string|null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -202,11 +202,10 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
 
         <form className="mt5-form" onSubmit={manual ? event=>event.preventDefault() : connect}>
           <button type="button" aria-pressed={manual} className="text-sm text-white underline"
-            onClick={()=>{if(selectedBroker==="puprime"){setSelectedBroker("");requestKey.current=null;}setManual(!manual);setPassword("");setError("");}}>
+            onClick={()=>{requestKey.current=null;setManual(!manual);setPassword("");setError("");}}>
             {manual?"Back to Connect MT5":"Manual verification & status"}
           </button>
-          <BrokerSelect value={selectedBroker} onChange={value=>{setSelectedBroker(value);if(value==="puprime"){setPassword("");setError("");}requestKey.current=null;}} disabled={activeTab!=="metatrader"||modalOpen} />
-          {selectedBroker==="puprime" && <p className="mt5-availability-note">PU Prime is available for manual verification only.</p>}
+          <BrokerSelect value={selectedBroker} onChange={value=>{setSelectedBroker(value);setPassword("");setShowPassword(false);setError("");requestKey.current=null;}} disabled={activeTab!=="metatrader"||modalOpen} />
           <FloatingField id="mt5-login" label="MT5 Account Number" icon={Fingerprint}>
             <input id="mt5-login" inputMode="numeric" type="text" autoComplete="off" maxLength={32}
               value={login} onChange={e => {setLogin(e.target.value);requestKey.current=null;}} placeholder="Enter account number" required />

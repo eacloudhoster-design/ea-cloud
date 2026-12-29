@@ -21,7 +21,7 @@ def validate(v):
  require(set(v)=={'requestId','ownerKind','ownerId','broker','login','server','password','role','accountMode','executionEnabled'})
  require(type(v['requestId']) is str and re.fullmatch('[0-9a-fA-F-]{36}',v['requestId']) and type(v['ownerId']) is int and v['ownerId']>0)
  require(v['ownerKind'] in ('client','mentor') and v['role']==('client' if v['ownerKind']=='client' else 'mentor'))
- require(v['broker'] in ('justmarkets','deriv','exness','xm','rcg') and v['accountMode'] in ('demo','live','auto') and v['executionEnabled'] is False)
+ require(v['broker'] in ('justmarkets','deriv','exness','xm','rcg','puprime') and v['accountMode'] in ('demo','live','auto') and v['executionEnabled'] is False)
  require(type(v['login']) is str and re.fullmatch('[1-9][0-9]*',v['login']) and int(v['login'])<=9007199254740991)
  require(type(v['server']) is str and 0<len(v['server'])<=256 and v['server']==v['server'].strip() and not any(ord(c)<32 or ord(c)==127 for c in v['server']))
  require(type(v['password']) is str and 0<len(v['password'])<=1024 and not any(ord(c)<32 or ord(c)==127 for c in v['password']))

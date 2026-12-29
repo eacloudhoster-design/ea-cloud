@@ -17,7 +17,7 @@ class PrivateMt5Configuration(StrictModel):
     protocol: Literal['mt5-readonly-preparation-v1']
     tenant: str = Field(pattern=r'^[a-z][a-z0-9-]{0,47}$')
     account: str = Field(pattern=r'^[a-z][a-z0-9-]{0,47}$')
-    broker: Literal['deriv', 'exness', 'justmarkets', 'xm', 'rcg']
+    broker: Literal['deriv', 'exness', 'justmarkets', 'xm', 'rcg','puprime']
     login: int = Field(gt=0, le=2147483647)
     server: str = Field(min_length=1, max_length=100)
     terminal_path: str

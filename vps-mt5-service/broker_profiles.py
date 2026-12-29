@@ -8,6 +8,7 @@ PROFILES={
     'exness':{'name':'Exness','official_origin':'https://www.exness.com'},
     'justmarkets':{'name':'JustMarkets','official_origin':'https://justmarkets.com'},
     'xm':{'name':'XM Global','official_origin':'https://www.xm.com'},
+    'puprime':{'name':'PU Prime','official_origin':'https://www.puprime.com'},
     'rcg':{'name':'RCG Markets','official_origin':'https://rcgmarkets.com'},
 }
 

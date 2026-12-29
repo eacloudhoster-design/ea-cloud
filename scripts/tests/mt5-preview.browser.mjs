@@ -225,7 +225,12 @@ async function customerAcceptance(browser,origin){
   const brokerStyle=await screen.locator('.mt5-broker-picker .mt5-input-wrap').evaluate(e=>{const s=getComputedStyle(e);return [s.height,s.borderRadius,s.borderColor,s.backgroundImage,s.paddingLeft,s.paddingRight];});
   const inputStyle=await screen.locator('#mt5-login').evaluate(e=>{const s=getComputedStyle(e.parentElement);return [s.height,s.borderRadius,s.borderColor,s.backgroundImage,s.paddingLeft,s.paddingRight];});assert.deepEqual(brokerStyle,inputStyle,'Broker selector matches existing input surfaces');
   const picker=screen.getByRole('combobox',{name:'Broker',exact:true});await picker.click();assert.deepEqual(await screen.getByRole('option').allTextContents(), ['JustMarkets','Exness','Deriv','XM Global','RCG Markets','PU Prime']);await page.screenshot({path:`${screenshots}/brokers-${viewport.width}.png`});await page.keyboard.press('Escape');await picker.focus();await page.keyboard.press('ArrowDown');await page.keyboard.press('End');await page.keyboard.press('Enter');assert((await picker.innerText()).includes('PU Prime'));
+  const primePassword = screen.locator('#mt5-password');
+  assert(await primePassword.isVisible());
+  await primePassword.fill('demo-only');
+  assert.equal(await primePassword.getAttribute('type'),'password');
   await selectBroker('JustMarkets');
+  assert.equal(await primePassword.inputValue(),'');
   await screen.getByLabel('MT5 Account Number',{exact:true}).fill('00091');
   await screen.getByLabel('Server',{exact:true}).fill('FixtureDemo');
   const submit=async()=>{await screen.getByLabel('Password',{exact:true}).fill('customer-fixture-secret');await screen.getByRole('button',{name:'Connect MT5',exact:true}).click();};

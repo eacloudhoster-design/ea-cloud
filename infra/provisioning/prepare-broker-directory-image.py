@@ -2,7 +2,7 @@
 """Root-reviewed public broker assets only; never copy account profiles or Wine state."""
 import argparse,hashlib,json,os,shutil,stat,tempfile
 from pathlib import Path
-ALLOWED={'deriv','exness','justmarkets','xm','rcg'}
+ALLOWED={'deriv','exness','justmarkets','xm','rcg','puprime'}
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def publish(broker,base,directory,compiler,root):
  if broker not in ALLOWED:raise ValueError('BROKER_NOT_CONFIGURED')

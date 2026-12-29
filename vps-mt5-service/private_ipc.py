@@ -25,7 +25,7 @@ class Binding(StrictModel):
     simulation: Literal[True]
     tenant: str = Field(pattern=r'^[a-z][a-z0-9-]{0,47}$')
     account: str = Field(pattern=r'^[a-z][a-z0-9-]{0,47}$')
-    broker: Literal['deriv', 'exness', 'justmarkets', 'xm', 'rcg']
+    broker: Literal['deriv', 'exness', 'justmarkets', 'xm', 'rcg','puprime']
     login: int = Field(gt=0, le=2147483647)
     server: Literal['SimulationOnly']
     role: Literal['client'] = 'client'

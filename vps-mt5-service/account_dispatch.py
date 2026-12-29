@@ -31,7 +31,7 @@ def create_dispatch_app(bindings,token,forward=None,registry_loader=None):
     def validate_bindings(bindings):
         routes={};urls=set();worker_tokens=set()
         for binding in bindings:
-            if binding['mode'] not in ('demo','live') or binding['role'] not in ('mentor','client') or binding['broker'] not in ('deriv','exness','justmarkets','xm','rcg'):
+            if binding['mode'] not in ('demo','live') or binding['role'] not in ('mentor','client') or binding['broker'] not in ('deriv','exness','justmarkets','xm','rcg','puprime'):
                 raise ValueError('Only explicitly bound accounts are routable')
             if type(binding['login']) is not int or binding['login']<=0 or not isinstance(binding['server'],str) or not binding['server'] or binding['server']!=binding['server'].strip():
                 raise ValueError('Exact positive account and server binding required')

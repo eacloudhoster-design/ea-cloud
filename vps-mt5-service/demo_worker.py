@@ -36,7 +36,7 @@ class AccountRiskPolicy(BaseModel):
 
 class DemoAccount(BaseModel):
     risk_policy:AccountRiskPolicy|None=None
-    broker:Literal['deriv','exness','justmarkets','xm','rcg']
+    broker:Literal['deriv','exness','justmarkets','xm','rcg','puprime']
     login:int=Field(gt=0)
     server:str=Field(min_length=1)
     terminal_path:str=Field(min_length=1)
