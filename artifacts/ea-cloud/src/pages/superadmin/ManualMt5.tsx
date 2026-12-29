@@ -1,3 +1,4 @@
+import { supportedMt5Brokers } from "../../../../../lib/mt5-ui/supported-brokers.mjs";
 import { terminalCheck } from "../../../../../lib/mt5-ui/terminal-check.mjs";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -6,6 +7,8 @@ import { Button } from "@/components/ui/button";
 type Review = {
   id: string;
   email: string;
+  first_name: string;
+  last_name: string;
   broker: string;
   login: string;
   server: string;
@@ -130,8 +133,27 @@ export default function ManualMt5() {
             key={row.id}
             className="mt-3 border-t border-white/10 pt-3 break-words"
           >
-            <strong>{row.email}</strong> · {row.broker} #{row.login} ·{" "}
-            {row.server}
+            <strong>
+              {row.first_name} {row.last_name}
+            </strong>
+            <p>{row.email}</p>
+            <dl className="my-3 grid gap-3 sm:grid-cols-3">
+              <div>
+                <dt className="text-white/70">Broker</dt>
+                <dd>
+                  {supportedMt5Brokers.find((b) => b.id === row.broker)?.name ??
+                    row.broker}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-white/70">MT5 account number</dt>
+                <dd className="select-all">{row.login}</dd>
+              </div>
+              <div>
+                <dt className="text-white/70">Server</dt>
+                <dd className="select-all">{row.server}</dd>
+              </div>
+            </dl>
             <p className="mb-2 text-white/70">
               {labels[row.status]} · Submitted{" "}
               {new Date(row.submitted_at).toLocaleString()}

@@ -81,7 +81,7 @@ router.post(clientPath, requireAppSession, async (req: any, res) => {
 });
 router.get(adminPath, requireSuperAdmin, async (_req, res) => {
   const result =
-    await pool.query(`SELECT ${fields}, a.email FROM manual_mt5_reviews r
+    await pool.query(`SELECT ${fields}, a.email, a.first_name, a.last_name FROM manual_mt5_reviews r
  JOIN app_access a ON a.id=r.client_id
  ORDER BY (r.failed_at IS NULL AND r.approved_at IS NULL) DESC,r.submitted_at DESC`);
   res.setHeader("Cache-Control", "no-store");

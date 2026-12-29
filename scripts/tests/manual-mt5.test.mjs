@@ -90,6 +90,23 @@ test(
       (await (await call(portal, admin)).json())[0].login,
       form.login,
     );
+    const [detail] = await (await call(portal, admin)).json();
+    assert.equal(detail.email, "client@example.invalid");
+    assert.equal(detail.broker, form.broker);
+    assert.equal(detail.server, form.server);
+    assert.equal(typeof detail.first_name, "string");
+    assert.equal(typeof detail.last_name, "string");
+    assert.deepEqual(Object.keys(detail).sort(), [
+      "broker",
+      "email",
+      "first_name",
+      "id",
+      "last_name",
+      "login",
+      "server",
+      "status",
+      "submitted_at",
+    ]);
     const decide = (cookie, decision, expected = "pending") =>
       call(portal + "/" + row.id, cookie, { decision, expected }, "PATCH");
     assert.equal((await decide(mentor, "failed")).status, 403);
