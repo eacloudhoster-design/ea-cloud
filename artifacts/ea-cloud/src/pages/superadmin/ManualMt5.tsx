@@ -1,3 +1,4 @@
+import { terminalCheck } from "../../../../../lib/mt5-ui/terminal-check.mjs";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -17,10 +18,40 @@ const labels = {
   failed: "Verification failed",
 };
 const path = "/api/superadmin/manual-mt5";
+function TerminalCheck({ login, server }: Review) {
+  const source = terminalCheck(login, server);
+  if (!source) return null;
+  return (
+    <details className="mb-3">
+      <summary className="cursor-pointer underline">
+        Check an already signed-in MT5 terminal
+      </summary>
+      <p>
+        Save the script in File → Open Data Folder → MQL5 → Scripts. Compile in
+        MetaEditor and run from Navigator → Scripts on a chart. Keep Algo
+        Trading off. Compare the local result with this request before deciding.
+        Nothing is sent back automatically.
+      </p>
+      <a
+        className="underline"
+        download={`EAHostCheck-${login}.mq5`}
+        href={`data:text/plain;charset=utf-8,${encodeURIComponent(source)}`}
+      >
+        Download read-only MT5 check
+      </a>
+    </details>
+  );
+}
+
 export default function ManualMt5() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { data, isError, refetch } = useQuery<Review[]>({
+  const {
+    data,
+    isError,
+    error: loadError,
+    refetch,
+  } = useQuery<Review[]>({
     queryKey: [path],
     retry: false,
     refetchInterval: 30000,
@@ -29,7 +60,14 @@ export default function ManualMt5() {
         cache: "no-store",
         signal: AbortSignal.timeout(10000),
       });
-      if (!response.ok) throw Error();
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw Error(
+          body?.code === "MT5_REVIEW_SCHEMA_MISSING"
+            ? "Review table missing. Apply migrations/20261229_manual_mt5_review.sql to the API database, then refresh."
+            : "Review list unavailable.",
+        );
+      }
       return response.json();
     },
   });
@@ -50,7 +88,14 @@ export default function ManualMt5() {
         body: JSON.stringify({ decision, expected: row.status }),
         signal: AbortSignal.timeout(10000),
       });
-      if (!response.ok) throw Error();
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw Error(
+          body?.code === "MT5_REVIEW_SCHEMA_MISSING"
+            ? "Review table missing. Apply migrations/20261229_manual_mt5_review.sql to the API database, then refresh."
+            : "Review list unavailable.",
+        );
+      }
     } catch {
       setError(
         "Decision unconfirmed. Check the refreshed status before trying again.",
@@ -68,14 +113,15 @@ export default function ManualMt5() {
           `· ${data.filter((r) => r.status === "pending").length} awaiting review`}
       </summary>
       <p className="my-3 text-white/70">
-        Verify the account in your terminal first. Approval does not activate
+        Ask the owner to sign in directly in MT5 and show the connected account
+        and server. Never request their password. Approval does not activate
         trading or confirm live connectivity.
       </p>
       <Button variant="outline" onClick={() => void refetch()}>
         Refresh
       </Button>
       {(error || isError) && (
-        <p role="alert">{isError ? "Review list unavailable." : error}</p>
+        <p role="alert">{isError ? loadError?.message : error}</p>
       )}
       {!isError && data?.length === 0 && <p>No requests yet.</p>}
       {!isError &&
@@ -90,6 +136,7 @@ export default function ManualMt5() {
               {labels[row.status]} · Submitted{" "}
               {new Date(row.submitted_at).toLocaleString()}
             </p>
+            {row.status === "pending" && <TerminalCheck {...row} />}
             <div className="flex flex-wrap gap-2">
               {row.status === "pending" && (
                 <Button

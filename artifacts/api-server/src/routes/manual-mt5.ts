@@ -99,19 +99,23 @@ export default router;
 
 router.use(
   (
-    _: unknown,
+    error: unknown,
     req: import("express").Request,
     res: import("express").Response,
     next: import("express").NextFunction,
   ) => {
     if (res.headersSent) {
-      next(_);
+      next(error);
       return;
     }
+    const missingTable = (error as { code?: string })?.code === "42P01";
+    const code = missingTable
+      ? "MT5_REVIEW_SCHEMA_MISSING"
+      : "MT5_REVIEW_UNAVAILABLE";
     req.log?.error(
-      { event: "manual_review_unavailable" },
+      { event: "manual_review_unavailable", code },
       "MT5 review unavailable",
     );
-    res.status(503).json({ error: "Review service unavailable." });
+    res.status(503).json({ code, error: "Review service unavailable." });
   },
 );

@@ -18,8 +18,6 @@ test(
       "migrations/20261229_manual_mt5_review.sql",
       "utf8",
     );
-    await engine.exec(sql);
-    await engine.exec(sql);
     const call = (path, cookie = "", body, method = body ? "POST" : "GET") =>
       fetch("http://127.0.0.1:" + server.address().port + "/api/" + path, {
         method,
@@ -43,6 +41,17 @@ test(
       mentor = await login("mentor1");
     const path = "app/manual-mt5",
       portal = "superadmin/manual-mt5";
+    for (const [route, cookie] of [
+      [path, client],
+      [portal, admin],
+    ]) {
+      const response = await call(route, cookie);
+      assert.equal(response.status, 503);
+      assert.equal((await response.json()).code, "MT5_REVIEW_SCHEMA_MISSING");
+    }
+    await engine.exec(sql);
+    await engine.exec(sql);
+    assert.deepEqual(await (await call(path, client)).json(), []);
     const form = { login: "12345", server: "PUPrime-Demo", broker: "puprime" };
     assert.equal((await call(path, "", form)).status, 401);
     assert.equal(
@@ -82,3 +91,17 @@ test(
     assert.equal((await call(path, client)).status, 403);
   },
 );
+
+import { terminalCheck } from "../../lib/mt5-ui/terminal-check.mjs";
+test("terminal check binds the exact account and server without execution or credential access", () => {
+  const source = terminalCheck("12345", "PUPrime-Demo");
+  assert.match(source, /TERMINAL_CONNECTED/);
+  assert.match(source, /ACCOUNT_LOGIN\) != 12345/);
+  assert.match(source, /ACCOUNT_SERVER\) != "PUPrime-Demo"/);
+  assert.doesNotMatch(
+    source,
+    /OrderSend|WebRequest|password|#import|FileOpen|Socket/i,
+  );
+  assert.equal(terminalCheck("12345", 'demo";\nOrderSend();'), null);
+  assert.equal(terminalCheck("1;2", "demo"), null);
+});

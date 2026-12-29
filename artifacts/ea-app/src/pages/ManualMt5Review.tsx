@@ -25,7 +25,7 @@ export default function ManualMt5Review({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [data, setData] = useState<Review[]>();
-  const [isError, setIsError] = useState(false);
+  const [statusError, setStatusError] = useState("");
   const version = useRef(0);
   const refetch = useCallback(async () => {
     const id = ++version.current;
@@ -34,14 +34,33 @@ export default function ManualMt5Review({
         cache: "no-store",
         signal: AbortSignal.timeout(10000),
       });
-      if (!res.ok) throw Error();
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        if (version.current === id)
+          setStatusError(
+            res.status === 401
+              ? "Sign in again and check your app licence."
+              : res.status === 403
+                ? "Review access denied. Check your app access."
+                : body?.code === "MT5_REVIEW_SCHEMA_MISSING"
+                  ? "Manual review setup is incomplete. Contact support with code MT5_REVIEW_SCHEMA_MISSING."
+                  : res.status === 404
+                    ? "Manual review is unavailable on this server. Contact support."
+                    : "Review service unavailable. Refresh to retry.",
+          );
+        return;
+      }
       const rows = await res.json();
       if (version.current === id) {
+        if (!Array.isArray(rows)) throw Error();
         setData(rows);
-        setIsError(false);
+        setStatusError("");
       }
     } catch {
-      if (version.current === id) setIsError(true);
+      if (version.current === id)
+        setStatusError(
+          "Could not reach the review service. Check your connection and refresh.",
+        );
     }
   }, []);
   useEffect(() => {
@@ -91,23 +110,19 @@ export default function ManualMt5Review({
   return (
     <div className="space-y-3 text-sm text-white">
       <p>
-        Share these account details with the Super Admin for manual review. No
-        password is needed. This request does not connect MT5 or activate
-        trading.
+        Request a Super Admin review of your broker, account number and server.
+        This does not sign you in or start trading. Enter your password only in
+        MT5.
       </p>
       <button
         type="button"
-        disabled={busy || isError || !data}
+        disabled={busy || !!statusError || !data}
         onClick={send}
         className="mt5-connect-button"
       >
         {busy ? "Submitting…" : "Request verification"}
       </button>
-      {(error || isError) && (
-        <p role="alert">
-          {isError ? "Verification status unavailable." : error}
-        </p>
-      )}
+      {(error || statusError) && <p role="alert">{statusError || error}</p>}
       <button
         type="button"
         className="underline"
@@ -115,7 +130,7 @@ export default function ManualMt5Review({
       >
         Refresh status
       </button>
-      {!isError &&
+      {!statusError &&
         data?.map((row) => (
           <div
             key={row.id}
@@ -126,6 +141,28 @@ export default function ManualMt5Review({
             <p>
               {row.broker} #{row.login} · {row.server}
             </p>
+            {row.status === "pending" && (
+              <details className="my-2">
+                <summary className="cursor-pointer underline">
+                  Sign in for manual verification
+                </summary>
+                <p>
+                  Arrange a check with support. On a trusted, unused MT5 desktop
+                  terminal with Algo Trading off, open File → Login to Trade
+                  Account.
+                </p>
+                <p>
+                  Enter login {row.login}, select {row.server} and type your MT5
+                  password yourself. Leave Save password unchecked. Never send
+                  your password to support.
+                </p>
+                <p>
+                  Show the reviewer the connected account and server after
+                  signing in. This check does not connect a separate hosting
+                  terminal.
+                </p>
+              </details>
+            )}
             <p>
               {row.status === "failed"
                 ? "Check the details and submit a new request."
