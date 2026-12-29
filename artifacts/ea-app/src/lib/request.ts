@@ -59,6 +59,7 @@ export function botActivationMessage(reason:unknown){return typeof reason==="str
 const known: Record<string, [FailureCategory, string]> = {
   EXECUTION_NOT_APPROVED:["authorization","Bot activation was rejected. Check MT5 verification, worker assignment, mentor authorization and deployment restrictions; refresh status."],
   PROVISIONING_NOT_CONFIGURED: ["configuration", "New account provisioning is not enabled on this service. Your existing account is unchanged."],
+  MT5_REVIEW_UNAVAILABLE: ["backend", "Verification could not be saved. Please try again later."],
   PROVISIONING_STORAGE_UNAVAILABLE: ["backend", "The assignment request could not be confirmed. Refresh provisioning status before submitting again."],
   PROVISIONING_ALREADY_PENDING: ["configuration", "An account request is already pending. Check its status below."],
   OWNERSHIP_CONFIRMATION_REQUIRED: ["authorization", "Confirm that you own or are authorized to connect this account."],

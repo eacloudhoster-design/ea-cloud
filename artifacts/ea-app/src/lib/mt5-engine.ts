@@ -1,7 +1,15 @@
 import {requestJson} from "./request";
-export async function connectMt5Account(input:{login:string;server:string;password:string;broker?:string;requestAssignment?:boolean;requestKey?:string;ownershipConfirmed?:boolean;accountMode?:"demo"|"live"},token:string,signal:AbortSignal){
+export async function connectMt5Account(input:{login:string;server:string;password:string;broker?:string;requestAssignment?:boolean;reviewIfUnassigned?:boolean;requestKey?:string;ownershipConfirmed?:boolean;accountMode?:"demo"|"live"},token:string,signal:AbortSignal){
  if(!/^[0-9]+$/.test(input.login) || !Number.isSafeInteger(Number(input.login)) || Number(input.login)<=0)throw Error("Account number is outside the supported exact range");
  const data=await requestJson("/api/app/mt5-connect",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify(input),signal},25000);
+ if(data?.status==="review"){
+  const row=data.review;
+  if(!input.reviewIfUnassigned || data.connected!==false || data.executionEnabled!==false ||
+     !row?.id || row.broker!==input.broker || row.login!==String(Number(input.login)) ||
+     row.server?.toLowerCase()!==input.server.toLowerCase() || !["pending","provisional"].includes(row.status))
+    throw Error("Review was not confirmed");
+  return data;
+ }
  if(data?.status==="provisioning"){
   const job=data.provisioning;
   if(data.connected!==false || data.executionEnabled!==false || !job || !/^[0-9a-f-]{36}$/i.test(job.id) || job.login!==input.login || job.server!==input.server || job.broker!==input.broker || job.accountRole!=="follower" || (!["demo","live","auto"].includes(job.accountMode)||(input.accountMode!==undefined&&job.accountMode!=='auto'&&job.accountMode!==input.accountMode)) || job.connected!==false || job.executionEnabled!==false)throw Error("Account assignment request was not confirmed");

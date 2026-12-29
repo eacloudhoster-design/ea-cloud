@@ -24,6 +24,7 @@ export function mt5AccountMessage(error:unknown):string{
   PROVISIONING_NOT_CONFIGURED:"New account connections are temporarily unavailable. Please contact support.",
   PROVISIONING_ALREADY_PENDING:"Your connection request is already in progress. Check its status before trying again.",
   PROVISIONING_REQUEST_CONFLICT:"An earlier connection request needs attention. Check its status before trying again.",
+  MT5_REVIEW_UNAVAILABLE:"Verification could not be saved. Please try again later.",
   PROVISIONING_STORAGE_UNAVAILABLE:"We could not confirm your connection request. Check its status before trying again.",
   OWNERSHIP_CONFIRMATION_REQUIRED:"Confirm that you own or are authorized to connect this account.",
   MT5_GATEWAY_NOT_CONFIGURED:"Account connections are temporarily unavailable. Please contact support.",

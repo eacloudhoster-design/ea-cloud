@@ -49,18 +49,40 @@ test(
       assert.equal(response.status, 503);
       assert.equal((await response.json()).code, "MT5_REVIEW_SCHEMA_MISSING");
     }
+    const form = { login: "12345", server: "PUPrime-Demo", broker: "puprime" };
+    const connect = {
+      ...form,
+      password: "fixture-only",
+      requestAssignment: true,
+      reviewIfUnassigned: true,
+    };
+    const missing = await call("app/mt5-connect", client, connect);
+    assert.equal(missing.status, 503);
+    assert.equal((await missing.json()).code, "MT5_REVIEW_UNAVAILABLE");
     await engine.exec(sql);
     await engine.exec(sql);
     assert.deepEqual(await (await call(path, client)).json(), []);
-    const form = { login: "12345", server: "PUPrime-Demo", broker: "puprime" };
+
     assert.equal((await call(path, "", form)).status, 401);
     assert.equal(
       (await call(path, client, { ...form, password: "test" })).status,
       400,
     );
-    const submit = await call(path, client, form);
-    assert.equal(submit.status, 201);
-    const row = await submit.json();
+    const submit = await call("app/mt5-connect", client, connect);
+    assert.equal(submit.status, 202);
+    const result = await submit.json();
+    assert.equal(result.connected, false);
+    assert.equal(result.executionEnabled, false);
+    assert.ok(!JSON.stringify(result).includes("fixture-only"));
+    const row = result.review;
+    const repeat = await call("app/mt5-connect", client, connect);
+    assert.equal((await repeat.json()).review.id, row.id);
+    assert.equal(
+      (await call("app/mt5-connect", client, { ...connect, login: "4321" }))
+        .status,
+      409,
+    );
+    assert.equal((await (await call(path, client)).json()).length, 1);
     assert.equal(row.status, "pending");
     assert.equal((await call(path, client, form)).status, 409);
     assert.equal((await call(portal, mentor)).status, 403);

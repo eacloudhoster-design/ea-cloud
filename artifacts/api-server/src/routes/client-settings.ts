@@ -1,3 +1,4 @@
+import { queueReview } from "./manual-mt5";
 import { isSupportedMt5Broker, supportedMt5BrokerIds } from "../../../../lib/mt5-ui/supported-brokers.mjs";
 import {botSessionQueueEnabled,botSessionStatus,botSessionControls,queueBotSession,botSessionActivation,freshBotSession,confirmedBotSession} from "../lib/bot-session-queue";
 import {botActivationBlock} from "../lib/bot-activation";
@@ -309,6 +310,22 @@ router.post(["/app/mt5-connect","/client/mt5/connect"], requireAppSession, async
     catch(error) {
       const failure=accountBindingFailure(error);
       req.log.warn({code:failure.code,configurationIssues:failure.configurationIssues,phase:"account_connection"},"Private MT5 verification failed");
+      if (body.reviewIfUnassigned === true && body.requestAssignment === true && broker &&
+          ["ACCOUNT_NOT_ASSIGNED", "MT5_SESSION_UNAVAILABLE", "MT5_GATEWAY_NOT_CONFIGURED",
+           "MT5_GATEWAY_UNAVAILABLE", "MT5_GATEWAY_TIMEOUT"].includes(failure.code)) {
+        try {
+          const review = await queueReview(req.clientId, broker, String(loginNum), server.trim());
+          if (review) {
+            res.status(202).json({status:"review", connected:false, executionEnabled:false, review});
+            return;
+          }
+          res.status(422).json({code:"INVALID_PROVISIONING_REQUEST",connected:false});
+        } catch (error) {
+          req.log.error({event:"manual_review_unavailable", missingTable:(error as any)?.code==="42P01"}, "MT5 review unavailable");
+          res.status(503).json({code:"MT5_REVIEW_UNAVAILABLE",connected:false});
+        }
+        return;
+      }
       if(failure.code==="ACCOUNT_NOT_ASSIGNED" && body.requestAssignment===true){
         if(broker===undefined){
           res.status(422).json({code:"UNSUPPORTED_ACCOUNT_CONFIGURATION",connected:false,error:"This broker needs an approved private terminal profile before assignment"});return;

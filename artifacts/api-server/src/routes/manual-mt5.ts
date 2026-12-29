@@ -12,6 +12,35 @@ const fields = `r.id,r.broker,r.login,r.server,r.submitted_at,
  WHEN r.approved_at IS NOT NULL THEN 'provisional' ELSE 'pending' END AS status`;
 const clientPath = "/app/manual-mt5";
 const adminPath = "/superadmin/manual-mt5";
+// Connection fallback records account identifiers only. Never pass the request body.
+export async function queueReview(
+  clientId: number,
+  broker: string,
+  login: string,
+  server: string,
+) {
+  if (
+    !reviewBrokers.some((b) => b.id === broker) ||
+    !/^[1-9]\d{0,15}$/.test(login) ||
+    !Number.isSafeInteger(Number(login)) ||
+    !/^[a-z0-9][a-z0-9 ._()-]{0,255}$/i.test(server)
+  )
+    return null;
+  const args = [clientId, broker, login, server];
+  const inserted = await pool.query(
+    `INSERT INTO manual_mt5_reviews AS r(client_id,broker,login,server,id)
+     VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING ${fields}`,
+    [...args, randomUUID()],
+  );
+  if (inserted.rows.length) return inserted.rows[0];
+  const existing = await pool.query(
+    `SELECT ${fields} FROM manual_mt5_reviews r WHERE client_id=$1 AND broker=$2
+     AND login=$3 AND lower(server)=lower($4) AND failed_at IS NULL`,
+    args,
+  );
+  return existing.rows[0] ?? null;
+}
+
 router.get(clientPath, requireAppSession, async (req: any, res) => {
   const result = await pool.query(
     `SELECT ${fields} FROM manual_mt5_reviews r

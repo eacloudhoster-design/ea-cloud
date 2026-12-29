@@ -86,7 +86,7 @@ export async function sessionFixture() {
   await engine.exec(accessMigration);
   await build({
     stdin: {
-      contents: `export {corsOrigin} from './artifacts/api-server/src/lib/auth-origins';export * from './artifacts/api-server/src/lib/browser-session';export {default as authRouter} from './artifacts/api-server/src/routes/auth';export {default as accessRouter} from './artifacts/api-server/src/routes/app-access';export {default as clientRouter} from './artifacts/api-server/src/routes/client-app';export {requireAuth,requireRole} from './artifacts/api-server/src/middlewares/auth';export {requireAppSession} from './artifacts/api-server/src/middlewares/app-session';export {createWsServer,broadcastToClient} from './artifacts/api-server/src/ws';`,
+      contents: `export {default as settingsRouter} from './artifacts/api-server/src/routes/client-settings';export {corsOrigin} from './artifacts/api-server/src/lib/auth-origins';export * from './artifacts/api-server/src/lib/browser-session';export {default as authRouter} from './artifacts/api-server/src/routes/auth';export {default as accessRouter} from './artifacts/api-server/src/routes/app-access';export {default as clientRouter} from './artifacts/api-server/src/routes/client-app';export {requireAuth,requireRole} from './artifacts/api-server/src/middlewares/auth';export {requireAppSession} from './artifacts/api-server/src/middlewares/app-session';export {createWsServer,broadcastToClient} from './artifacts/api-server/src/ws';`,
       resolveDir: process.cwd(),
     },
     bundle: true,
@@ -98,6 +98,13 @@ export async function sessionFixture() {
       {
         name: "session-isolation",
         setup(b) {
+          b.onResolve({ filter: /mt5-account-status$/ }, args =>
+            args.importer.endsWith("/routes/client-settings.ts")
+              ? { path: "binding", namespace: "fixture-binding" } : undefined);
+          b.onLoad({filter: /.*/, namespace: "fixture-binding"}, () => ({
+            contents: `export async function readBoundAccount(login) { throw Error(login === 12345 ? 'ACCOUNT_NOT_ASSIGNED' : 'ACCOUNT_PROOF_REJECTED') }
+            export function accountBindingFailure(error) { return { code:error.message, status:409 } }`,
+          }));
           b.onResolve({ filter: /^@workspace\/db$/ }, () => ({
             path: "db",
             namespace: "fixture",
@@ -140,11 +147,11 @@ export async function sessionFixture() {
   app.use(cors({ origin: api.corsOrigin }));
   app.use(express.json());
   app.use((req, res, next) => {
-    req.log = { error() {}, warn() {} };
+    req.log = { info() {}, error() {}, warn() {} };
     next();
   });
   app.use("/api", api.browserSessionMiddleware);
-  app.use("/api", api.authRouter, api.clientRouter, api.accessRouter);
+  app.use("/api", api.authRouter, api.clientRouter, api.accessRouter, api.settingsRouter);
   app.get(
     "/api/test/admin",
     api.requireAuth,
