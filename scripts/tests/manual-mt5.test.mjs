@@ -43,7 +43,7 @@ test(
       mentor = await login("mentor1");
     const path = "app/manual-mt5",
       portal = "superadmin/manual-mt5";
-    const form = { login: "12345", server: "XM-Demo", broker: "xm" };
+    const form = { login: "12345", server: "PUPrime-Demo", broker: "puprime" };
     assert.equal((await call(path, "", form)).status, 401);
     assert.equal(
       (await call(path, client, { ...form, password: "test" })).status,

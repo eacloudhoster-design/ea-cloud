@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
 import { requireSuperAdmin, type AuthRequest } from "../middlewares/auth";
 import { requireAppSession } from "../middlewares/app-session";
-import { isSupportedMt5Broker } from "../../../../lib/mt5-ui/supported-brokers.mjs";
+import { reviewBrokers } from "../../../../lib/mt5-ui/supported-brokers.mjs";
 
 // Review records carry no broker credential, session binding or execution grant.
 const router = Router();
@@ -23,7 +23,7 @@ router.get(clientPath, requireAppSession, async (req: any, res) => {
 router.post(clientPath, requireAppSession, async (req: any, res) => {
   const { broker, login, server } = req.body ?? {};
   if (
-    !isSupportedMt5Broker(broker) ||
+    !reviewBrokers.some(({ id }) => id === broker) ||
     typeof login !== "string" ||
     !/^\d{1,16}$/.test(login) ||
     !Number.isSafeInteger(Number(login)) ||

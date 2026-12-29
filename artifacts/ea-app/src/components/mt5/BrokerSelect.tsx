@@ -1,6 +1,6 @@
 import {useEffect,useId,useRef,useState} from "react";
 import {Building2,ChevronDown,Check} from "lucide-react";
-import { supportedMt5Brokers as options } from "../../../../../lib/mt5-ui/supported-brokers.mjs";
+import { reviewBrokers as options } from "../../../../../lib/mt5-ui/supported-brokers.mjs";
 import FloatingField from "./FloatingField";
 import "./BrokerSelect.css";
 export default function BrokerSelect({value,onChange,disabled=false}:{value:string;onChange:(id:string)=>void;disabled?:boolean}){
