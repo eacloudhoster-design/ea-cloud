@@ -114,6 +114,24 @@ test(
       "status",
       "submitted_at",
     ]);
+    const permit = (allow) =>
+      call(path + "/" + row.id + "/launch-consent", client, { allow });
+    const launch = (cookie) =>
+      call(portal + "/" + row.id + "/launch", cookie, {});
+    const redeem = (ticket) => call("terminal-launch/redeem", "", { ticket });
+    assert.equal((await launch(admin)).status, 409);
+    assert.equal((await permit(true)).status, 200);
+    assert.equal((await launch(mentor)).status, 403);
+    const first = (await (await launch(admin)).json()).ticket;
+    await permit(false);
+    assert.equal((await redeem(first)).status, 403);
+    await permit(true);
+    const token = (await (await launch(admin)).json()).ticket;
+    assert.match(token, /^[a-f0-9]{64}$/);
+    const responses = await Promise.all([redeem(token), redeem(token)]);
+    assert.deepEqual(responses.map((r) => r.status).sort(), [200, 403]);
+    assert.deepEqual(await responses.find((r) => r.ok).json(), form);
+    assert.equal((await launch(admin)).status, 409);
     const decide = (cookie, decision, expected = "pending") =>
       call(portal + "/" + row.id, cookie, { decision, expected }, "PATCH");
     assert.equal((await decide(mentor, "failed")).status, 403);

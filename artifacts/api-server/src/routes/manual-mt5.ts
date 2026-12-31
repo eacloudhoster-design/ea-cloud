@@ -1,3 +1,4 @@
+import terminalLaunch from "./terminal-launch";
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
@@ -131,6 +132,7 @@ router.patch(
     res.json(result.rows[0]);
   },
 );
+router.use(terminalLaunch);
 export default router;
 
 router.use(

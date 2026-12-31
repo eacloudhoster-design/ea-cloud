@@ -75,6 +75,32 @@ export default function ManualMt5() {
       return response.json();
     },
   });
+  async function launch(row: Review) {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(path + "/" + row.id + "/launch", {
+        method: "POST",
+        signal: AbortSignal.timeout(10000),
+      });
+      if (response.status === 409) {
+        setError(
+          "Ask the account owner to tap Allow MT5 launch in the MetaTrader tab. Try again within five minutes.",
+        );
+        return;
+      }
+      if (!response.ok) throw Error();
+      const { ticket } = await response.json();
+      if (!/^[a-f0-9]{64}$/.test(ticket)) throw Error();
+      window.location.href = "eahostmt5://launch/" + ticket;
+    } catch {
+      setError(
+        "Could not start the connector. Check your session and Windows installation.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   async function decide(
     row: Review,
     decision: "provisional" | "verified" | "failed",
@@ -124,6 +150,9 @@ export default function ManualMt5() {
         and server. Never request their password. Approval does not activate
         trading or confirm live connectivity.
       </p>
+      <a className="mr-4 underline" href="/ea-host-connector.zip" download>
+        Download Windows connector
+      </a>
       <Button variant="outline" onClick={() => void refetch()}>
         Refresh
       </Button>
@@ -164,6 +193,11 @@ export default function ManualMt5() {
             </p>
             {row.status === "pending" && <TerminalCheck {...row} />}
             <div className="flex flex-wrap gap-2">
+              {row.status !== "failed" && (
+                <Button disabled={busy} onClick={() => launch(row)}>
+                  Open in MT5
+                </Button>
+              )}
               {row.status === "pending" && (
                 <Button
                   disabled={busy}
