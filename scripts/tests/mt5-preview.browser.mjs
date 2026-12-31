@@ -200,7 +200,7 @@ async function customerAcceptance(browser,origin){
     assert.equal(p,'/api/app/mt5-connect');
     const body=req.postDataJSON();assert.equal(body.password,'customer-fixture-secret');assert.equal(body.ownershipConfirmed,undefined);assert.equal(body.accountMode,undefined);
     if(body.broker==='puprime'){
-      assert.equal(body.requestAssignment,true);
+      assert.equal(body.requestAssignment,false);
       assert.equal(body.server,'PUPrime-Demo');
       assert.equal(body.login,'12345');
       return route.fulfill({status:422,json:{code:'ACCOUNT_PROOF_REJECTED'}});
@@ -250,19 +250,26 @@ async function customerAcceptance(browser,origin){
   await screen.locator('#mt5-server').fill('PUPrime-Demo');
   await primePassword.fill('customer-fixture-secret');
   await screen.getByRole('button',{name:'Connect MT5',exact:true}).click();
-  await dialog.getByRole('heading',{name:'Unable to connect',exact:true}).waitFor();
-  assert.equal(writes.length,1);
-  assert.equal(writes[0].path,'/api/app/mt5-connect');
+  await dialog.getByText('Account #12345 saved').waitFor();
+  await dialog.getByRole('heading',{name:'Awaiting mentor verification'}).waitFor();
   assert.equal(await primePassword.inputValue(),'');
-  await dialog.getByRole('button',{name:'Close connection details',exact:true}).click();
-  writes.length=0;
-  await screen.getByRole('button',{name:'Connect MT5',exact:true}).click();
-  await dialog.getByText('Account details saved').waitFor();
   assert.equal(writes.length,1);
   assert.equal(writes[0].path,'/api/app/manual-mt5');
   await open();
-  await screen.getByText(/Awaiting Super Admin verification/).waitFor();
+  await screen.getByText(/Awaiting mentor verification/).waitFor();
   assert.equal(writes.length,1);
+  review.status='verified';
+  await open();
+  await screen.getByText(/Manually verified/).waitFor();
+  await selectBroker('PU Prime');
+  await screen.locator('#mt5-login').fill('12345');
+  await screen.locator('#mt5-server').fill('PUPrime-Demo');
+  await primePassword.fill('customer-fixture-secret');
+  await screen.getByRole('button',{name:'Connect MT5',exact:true}).click();
+  await dialog.getByRole('heading',{name:'Unable to connect',exact:true}).waitFor();
+  assert.equal(writes.length,2);
+  assert.equal(writes[1].path,'/api/app/mt5-connect');
+  await dialog.getByRole('button',{name:'Close connection details',exact:true}).click();
   if(process.env.MT5_REVIEW_ONLY==='1'){
     assert.deepEqual(errors,[]);results.push({viewport,submission:true,reload:true});
     console.log('PASS submission and reload',viewport.width);

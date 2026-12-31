@@ -44,6 +44,10 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
   const closeButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const broker = brokers.find(b=>b.id===selectedBroker) ?? detectBroker(server);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  useEffect(() => { setReviews([]); }, [clientToken]);
+  const matchingReview = reviews.find(row => row.broker === selectedBroker &&
+    row.login === String(Number(login.trim())) && row.server.toLowerCase() === server.trim().toLowerCase());
   const reconnect = Boolean(selectedBroker && login && server && (
     (saved && engineSession === clientToken && saved.login === login.trim() && saved.server === server.trim() && engine?.account?.broker === selectedBroker) ||
     (assignment?.state === "awaiting_verification" && assignment.login === login.trim() && assignment.server === server.trim() && assignment.broker === selectedBroker)
@@ -113,7 +117,7 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
     const attempt = new AbortController();
     controller.current = attempt;
     const secret=password;
-    const reviewOnly = !reconnect && !secret;
+    const reviewOnly = !reconnect && !(matchingReview?.status === "verified" && secret);
     setSavingReview(reviewOnly);
     setPassword("");
     setShowPassword(false);
@@ -151,7 +155,7 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
     assistantEvent({type:"mt5-start",broker:broker?.name || "your broker",server:server.trim()});
     try {
       requestKey.current??=crypto.randomUUID();
-      const data=await connectMt5Account({login:login.trim(),server:server.trim(),password:secret,broker:selectedBroker,requestAssignment:!reconnect,requestKey:requestKey.current},clientToken,attempt.signal);
+      const data=await connectMt5Account({login:login.trim(),server:server.trim(),password:secret,broker:selectedBroker,requestAssignment:false,requestKey:requestKey.current},clientToken,attempt.signal);
       if(attempt.signal.aborted)return;
       setReview(null);
       if(data.status==="provisioning"){
@@ -256,10 +260,10 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
             <input id="mt5-server" type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" maxLength={256}
               value={server} onChange={e => {setServer(e.target.value);requestKey.current=null;}} placeholder="Exact server shown by your broker" required />
           </FloatingField>
-          {!reconnect && <p className="mt5-availability-note">Enter your password to sign in to MT5. Leave it blank for manual review only.</p>}
+          {!reconnect && <p className="mt5-availability-note">Passwords are used only for verified sign-in. New submissions save only your broker, account number and server.</p>}
           {error && <p className="mt5-form-error" role="alert">{error}</p>}
           <button ref={connectButton} type="submit" className="mt5-connect-button"><span>Connect MT5</span><ArrowRight size={18} /></button>
-          {clientToken && activeTab==="metatrader" && <ManualMt5Review key={clientToken} submitted={review} connected={verifiedAccount || null}/>}
+          {clientToken && activeTab==="metatrader" && <ManualMt5Review key={clientToken} submitted={review} onRows={setReviews} connected={verifiedAccount || null}/>}
         </form>
         {(saved || savedError || assignment) && <aside ref={accountControls} id="mt5-account-controls" tabIndex={knownAccount ? -1 : undefined} aria-label={knownAccount ? "MT5 account settings" : undefined} className={`mt5-saved-account ${verifiedAccount?"mt5-status-connected":"mt5-status-disconnected"}`}>
           {assignment&&<><span>{assignment.state==="awaiting_verification"?"Confirm your account":["queued","provisioning"].includes(assignment.state??"")?"Connection pending":"Connection needs attention"}</span><p>#{assignment.login} <ChevronRight size={12} /> {assignment.server}</p><button type="button" onClick={()=>{setError("");setState("provisioning");}}>Check connection</button></>}
@@ -283,12 +287,12 @@ export default function MetaTraderTab({ backgroundHost, backgroundImage }: { bac
             <div className="mt5-broker-float"><div className="mt5-broker-reveal"><BrokerLogo key={broker?.id ?? "unknown"} broker={broker} /></div></div>
           </div>
           {(state === "connecting" || state === "provisioning") && <div className="mt5-small-spinner" role="status" aria-label="Connecting" />}
-          {state==="submitted" ? <span className="mt5-live-indicator is-connected">Account details saved</span> : state!=="submissionError"&&state!=="connecting"&&state!=="provisioning"&&<span className={`mt5-live-indicator ${state==="verified"?"is-connected":"is-disconnected"}`}>{state==="verified"?"Account connected":"Not connected"}</span>}
+          {state==="submitted" ? <span className="mt5-live-indicator is-connected">Account #{review?.login} saved</span> : state!=="submissionError"&&state!=="connecting"&&state!=="provisioning"&&<span className={`mt5-live-indicator ${state==="verified"?"is-connected":"is-disconnected"}`}>{state==="verified"?"Account connected":"Not connected"}</span>}
           <div aria-live="polite" aria-atomic="true">
-            <h3 id="mt5-dialog-title">{state === "submitted" ? (review?.status==="verified" ? "Manually verified" : review?.status==="provisional" ? "Provisionally approved" : "Pending verification") : state==="submissionError" ? "Check submission" : state === "connecting" ? (savingReview ? "Saving account details…" : "Connecting to MT5...") : state === "provisioning" ? "Preparing your account connection" : state === "verified" ? "Connected Successfully" : "Unable to connect"}</h3>
+            <h3 id="mt5-dialog-title">{state === "submitted" ? (review?.status==="verified" ? "Manually verified" : review?.status==="provisional" ? "Provisionally approved" : "Awaiting mentor verification") : state==="submissionError" ? "Check submission" : state === "connecting" ? (savingReview ? "Saving account details…" : "Connecting to MT5...") : state === "provisioning" ? "Preparing your account connection" : state === "verified" ? "Connected Successfully" : "Unable to connect"}</h3>
             {state === "provisioning" && <p id="mt5-dialog-description">We are connecting your account. You can close this screen and check its status here later. Trading will not start automatically.</p>}
             {state === "verified" && <p id="mt5-dialog-description">Your MT5 account is connected. Copy trading remains paused.</p>}
-            {state === "submitted" && <p id="mt5-dialog-description">{review?.status === "verified" ? "Manual verification complete. This does not activate trading." : "Awaiting Super Admin verification before trades are placed on your account."}</p>}
+            {state === "submitted" && <p id="mt5-dialog-description">{review?.status === "verified" ? "Manual verification complete. This does not activate trading." : "Trading has not started."}</p>}
             {(state === "unverified" || state === "submissionError") && <>
               <p id="mt5-dialog-description">{error || "We could not confirm your account connection. Check your details or contact support."}</p>
               <div className="mt5-result-actions">

@@ -9,7 +9,7 @@ export type Review = {
 };
 
 const labels = {
-  pending: "Pending verification. Awaiting Super Admin verification before trades are placed on your account.",
+  pending: "Awaiting mentor verification. Trading has not started.",
   provisional: "Provisionally approved. Trading is not active.",
   verified: "Manually verified. Live MT5 status is separate.",
   failed: "Account rejected. Check your MT5 details and try again.",
@@ -18,11 +18,14 @@ const labels = {
 export default function ManualMt5Review({
   submitted,
   connected,
+  onRows,
 }: {
   submitted: Review | null;
+  onRows: (rows: Review[]) => void;
   connected: { login: string; server: string } | null;
 }) {
   const [rows, setRows] = useState<Review[]>([]);
+  useEffect(() => { onRows(rows); }, [rows, onRows]);
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
