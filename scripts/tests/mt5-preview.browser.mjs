@@ -199,6 +199,12 @@ async function customerAcceptance(browser,origin){
     }
     assert.equal(p,'/api/app/mt5-connect');
     const body=req.postDataJSON();assert.equal(body.password,'customer-fixture-secret');assert.equal(body.ownershipConfirmed,undefined);assert.equal(body.accountMode,undefined);
+    if(body.broker==='puprime'){
+      assert.equal(body.requestAssignment,true);
+      assert.equal(body.server,'PUPrime-Demo');
+      assert.equal(body.login,'12345');
+      return route.fulfill({status:422,json:{code:'ACCOUNT_PROOF_REJECTED'}});
+    }
     if(outcome==='error')return route.fulfill({status:503,json:{code:'MT5_GATEWAY_NOT_CONFIGURED',error:'PRIVATE_GATEWAY_SECRET'}});
     if(outcome==='pending'){
      job={id:jobId,login:'00091',server:'FixtureDemo',broker:'justmarkets',accountRole:'follower',accountMode:'demo',state:'queued',connected:false,executionEnabled:false};
@@ -238,9 +244,18 @@ async function customerAcceptance(browser,origin){
   }
   const primePassword = screen.locator('#mt5-password');
   assert(await primePassword.isVisible());
-  assert(await primePassword.isDisabled());
+  assert(await primePassword.isEnabled());
+  assert.equal(await primePassword.getAttribute("type"),"password");
   await screen.locator('#mt5-login').fill('12345');
   await screen.locator('#mt5-server').fill('PUPrime-Demo');
+  await primePassword.fill('customer-fixture-secret');
+  await screen.getByRole('button',{name:'Connect MT5',exact:true}).click();
+  await dialog.getByRole('heading',{name:'Unable to connect',exact:true}).waitFor();
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].path,'/api/app/mt5-connect');
+  assert.equal(await primePassword.inputValue(),'');
+  await dialog.getByRole('button',{name:'Close connection details',exact:true}).click();
+  writes.length=0;
   await screen.getByRole('button',{name:'Connect MT5',exact:true}).click();
   await dialog.getByText('Account details saved').waitFor();
   assert.equal(writes.length,1);
